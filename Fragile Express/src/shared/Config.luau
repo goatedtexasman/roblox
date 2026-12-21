@@ -151,6 +151,7 @@ Config.Damage = {
 	SafeImpact = 50, -- doc says 20; raised to 50 by gtxm 2026-12-21 (soft pads + gentler damage). Tune in playtest.
 	DamagePerStud = 1.5,
 	SoftSurfaceMultiplier = 0.5,
+	CrashMatMultiplier = 0.25, -- Drop Zone crash mats (part attribute SoftMultiplier), zone review 2026-12-21
 	CarriedMultiplier = 0.5, -- package carried by a self-launching player
 	LaunchGrace = 0.15, -- seconds after launch with no damage
 	MinDamageToReport = 1,
@@ -205,7 +206,7 @@ Config.Launcher = {
 Config.LauncherTiers = {
 	Slingshot = { DisplayName = "Slingshot", Range = 120, Cost = 0, RequiresZone = 1, Order = 1 },
 	-- Free for everyone; Package mode only fires a package the operator just caught.
-	Relay = { DisplayName = "Relay Slingshot", Range = 120, Cost = 0, RequiresZone = 1, Order = 1, AlwaysOwned = true, RelayOnly = true },
+	Relay = { DisplayName = "Relay Slingshot", Range = 160, Cost = 0, RequiresZone = 1, Order = 1, AlwaysOwned = true, RelayOnly = true },
 	Cannon = { DisplayName = "Cannon", Range = 300, Cost = 1500, RequiresZone = 2, Order = 2 },
 	MegaCannon = { DisplayName = "Mega Cannon", Range = 800, Cost = 40000, RequiresZone = 4, Order = 3 },
 }
