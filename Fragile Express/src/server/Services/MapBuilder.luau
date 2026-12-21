@@ -7,7 +7,7 @@
 
 	Layout (studs, relative to ORIGIN; launchers fire toward -Z):
 	  Depot       spawn, Order Board, 2 training Slingshots, the Cannon next to them
-	  Hay Field   tutorial-only pad 60 studs straight ahead of Slingshot 1
+	  Hay Field   tutorial-only pad 64 studs ahead-left of Slingshot 1
 	  Main Street 6 pads 40 to 105 studs out, shops with soft awnings, hay bales
 	  Suburbs     5 houses behind a hedge with a Zone 2 gate; Maple and Birch
 	              are 110 to 150 studs from Slingshot 2, the rest need the Cannon
@@ -385,10 +385,12 @@ function MapBuilder.BuildIfEmpty()
 
 	-------------------------------------------------------------- Hay Field (tutorial)
 	local hay = folder("HayField", map)
-	part({ Name = "HayFieldGround", Size = Vector3.new(34, 0.26, 34), CFrame = CFrame.new(P(-38, -58, 0.13)), Color = Color3.fromRGB(200, 180, 100), Material = Enum.Material.Grass }, hay)
+	part({ Name = "HayFieldGround", Size = Vector3.new(34, 0.26, 34), CFrame = CFrame.new(P(-48, -56, 0.13)), Color = Color3.fromRGB(200, 180, 100), Material = Enum.Material.Grass }, hay)
 	-- Zone review: moved from (-36, -52), where the Bakery building cut into the pad.
-	pad("Hay Field", 1, -38, -58, hay, { Radius = 10, Tutorial = true })
-	for _, b in { { -52, -52, 90 }, { -52, -64, 90 }, { -24, -52, 90 }, { -24, -64, 90 }, { -38, -74, 0 }, { -44, -74, 0 }, { -32, -74, 0 } } do
+	-- Playtest 2026-12-21: at (-38, -58) the Bakery shop roof blocked the tutorial
+	-- shot from Slingshot 1, so it sits 10 studs further west (6 studs of clearance).
+	pad("Hay Field", 1, -48, -56, hay, { Radius = 10, Tutorial = true })
+	for _, b in { { -62, -50, 90 }, { -62, -62, 90 }, { -34, -62, 90 }, { -48, -72, 0 }, { -54, -72, 0 }, { -42, -72, 0 } } do
 		hayBale(b[1], b[2], hay, b[3])
 	end
 
