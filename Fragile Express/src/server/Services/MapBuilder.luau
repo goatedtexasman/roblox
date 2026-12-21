@@ -214,6 +214,11 @@ local function pad(name: string, zone: number, x: number, z: number, parent: Ins
 	end
 	if opts.Tutorial then
 		volume:SetAttribute("TutorialOnly", true)
+		for _, d in model:GetDescendants() do
+			if d:GetAttribute("SoftMultiplier") then
+				d:SetAttribute("SoftMultiplier", Config.Damage.TutorialMatMultiplier)
+			end
+		end
 	end
 	CollectionService:AddTag(volume, Config.Tags.DropZone)
 	billboard(name, volume, 7, nil, 500)
