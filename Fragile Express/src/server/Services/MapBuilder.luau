@@ -8,7 +8,7 @@
 	Layout (studs, relative to ORIGIN; launchers fire toward -Z):
 	  Depot       spawn, Order Board, 2 training Slingshots, the Cannon next to them
 	  Hay Field   tutorial-only pad 60 studs straight ahead of Slingshot 1
-	  Main Street 6 pads 44 to 121 studs out, shops with soft awnings, hay bales
+	  Main Street 6 pads 40 to 105 studs out, shops with soft awnings, hay bales
 	  Suburbs     5 houses behind a hedge with a Zone 2 gate; Maple and Birch
 	              are 110 to 150 studs from Slingshot 2, the rest need the Cannon
 	  Relay       2 Relay Slingshots with catch spots for catch-and-relay combos
@@ -61,6 +61,13 @@ end
 
 local function soft(p: BasePart): BasePart
 	CollectionService:AddTag(p, Config.Tags.SoftSurface)
+	return p
+end
+
+-- Drop Zone crash mats are softer than hay (zone review, 2026-12-21).
+local function crashMat(p: BasePart): BasePart
+	soft(p)
+	p:SetAttribute("SoftMultiplier", Config.Damage.CrashMatMultiplier)
 	return p
 end
 
@@ -125,6 +132,20 @@ local function launcher(name: string, tier: string, cf: CFrame, parent: Instance
 			part({ Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 4, 4), CFrame = cf * CFrame.new(x, 1, 1), Color = Color3.fromRGB(110, 70, 40), Material = Enum.Material.Wood, CanCollide = false }, model)
 		end
 	end
+	-- Pedestal down to the floor when the base is raised (Depot launchers sit at
+	-- y 6 over a floor at y 1). Inside the model, so packages ignore it.
+	local floorY = ORIGIN.Y + 1
+	local baseBottom = cf.Position.Y - base.Size.Y / 2
+	if baseBottom - floorY > 0.5 then
+		local h = baseBottom - floorY
+		part({
+			Name = "Pedestal",
+			Size = Vector3.new(base.Size.X - 1, h, base.Size.Z - 1),
+			CFrame = cf * CFrame.new(0, -base.Size.Y / 2 - h / 2, 0),
+			Color = Color3.fromRGB(120, 115, 110),
+			Material = Enum.Material.Concrete,
+		}, model)
+	end
 	model.PrimaryPart = base
 	model:SetAttribute("Tier", tier)
 	for k, v in attrs or {} do
@@ -151,7 +172,7 @@ local function pad(name: string, zone: number, x: number, z: number, parent: Ins
 	model.Name = name
 	local matColor = if opts.Tutorial then COLORS.MatTutorial elseif zone == 1 then COLORS.Mat1 else COLORS.Mat2
 
-	soft(part({
+	crashMat(part({
 		Name = "CrashMat",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.6, radius * 2, radius * 2),
@@ -159,7 +180,7 @@ local function pad(name: string, zone: number, x: number, z: number, parent: Ins
 		Color = matColor,
 		Material = Enum.Material.Fabric,
 	}, model))
-	soft(part({
+	crashMat(part({
 		Name = "Bullseye",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.7, Config.DropZone.BullseyeRadius * 2, Config.DropZone.BullseyeRadius * 2),
@@ -174,7 +195,7 @@ local function pad(name: string, zone: number, x: number, z: number, parent: Ins
 	for i = 1, segments do
 		local a = (i / segments) * math.pi * 2
 		local c = CFrame.new(pos + Vector3.new(math.cos(a) * ringR, 0.75, math.sin(a) * ringR)) * CFrame.Angles(0, -a + math.pi / 2, 0)
-		soft(part({ Name = "Lip", Size = Vector3.new(segLen, 1.5, 0.7), CFrame = c, Color = COLORS.Lip, Material = Enum.Material.Fabric }, model))
+		crashMat(part({ Name = "Lip", Size = Vector3.new(segLen, 1.5, 0.7), CFrame = c, Color = COLORS.Lip, Material = Enum.Material.Fabric }, model))
 	end
 
 	local volume = part({
@@ -364,9 +385,10 @@ function MapBuilder.BuildIfEmpty()
 
 	-------------------------------------------------------------- Hay Field (tutorial)
 	local hay = folder("HayField", map)
-	part({ Name = "HayFieldGround", Size = Vector3.new(34, 0.26, 34), CFrame = CFrame.new(P(-36, -52, 0.13)), Color = Color3.fromRGB(200, 180, 100), Material = Enum.Material.Grass }, hay)
-	pad("Hay Field", 1, -36, -52, hay, { Radius = 10, Tutorial = true })
-	for _, b in { { -50, -46, 90 }, { -50, -58, 90 }, { -22, -46, 90 }, { -22, -58, 90 }, { -36, -68, 0 }, { -42, -68, 0 }, { -30, -68, 0 } } do
+	part({ Name = "HayFieldGround", Size = Vector3.new(34, 0.26, 34), CFrame = CFrame.new(P(-38, -58, 0.13)), Color = Color3.fromRGB(200, 180, 100), Material = Enum.Material.Grass }, hay)
+	-- Zone review: moved from (-36, -52), where the Bakery building cut into the pad.
+	pad("Hay Field", 1, -38, -58, hay, { Radius = 10, Tutorial = true })
+	for _, b in { { -52, -52, 90 }, { -52, -64, 90 }, { -24, -52, 90 }, { -24, -64, 90 }, { -38, -74, 0 }, { -44, -74, 0 }, { -32, -74, 0 } } do
 		hayBale(b[1], b[2], hay, b[3])
 	end
 
@@ -378,10 +400,13 @@ function MapBuilder.BuildIfEmpty()
 	-- First three pads: 35 to 70 studs, Radius 8; Bakery straight ahead of Slingshot 2.
 	pad("Bakery", 1, -8, -38, main, { Radius = 8 })
 	pad("Post Office", 1, 10, -56, main, { Radius = 8 })
-	pad("Toy Store", 1, 24, -38, main, { Radius = 8 })
+	-- Zone review 2026-12-21: Toy Store moved off its shop wall; Library and Diner
+	-- pulled in from 112-121 studs (needed 98-100% power) to about 100-105, and the
+	-- Diner pad no longer overlaps the Town Hall building.
+	pad("Toy Store", 1, 22, -42, main, { Radius = 8 })
 	pad("Town Hall", 1, 2, -92, main)
-	pad("Library", 1, -22, -110, main)
-	pad("Diner", 1, 18, -112, main)
+	pad("Library", 1, -20, -98, main)
+	pad("Diner", 1, 20, -100, main)
 
 	shop("Bakery", -26, -36, 16, 14, Color3.fromRGB(240, 200, 150), main, 90)
 	shop("Post Office", 30, -62, 18, 16, Color3.fromRGB(110, 140, 220), main, -90)
@@ -390,7 +415,9 @@ function MapBuilder.BuildIfEmpty()
 	shop("Library", -38, -110, 18, 16, Color3.fromRGB(170, 110, 80), main, 90)
 	shop("Diner", 22, -138, 16, 12, Color3.fromRGB(230, 90, 90), main)
 
-	for _, b in { { -16, -30, 0 }, { 0, -30, 0 }, { 20, -48, 90 }, { -14, -60, 90 }, { 34, -46, 0 }, { -10, -94, 0 }, { 14, -96, 0 }, { -30, -96, 90 }, { 8, -112, 90 } } do
+	-- Zone review: bales kept off pad lips (Bakery pair moved back, the bale inside
+	-- the Toy Store pad removed, the Diner-side bale moved to make room).
+	for _, b in { { -16, -26, 0 }, { 0, -26, 0 }, { -14, -60, 90 }, { 34, -46, 0 }, { -10, -94, 0 }, { 6, -104, 0 }, { -30, -96, 90 }, { 8, -112, 90 } } do
 		hayBale(b[1], b[2], main, b[3])
 	end
 	for _, l in { { -12, -20 }, { 20, -20 }, { -12, -70 }, { 20, -70 }, { -12, -120 }, { 20, -120 } } do
@@ -428,9 +455,10 @@ function MapBuilder.BuildIfEmpty()
 	-- little Power reaches them before the Cannon is affordable.
 	pad("Maple House", 2, 72, -92, sub)
 	pad("Birch House", 2, 44, -122, sub)
-	pad("Oak House", 2, 112, -150, sub)
-	pad("Pine House", 2, 62, -200, sub)
-	pad("Cedar House", 2, 146, -222, sub)
+	-- Zone review: Cannon targets get wider pads (power timing windows were 35-50 ms).
+	pad("Oak House", 2, 112, -150, sub, { Radius = 7 })
+	pad("Pine House", 2, 62, -200, sub, { Radius = 7 })
+	pad("Cedar House", 2, 146, -222, sub, { Radius = 8 })
 
 	house("Maple House", 72, -110, Color3.fromRGB(240, 220, 160), sub)
 	house("Birch House", 44, -140, Color3.fromRGB(200, 230, 240), sub)
@@ -456,8 +484,10 @@ function MapBuilder.BuildIfEmpty()
 	-- then relay it on toward the Suburbs for a combo link.
 	local relay = folder("Relay", map)
 	local relays = {
-		{ name = "Relay Slingshot 1", x = -4, z = -74, target = P(62, -200) },
-		{ name = "Relay Slingshot 2", x = 22, z = -84, target = P(146, -222) },
+		-- Zone review: aimed at the nearer houses. Pine (142 studs) and Cedar (186)
+		-- were out of Relay range; Birch is 68 studs and Oak 112 (Relay Range 160).
+		{ name = "Relay Slingshot 1", x = -4, z = -74, target = P(44, -122) },
+		{ name = "Relay Slingshot 2", x = 22, z = -84, target = P(112, -150) },
 	}
 	for _, r in relays do
 		local pos = P(r.x, r.z, GROUND + 1)

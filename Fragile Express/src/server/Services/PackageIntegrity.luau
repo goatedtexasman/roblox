@@ -26,6 +26,7 @@ export type Component = typeof(setmetatable(
 		MaxIntegrity: number,
 		LastVelocity: Vector3,
 		LastSoftTouch: number,
+		SoftMultiplier: number,
 		FirstTouch: number?,
 		CreatedAt: number,
 		Carried: boolean,
@@ -59,6 +60,7 @@ function PackageIntegrity.new(part: BasePart, integrity: number, maxIntegrity: n
 		MaxIntegrity = maxIntegrity,
 		LastVelocity = part.AssemblyLinearVelocity,
 		LastSoftTouch = -math.huge,
+		SoftMultiplier = Config.Damage.SoftSurfaceMultiplier,
 		FirstTouch = nil,
 		CreatedAt = os.clock(),
 		Carried = false,
@@ -75,6 +77,15 @@ function PackageIntegrity.new(part: BasePart, integrity: number, maxIntegrity: n
 		end
 		local now = os.clock()
 		if isSoft(hit) then
+			-- A part's SoftMultiplier attribute overrides the default (Drop Zone
+			-- crash mats are softer than hay). Keep the softest touch in the window.
+			local mult = hit:GetAttribute("SoftMultiplier")
+			if typeof(mult) ~= "number" then
+				mult = Config.Damage.SoftSurfaceMultiplier
+			end
+			if now - self.LastSoftTouch >= 0.12 or mult < self.SoftMultiplier then
+				self.SoftMultiplier = mult
+			end
 			self.LastSoftTouch = now
 		end
 		if not self.Carried and not self.FirstTouch and now - self.CreatedAt > Config.Damage.LaunchGrace then
@@ -106,7 +117,7 @@ function PackageIntegrity.Step(self: Component): number
 	end
 	-- Touched can fire a frame after the velocity change, so allow a short window.
 	if now - self.LastSoftTouch < 0.12 then
-		damage *= d.SoftSurfaceMultiplier
+		damage *= self.SoftMultiplier
 	end
 	if self.Carried then
 		damage *= d.CarriedMultiplier
