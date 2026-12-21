@@ -1,0 +1,131 @@
+--[[
+	PackageIntegrity
+	Per-package component that turns hard hits into Integrity loss.
+
+	damage = max(0, impactSpeed - 20) x 1.5            (design doc)
+	  x 0.5 if the hit was on a SoftSurface (tagged part, or attribute Soft = true)
+	  x 0.5 while a self-launching player carries the package
+
+	"Impact speed" is measured as the sudden change in velocity within one
+	physics step, which catches hits from any direction and ignores gravity
+	(~3 studs/s per step).
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local PackageIntegrity = {}
+PackageIntegrity.__index = PackageIntegrity
+
+export type Component = typeof(setmetatable(
+	{} :: {
+		Part: BasePart,
+		Integrity: number,
+		MaxIntegrity: number,
+		LastVelocity: Vector3,
+		LastSoftTouch: number,
+		FirstTouch: number?,
+		CreatedAt: number,
+		Carried: boolean,
+		Connection: RBXScriptConnection?,
+	},
+	PackageIntegrity
+))
+
+local function isSoft(hit: BasePart): boolean
+	if CollectionService:HasTag(hit, Config.Tags.SoftSurface) or hit:GetAttribute("Soft") == true then
+		return true
+	end
+	local model = hit:FindFirstAncestorWhichIsA("Model")
+	return model ~= nil and CollectionService:HasTag(model, Config.Tags.SoftSurface)
+end
+
+local function isIgnored(hit: BasePart): boolean
+	-- Do not count the launcher that fired it, or other packages' shards.
+	local model = hit:FindFirstAncestorWhichIsA("Model")
+	if model and CollectionService:HasTag(model, Config.Tags.Launcher) then
+		return true
+	end
+	return hit:GetAttribute("Shard") == true
+end
+
+function PackageIntegrity.new(part: BasePart, integrity: number, maxIntegrity: number): Component
+	local self = setmetatable({
+		Part = part,
+		Integrity = integrity,
+		MaxIntegrity = maxIntegrity,
+		LastVelocity = part.AssemblyLinearVelocity,
+		LastSoftTouch = -math.huge,
+		FirstTouch = nil,
+		CreatedAt = os.clock(),
+		Carried = false,
+		Connection = nil,
+	}, PackageIntegrity)
+
+	self.Connection = part.Touched:Connect(function(hit)
+		if isIgnored(hit) then
+			return
+		end
+		if self.Carried and part.Parent and hit:IsDescendantOf(part.Parent) then
+			return
+		end
+		local now = os.clock()
+		if isSoft(hit) then
+			self.LastSoftTouch = now
+		end
+		if not self.Carried and not self.FirstTouch and now - self.CreatedAt > Config.Damage.LaunchGrace then
+			self.FirstTouch = now
+		end
+	end)
+	part:SetAttribute("Integrity", integrity)
+	part:SetAttribute("MaxIntegrity", maxIntegrity)
+	return self
+end
+
+-- Call every Heartbeat. Returns damage dealt this step (0 if none).
+function PackageIntegrity.Step(self: Component): number
+	local part = self.Part
+	local v = part.AssemblyLinearVelocity
+	local dv = (v - self.LastVelocity).Magnitude
+	self.LastVelocity = v
+	local now = os.clock()
+	if now - self.CreatedAt < Config.Damage.LaunchGrace then
+		return 0
+	end
+	local d = Config.Damage
+	local damage = math.max(0, dv - d.SafeImpact) * d.DamagePerStud
+	if damage <= 0 then
+		return 0
+	end
+	-- Touched can fire a frame after the velocity change, so allow a short window.
+	if now - self.LastSoftTouch < 0.12 then
+		damage *= d.SoftSurfaceMultiplier
+	end
+	if self.Carried then
+		damage *= d.CarriedMultiplier
+	end
+	if not self.Carried and not self.FirstTouch then
+		self.FirstTouch = now
+	end
+	self.Integrity = math.max(0, self.Integrity - damage)
+	part:SetAttribute("Integrity", self.Integrity)
+	return damage
+end
+
+-- Resets the velocity history, e.g. after the package is dropped by a carrier.
+function PackageIntegrity.Reset(self: Component)
+	self.LastVelocity = self.Part.AssemblyLinearVelocity
+	self.CreatedAt = os.clock()
+	self.FirstTouch = nil
+end
+
+function PackageIntegrity.Destroy(self: Component)
+	if self.Connection then
+		self.Connection:Disconnect()
+		self.Connection = nil
+	end
+end
+
+return PackageIntegrity
