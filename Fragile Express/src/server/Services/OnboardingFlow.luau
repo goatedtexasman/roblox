@@ -23,6 +23,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -39,9 +40,18 @@ local OnboardingFlow = {}
 
 local TUTORIAL_PACKAGE = "Socks"
 
+-- Studio only: replay the tutorial once per session even for a saved profile.
+local doneThisSession: { [Player]: boolean } = {}
+
 local function needsOnboarding(player: Player): boolean
 	local p = DataService.Get(player)
-	return Config.Onboarding.Enabled and p ~= nil and not p.Onboarded and p.Deliveries == 0 and CrewService.IsHost(player)
+	if not (Config.Onboarding.Enabled and p ~= nil and CrewService.IsHost(player)) or doneThisSession[player] then
+		return false
+	end
+	if Config.Onboarding.ReplayInStudio and RunService:IsStudio() then
+		return true
+	end
+	return not p.Onboarded and p.Deliveries == 0
 end
 
 local function trainingLaunchers(): { Model }
@@ -171,6 +181,7 @@ local function start(player: Player)
 end
 
 local function finish(player: Player)
+	doneThisSession[player] = true
 	clear(player)
 	DataService.Update(player, function(p)
 		p.Onboarded = true
@@ -233,6 +244,7 @@ function OnboardingFlow.Init()
 	Players.PlayerRemoving:Connect(function(p)
 		starting[p] = nil
 		startInfo[p] = nil
+		doneThisSession[p] = nil
 	end)
 
 	-- Dropping the tutorial order (or joining a crew) ends the special aim.

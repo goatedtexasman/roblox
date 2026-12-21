@@ -63,6 +63,7 @@ Config.Onboarding = {
 	Enabled = true,
 	Pitch = 45, -- locked aim for the first shot
 	PowerAssist = 0.85, -- first shot's power is pulled this much toward the ideal (GUESS, invisible help)
+	ReplayInStudio = true, -- Studio playtests always start with the tutorial shot (no effect live)
 	TutorialRadiusScale = 1.8, -- the tutorial pad counts a landing this many radii out (GUESS)
 	BoardPanDelay = 1.6, -- camera pan to the Order Board, then the board opens
 }
