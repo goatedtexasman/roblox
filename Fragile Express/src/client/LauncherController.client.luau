@@ -151,10 +151,16 @@ RunService.RenderStepped:Connect(function()
 	local look = base.CFrame:VectorToObjectSpace(camera.CFrame.LookVector)
 	local yaw = math.deg(math.atan2(-look.X, -look.Z))
 	local pitch = math.deg(math.asin(math.clamp(look.Y, -1, 1))) + CAMERA_PITCH_OFFSET
+	-- OnboardingFlow holds the aim on the target for the first shot.
+	local lockedYaw, lockedPitch = player:GetAttribute("LockedYaw"), player:GetAttribute("LockedPitch")
+	local locked = type(lockedYaw) == "number" and type(lockedPitch) == "number"
+	if locked then
+		yaw, pitch = lockedYaw, lockedPitch
+	end
 	aimYaw, aimPitch = LaunchMath.ClampAim(yaw, pitch)
 
 	local now = os.clock()
-	if now - lastSent >= AIM_SEND_INTERVAL and (math.abs(aimYaw - lastSentYaw) > 0.2 or math.abs(aimPitch - lastSentPitch) > 0.2) then
+	if not locked and now - lastSent >= AIM_SEND_INTERVAL and (math.abs(aimYaw - lastSentYaw) > 0.2 or math.abs(aimPitch - lastSentPitch) > 0.2) then
 		lastSent = now
 		lastSentYaw, lastSentPitch = aimYaw, aimPitch
 		aimRemote:FireServer(aimYaw, aimPitch)
@@ -172,7 +178,7 @@ RunService.RenderStepped:Connect(function()
 	if player:GetAttribute("LaunchMode") == "Self" then
 		speed *= Config.Launcher.SelfLaunchSpeedMultiplier
 	end
-	raycastParams.FilterDescendantsInstances = { launcher, previewFolder, player.Character, workspace:FindFirstChild("Packages") }
+	raycastParams.FilterDescendantsInstances = { launcher, previewFolder, player.Character, workspace:FindFirstChild("Packages") or previewFolder }
 	local points, hitIndex = LaunchMath.TraceArc(muzzle.Position, barrelCF.LookVector * speed, raycastParams)
 	local total = hitIndex or #points
 	local fraction = player:GetAttribute("PreviewFraction") or Config.Launcher.PreviewFraction

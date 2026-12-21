@@ -26,6 +26,10 @@ Remotes.Names = {
 	DeliveryResolved = "DeliveryResolved", -- (info: DeliveryResolvedInfo)
 	PackageDamaged = "PackageDamaged", -- ({ PackageId, OrderId, Integrity, MaxIntegrity, Damage, Position })
 	Notify = "Notify", -- (text: string, kind: "info" | "good" | "bad")
+	ComboUpdated = "ComboUpdated", -- ({ Event = "Catch"|"Relay"|"SetDown"|"End", Links, PackageName, UserId, RelayDeadline?, Result? })
+	ZoneUnlocked = "ZoneUnlocked", -- ({ Zone, Name, PayMultiplier })
+	OnboardingStep = "OnboardingStep", -- (step: "Start"|"Launched"|"Done", info)
+	Announcement = "Announcement", -- (text: string, kind: "legendary"|"combo") server-wide
 }
 
 Remotes.MockMode = false

@@ -115,6 +115,47 @@ function HUD.new()
 		upd()
 	end)
 
+	-- Zone progress: company Stars toward the next zone (ZoneService attributes) ----
+	stack.Size = UDim2.fromOffset(200, 196)
+	local zoneBox = Util.create("Frame", {
+		Name = "ZoneProgress",
+		BackgroundColor3 = Theme.Colors.Panel,
+		Size = UDim2.new(1, 0, 0, 42),
+		LayoutOrder = 4,
+		Parent = stack,
+	}, { Util.corner(UDim.new(0, 10)), Util.stroke(2), Util.padding(5) })
+	self.zoneLabel = Util.label({ Text = "", TextSize = 13, Size = UDim2.new(1, 0, 0, 15), Parent = zoneBox })
+	local zoneBar = Util.create("Frame", {
+		BackgroundColor3 = Theme.Colors.PanelDark,
+		Position = UDim2.fromOffset(0, 19),
+		Size = UDim2.new(1, 0, 0, 12),
+		Parent = zoneBox,
+	}, { Util.corner(UDim.new(1, 0)) })
+	self.zoneFill = Util.create("Frame", { BackgroundColor3 = Theme.Colors.Star, Size = UDim2.fromScale(0, 1), Parent = zoneBar }, { Util.corner(UDim.new(1, 0)) })
+	local lp = game:GetService("Players").LocalPlayer
+	local function refreshZone()
+		local nextZone = lp:GetAttribute("NextZone")
+		local stars = lp:GetAttribute("CompanyStars") or 0
+		if type(nextZone) ~= "number" or nextZone <= 0 then
+			self.zoneLabel.Text = "All zones open!"
+			self.zoneFill.Size = UDim2.fromScale(1, 1)
+			return
+		end
+		local need = lp:GetAttribute("NextZoneStars") or 1
+		local name = lp:GetAttribute("NextZoneName") or ("Zone " .. nextZone)
+		local needs = lp:GetAttribute("NextZoneNeeds")
+		if stars >= need and type(needs) == "string" and needs ~= "" then
+			self.zoneLabel.Text = ("🔒 %s: buy a %s"):format(name, needs)
+		else
+			self.zoneLabel.Text = ("🔒 %s  ★ %d/%d"):format(name, math.min(stars, need), need)
+		end
+		Util.tween(self.zoneFill, 0.4, { Size = UDim2.fromScale(math.clamp(stars / math.max(need, 1), 0, 1), 1) })
+	end
+	for _, a in { "NextZone", "NextZoneStars", "NextZoneName", "NextZoneNeeds", "CompanyStars" } do
+		lp:GetAttributeChangedSignal(a):Connect(refreshZone)
+	end
+	refreshZone()
+
 	-- Left-middle menu buttons ----------------------------------------------
 	local menu = Util.create("Frame", {
 		Name = "Menu",

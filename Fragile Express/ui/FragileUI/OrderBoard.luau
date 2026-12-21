@@ -18,7 +18,7 @@ function OrderBoard.new()
 	local gui = Util.screenGui("OrderBoard", 5)
 	self.gui = gui
 
-	self.modal = Util.modal(gui, { title = "ORDER BOARD", size = Vector2.new(600, 370), accent = Theme.Colors.Primary })
+	self.modal = Util.modal(gui, { title = "ORDER BOARD", size = Vector2.new(600, 392), accent = Theme.Colors.Primary })
 	local c = self.modal.content
 
 	-- Top strip: current order + Drop button
@@ -70,7 +70,14 @@ function OrderBoard:_card(order, index: number, busy: boolean)
 		Parent = self.list,
 	}, { Util.corner(), Util.stroke(3), Util.padding(8), Util.list(Enum.FillDirection.Vertical, 4, Enum.HorizontalAlignment.Center) })
 
-	Util.label({ Text = order.packageName, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 1, Parent = card })
+	local rarity = Theme.Rarity[order.rarity or "Common"] or Theme.Rarity.Common
+	local fancy = order.rarity ~= nil and order.rarity ~= "Common"
+	if fancy then
+		card:FindFirstChildOfClass("UIStroke").Color = rarity.color
+		card.Size = UDim2.fromOffset(180, 268)
+		Util.label({ Text = "✦ " .. string.upper(rarity.label), TextSize = 14, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 14), LayoutOrder = 0, Parent = card })
+	end
+	Util.label({ Text = order.packageName, TextSize = 20, TextColor3 = if fancy then rarity.color else Theme.Colors.Text, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 1, Parent = card })
 	Util.label({
 		Text = "📍 " .. order.destination .. (if order.zone then "\n" .. order.zone else ""),
 		TextSize = 13,

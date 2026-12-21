@@ -60,6 +60,9 @@ function OrderState.view(o)
 		ruleText = ruleText,
 		deadline = if o.Deadline and o.Deadline > 0 then o.Deadline else nil,
 		attempts = o.Attempts or 0,
+		rarity = o.Rarity or "Common",
+		rarityPay = o.RarityPay or 1,
+		tutorial = o.Tutorial == true,
 		integrityLeft = nil, -- filled from PackageDamaged
 		maxIntegrity = nil,
 	}

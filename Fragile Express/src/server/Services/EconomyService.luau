@@ -38,28 +38,38 @@ end
 export type PayoutBreakdown = {
 	Base: number,
 	ZoneMultiplier: number,
+	RarityMultiplier: number,
 	ResultPay: number,
 	Bullseye: boolean,
 	CrewBonus: number,
+	ComboLinks: number,
+	ComboBonus: number,
 	DoubleCash: boolean,
 	Total: number,
 }
 
-function EconomyService.ComputePayout(basePay: number, zone: number, resultPay: number, bullseye: boolean, crewSize: number, hasDouble: boolean): PayoutBreakdown
+-- Payout = base x zone x rarity x result %, then x (1 + bullseye + crew + combo bonuses), x2 for 2x Cash.
+function EconomyService.ComputePayout(basePay: number, zone: number, resultPay: number, bullseye: boolean, crewSize: number, hasDouble: boolean, rarityPay: number?, comboLinks: number?): PayoutBreakdown
 	local zoneMult = (Config.Zones[zone] and Config.Zones[zone].PayMultiplier) or 1
-	local amount = basePay * zoneMult * resultPay
+	local rarityMult = rarityPay or 1
+	local amount = basePay * zoneMult * rarityMult * resultPay
 	local bonus = 0
 	-- Bonuses only on a real delivery; Broken's 10% comedy payout is flat.
 	local delivered = resultPay > (Config.DeliveryResults[#Config.DeliveryResults].Pay or 0)
 	if not delivered then
 		bullseye = false
 	end
+	local crewBonus, links, comboBonus = 0, 0, 0
 	if delivered then
 		if bullseye then
 			bonus += Config.DropZone.BullseyeBonus
 		end
-		local crewBonus = math.min((crewSize - 1) * Config.Orders.CrewBonusPerMember, Config.Orders.CrewBonusMax)
+		crewBonus = math.min((crewSize - 1) * Config.Orders.CrewBonusPerMember, Config.Orders.CrewBonusMax)
 		bonus += crewBonus
+		-- A drop (Missed) or Broken ends the combo, so only a real delivery keeps it.
+		links = math.clamp(comboLinks or 0, 0, Config.Catch.ComboMaxLinks)
+		comboBonus = links * Config.Catch.ComboPerLink
+		bonus += comboBonus
 	end
 	amount *= 1 + bonus
 	if hasDouble then
@@ -68,9 +78,12 @@ function EconomyService.ComputePayout(basePay: number, zone: number, resultPay: 
 	return {
 		Base = basePay,
 		ZoneMultiplier = zoneMult,
+		RarityMultiplier = rarityMult,
 		ResultPay = resultPay,
 		Bullseye = bullseye,
-		CrewBonus = if delivered then math.min((crewSize - 1) * Config.Orders.CrewBonusPerMember, Config.Orders.CrewBonusMax) else 0,
+		CrewBonus = crewBonus,
+		ComboLinks = links,
+		ComboBonus = comboBonus,
 		DoubleCash = hasDouble,
 		Total = math.floor(amount + 0.5),
 	}
@@ -78,9 +91,9 @@ end
 
 -- Pays a finished delivery to a crew. Returns the breakdown plus what each
 -- member got, for DeliveryResolved.
-function EconomyService.PayCrew(host: Player, basePay: number, zone: number, result: any, bullseye: boolean)
+function EconomyService.PayCrew(host: Player, basePay: number, zone: number, result: any, bullseye: boolean, rarityPay: number?, comboLinks: number?)
 	local members = CrewService.GetMembers(host)
-	local breakdown = EconomyService.ComputePayout(basePay, zone, result.Pay, bullseye, #members, doubleCash[host] == true)
+	local breakdown = EconomyService.ComputePayout(basePay, zone, result.Pay, bullseye, #members, doubleCash[host] == true, rarityPay, comboLinks)
 	local paid = {}
 	for _, m in members do
 		local cash = 0

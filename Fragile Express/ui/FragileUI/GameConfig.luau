@@ -49,5 +49,7 @@ Config.Zones = {
 	[4] = { Name = "Downtown Rooftops", Stars = 500, PayMultiplier = 15 },
 	[5] = { Name = "Mountain Observatory", Stars = 1500, PayMultiplier = 40 },
 }
+Config.LauncherTiers.Relay = { DisplayName = "Relay Slingshot", Range = 120, Cost = 0, RequiresZone = 1, Order = 1, AlwaysOwned = true, RelayOnly = true }
+Config.Catch = { Radius = 7, MinFlightTime = 0.4, HoldWalkSpeed = 12, RelayWindow = 3, ComboPerLink = 0.25, ComboMaxLinks = 4 }
 Config.Economy = { DoubleCashGamePassId = 0 }
 return Config

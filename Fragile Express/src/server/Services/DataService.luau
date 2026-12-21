@@ -27,6 +27,7 @@ export type Profile = {
 	Deliveries: number,
 	Upgrades: { [string]: number },
 	Launchers: { [string]: boolean },
+	Onboarded: boolean, -- finished OnboardingFlow's first launch
 }
 
 local changedEvent = Instance.new("BindableEvent")
@@ -46,6 +47,7 @@ local function defaultProfile(): Profile
 		Deliveries = 0,
 		Upgrades = upgrades,
 		Launchers = { Slingshot = true },
+		Onboarded = false,
 	}
 end
 

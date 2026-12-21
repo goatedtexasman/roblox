@@ -20,12 +20,13 @@ The object name is the file name without `.luau`, `.server` or `.client`. With R
 ## Try it in 2 minutes
 
 1. Open a new Baseplate place and add the scripts (Rojo or by hand, as above).
-2. Press Play. With nothing tagged `Launcher`, **DevMapBuilder** builds a greybox Depot with an Order Board, a Slingshot, a Cannon, 3 Main Street and 3 Suburbs Drop Zones, and hay bales.
+2. Press Play. With nothing tagged `Launcher`, **MapBuilder** builds the MVP map in `Workspace.FragileMap`: the Depot (spawn, Order Board, 2 training Slingshots, the Cannon), the Hay Field tutorial pad, Zone 1 Main Street (6 pads), Zone 2 Suburbs (5 pads behind a gate) and 2 Relay Slingshots with catch spots.
+3. A new player is dropped straight into a Slingshot aimed at the Hay Field (OnboardingFlow). One press of the Launch button delivers it, then the camera pans to the Order Board.
 3. Take an order from the DevHUD on the right (or the Order Board prompt), walk to the Slingshot, press **E** to use it.
 4. Aim with the camera, hold **click / Space / R2** to charge, release to fire. **F** switches Package and Self launch, **X** leaves.
 5. To test saving, turn on Game Settings › Security › Enable Studio Access to API Services.
 
-When the real map is in, set `Config.BuildDevMapIfEmpty = false` and `Config.ShowDevHUD = false`.
+When a hand-built map is in, set `Config.BuildMapIfEmpty = false` (or just tag its launchers). `Config.ShowDevHUD` is off.
 
 ## Map setup (for the builder)
 
@@ -51,7 +52,10 @@ Package art: put a Part, or a welded Model with a PrimaryPart, named after the p
 | DropZone | Zone registry and the inside/bullseye check. |
 | LauncherSystem | Operating launchers, aim, charge, cooldown, firing. |
 | RagdollService | Self-launch ragdoll and recovery after 2 s still. |
-| DevMapBuilder | Greybox test map. |
+| MapBuilder | MVP greybox map: Depot, Hay Field, Main Street, Suburbs, Relay Slingshots. Map coordinates are relative to ORIGIN (-150, 0, 0). |
+| ZoneService | Zone unlocks by company Stars (and NeedsLauncher). Mirrors NextZone, NextZoneName, NextZoneStars, NextZoneNeeds; fires ZoneUnlocked. |
+| ComboTracker | Catch Net tool, mid-air catches, relay window. Fires ComboUpdated (Catch, Relay, SetDown, End). |
+| OnboardingFlow | First launch within seconds of spawn, no text. Fires OnboardingStep (Start, Launched, Done). |
 
 ## UI contract
 
@@ -119,3 +123,12 @@ Catch Net, Spotter Flag, Mystery Box, ZoneService gates (only zone-locked orders
 - Carried-package damage is read from the player's client-simulated body, so it can be jumpier than server-owned packages.
 - Ragdoll joint limits (60° cone) are a first guess and may look stiff or floppy on R15 vs R6.
 - These scripts have not been run in Studio yet. The first Play session is the real test.
+
+## MVP additions (2026-12-21)
+
+- **Rarity**: Common 70%, Uncommon 20%, Rare 7%, Epic 2.5%, Legendary 0.5% (`Config.Rarities`). Higher rarity pays more and is more fragile. Rare and up glow; Epic and up leave a trail. (GUESS numbers, tune in playtest.)
+- **Catch and relay**: every player has a Catch Net. Stand under a crewmate's package to catch it; you have 3 s to jump into a Relay Slingshot and relaunch it (+25% pay per link, up to 4), or click the net to set it down gently (counts as Perfect if it is in the zone).
+- **New remotes**: ComboUpdated, ZoneUnlocked, OnboardingStep, Announcement.
+- **New player attributes**: CompanyStars, NextZone*, Onboarding, OnboardingTarget, LockedYaw/LockedPitch, CaughtBy (package).
+- **Client**: MapClient opens zone gates locally, lights the active pad's beacon and labels the Cannon. New UI screens: ComboCounter, ZoneUnlock, Onboarding; rarity badges on OrderCard, OrderBoard and ResultPopup; zone progress bar in the HUD.
+- `Config.Damage.SafeImpact` is 50 (raised from the doc's 20 by gtxm).

@@ -8,9 +8,13 @@
 
 local Config = {}
 
--- Build a greybox test map (launchers, Order Board, Drop Zones, hay bales)
--- when the place has none tagged. Turn off once the real map is in.
-Config.BuildDevMapIfEmpty = true
+-- MapBuilder builds the greybox Depot, Main Street (Zone 1) and Suburbs
+-- (Zone 2) at server start when nothing in the place is tagged "Launcher".
+-- Turn off once a hand-built map with the same tags is in the place.
+Config.BuildMapIfEmpty = true
+
+-- Zones with content in this build. Zone progress UI stops here.
+Config.MvpMaxZone = 2
 
 -- Bare-bones debug HUD (DevHUD.client) so the loop can be tested before the
 -- real UI lands. Turn off when the UI team's ScreenGuis are in.
@@ -22,6 +26,45 @@ Config.Tags = {
 	OrderBoard = "OrderBoard", -- BasePart with the "Orders" prompt
 	DropZone = "DropZone", -- BasePart at the zone centre. Attributes: Zone (number), DestinationName (string)
 	SoftSurface = "SoftSurface", -- hay bales, awnings, trampolines, pools: halve damage
+	ZoneGate = "ZoneGate", -- BasePart blocking the walk into a zone. Attribute Zone (number). Opens client-side when unlocked.
+}
+
+-- Package rarity tiers (design doc "Package rarity tiers"). Rolled on top of
+-- the package type for every order. Integrity is a multiplier on the type's.
+Config.Rarities = {
+	{ Name = "Common", Chance = 0.70, Pay = 1, Integrity = 1, Color = Color3.fromRGB(200, 200, 200) },
+	{ Name = "Uncommon", Chance = 0.20, Pay = 1.5, Integrity = 1, Color = Color3.fromRGB(90, 220, 100) },
+	{ Name = "Rare", Chance = 0.07, Pay = 2.5, Integrity = 0.9, Color = Color3.fromRGB(70, 150, 255) },
+	{ Name = "Epic", Chance = 0.025, Pay = 5, Integrity = 0.8, Color = Color3.fromRGB(180, 90, 255) },
+	{ Name = "Legendary", Chance = 0.005, Pay = 10, Integrity = 0.7, Color = Color3.fromRGB(255, 200, 40) },
+}
+
+function Config.RarityDef(name: string?): any
+	for _, r in Config.Rarities do
+		if r.Name == name then
+			return r
+		end
+	end
+	return Config.Rarities[1]
+end
+
+-- Catch Net and catch-and-relay combos (CrewService / ComboTracker).
+Config.Catch = {
+	Radius = 7, -- package passing this close to a Catch Net holder is caught
+	MinFlightTime = 0.4, -- no catching right out of the muzzle
+	HoldWalkSpeed = 12, -- catcher walk speed while holding a package
+	RelayWindow = 3, -- seconds after a catch to get into a Relay Slingshot (GUESS: to enter it, not to fire)
+	ComboPerLink = 0.25, -- +25% pay per relay link
+	ComboMaxLinks = 4,
+}
+
+-- OnboardingFlow (instant first launch).
+Config.Onboarding = {
+	Enabled = true,
+	Pitch = 45, -- locked aim for the first shot
+	PowerAssist = 0.85, -- first shot's power is pulled this much toward the ideal (GUESS, invisible help)
+	TutorialRadiusScale = 1.8, -- the tutorial pad counts a landing this many radii out (GUESS)
+	BoardPanDelay = 1.6, -- camera pan to the Order Board, then the board opens
 }
 
 -- DeliveryResult enum (design doc). Pay is a multiplier on the payout.
@@ -104,7 +147,7 @@ Config.WeightDensity = { Light = 0.4, Medium = 0.9, Heavy = 3 } -- GUESS
 Config.Damage = {
 	-- damage = (impact speed - SafeImpact) x DamagePerStud, never below 0.
 	-- "Impact speed" = sudden change in velocity within one physics step.
-	SafeImpact = 20,
+	SafeImpact = 50, -- doc says 20; raised to 50 by gtxm 2026-12-21 (soft pads + gentler damage). Tune in playtest.
 	DamagePerStud = 1.5,
 	SoftSurfaceMultiplier = 0.5,
 	CarriedMultiplier = 0.5, -- package carried by a self-launching player
@@ -160,6 +203,8 @@ Config.Launcher = {
 -- launch speed is derived as sqrt(range * gravity).
 Config.LauncherTiers = {
 	Slingshot = { DisplayName = "Slingshot", Range = 120, Cost = 0, RequiresZone = 1, Order = 1 },
+	-- Free for everyone; Package mode only fires a package the operator just caught.
+	Relay = { DisplayName = "Relay Slingshot", Range = 120, Cost = 0, RequiresZone = 1, Order = 1, AlwaysOwned = true, RelayOnly = true },
 	Cannon = { DisplayName = "Cannon", Range = 300, Cost = 1500, RequiresZone = 2, Order = 2 },
 	MegaCannon = { DisplayName = "Mega Cannon", Range = 800, Cost = 40000, RequiresZone = 4, Order = 3 },
 }

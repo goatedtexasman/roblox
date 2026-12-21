@@ -38,6 +38,8 @@ export type Outcome = {
 	Bullseye: boolean,
 	Upright: boolean,
 	Position: Vector3,
+	Gentle: boolean, -- set down from a Catch Net: counts as Perfect
+	ComboLinks: number, -- relay relaunches this package went through
 }
 
 export type PackageRecord = {
@@ -52,6 +54,12 @@ export type PackageRecord = {
 	RestTimer: number,
 	SpawnedAt: number,
 	Done: boolean,
+	-- Catch Net / relay (ComboTracker)
+	Catcher: Player?, -- holding it in a Catch Net right now
+	CaughtAt: number,
+	Gentle: boolean, -- set down by a catcher
+	ComboLinks: number,
+	LaunchedAt: number,
 }
 
 -- Set by OrderService: (record, outcome) -> ()
@@ -96,6 +104,55 @@ local function makePart(typeId: string): (BasePart, Instance)
 	-- Low elasticity so packages settle instead of bouncing forever.
 	part.CustomPhysicalProperties = PhysicalProperties.new(density, 0.7, 0.1, 1, 1)
 	return part, root
+end
+
+-- Rarity look (design doc): Uncommon green trim, Rare blue glow, Epic purple
+-- glow and trail, Legendary gold glow. Glows are visible to the whole server.
+local function dressRarity(part: BasePart, root: Instance, rarity: string?)
+	local def = Config.RarityDef(rarity)
+	part:SetAttribute("Rarity", def.Name)
+	if def.Name == "Common" then
+		return
+	end
+	local box = Instance.new("SelectionBox")
+	box.Name = "RarityTrim"
+	box.Adornee = part
+	box.Color3 = def.Color
+	box.LineThickness = 0.08
+	box.SurfaceTransparency = 1
+	box.Parent = part
+	if def.Name == "Uncommon" then
+		return
+	end
+	local light = Instance.new("PointLight")
+	light.Color = def.Color
+	light.Range = if def.Name == "Legendary" then 18 else 12
+	light.Brightness = 3
+	light.Parent = part
+	local hl = Instance.new("Highlight")
+	hl.Name = "RarityGlow"
+	hl.FillColor = def.Color
+	hl.FillTransparency = 0.6
+	hl.OutlineColor = def.Color
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.Adornee = root
+	hl.Parent = part
+	if def.Name == "Epic" or def.Name == "Legendary" then
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, part.Size.Y / 2, 0)
+		a0.Parent = part
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, -part.Size.Y / 2, 0)
+		a1.Parent = part
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = a0
+		trail.Attachment1 = a1
+		trail.Color = ColorSequence.new(def.Color)
+		trail.Transparency = NumberSequence.new(0.2, 1)
+		trail.Lifetime = 0.6
+		trail.LightEmission = 1
+		trail.Parent = part
+	end
 end
 
 local function shatter(part: BasePart)
@@ -147,6 +204,8 @@ local function outcomeAt(record: PackageRecord, kind: string, reason: string?): 
 		Bullseye = kind == "Delivered" and bullseye,
 		Upright = part.CFrame.UpVector.Y > 0.3,
 		Position = part.Position,
+		Gentle = record.Gentle,
+		ComboLinks = record.ComboLinks,
 	}
 end
 
@@ -164,6 +223,8 @@ function PackageService.Spawn(launcher: Player, order: any, cframe: CFrame, inte
 	part:SetAttribute("PackageType", order.PackageType)
 	part:SetAttribute("Broken", false)
 	part:SetAttribute("Carried", false)
+	part:SetAttribute("ComboLinks", 0)
+	dressRarity(part, root, order.Rarity)
 	root.Parent = folder
 	part:SetNetworkOwner(nil)
 
@@ -179,6 +240,11 @@ function PackageService.Spawn(launcher: Player, order: any, cframe: CFrame, inte
 		RestTimer = 0,
 		SpawnedAt = os.clock(),
 		Done = false,
+		Catcher = nil,
+		CaughtAt = 0,
+		Gentle = false,
+		ComboLinks = 0,
+		LaunchedAt = os.clock(),
 	}
 	active[id] = record
 	return record
@@ -188,6 +254,41 @@ function PackageService.Launch(record: PackageRecord, velocity: Vector3)
 	record.Part.AssemblyLinearVelocity = velocity
 	record.Part.AssemblyAngularVelocity = Random.new():NextUnitVector() * 2
 	record.Integrity:Reset()
+	record.LaunchedAt = os.clock()
+	record.SpawnedAt = os.clock()
+	record.RestTimer = 0
+end
+
+local function weldTo(record: PackageRecord, anchor: BasePart, offset: CFrame)
+	local part = record.Part
+	for _, d in record.Root:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Massless = true
+		end
+	end
+	part.Massless = true
+	part.CanCollide = false
+	part.CFrame = anchor.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = anchor
+	weld.Part1 = part
+	weld.Parent = part
+	record.Weld = weld
+end
+
+local function unweld(record: PackageRecord)
+	if record.Weld then
+		record.Weld:Destroy()
+		record.Weld = nil
+	end
+	local part = record.Part
+	for _, d in record.Root:GetDescendants() do
+		if d:IsA("BasePart") and d ~= part then
+			d.Massless = true -- art parts stay massless; the PrimaryPart carries the mass
+		end
+	end
+	part.Massless = false
+	part.CanCollide = true
 end
 
 -- Weld the package to a self-launching player's torso.
@@ -197,23 +298,88 @@ function PackageService.Attach(record: PackageRecord, player: Player)
 	if not torso then
 		return
 	end
-	local part = record.Part
-	for _, d in record.Root:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Massless = true
-		end
-	end
-	part.Massless = true
-	part.CanCollide = false
-	part.CFrame = torso.CFrame * CFrame.new(0, 0, -(torso.Size.Z / 2 + part.Size.Z / 2))
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = torso
-	weld.Part1 = part
-	weld.Parent = part
-	record.Weld = weld
+	weldTo(record, torso, CFrame.new(0, 0, -(torso.Size.Z / 2 + record.Part.Size.Z / 2)))
 	record.Carrier = player
 	record.Integrity.Carried = true
-	part:SetAttribute("Carried", true)
+	record.Part:SetAttribute("Carried", true)
+end
+
+-- Catch Net: the catcher holds the package in front of them, no damage.
+function PackageService.Catch(record: PackageRecord, player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or record.Done or record.Carrier then
+		return false
+	end
+	weldTo(record, root, CFrame.new(0, 1, -(root.Size.Z / 2 + record.Part.Size.Z / 2 + 1.5)))
+	record.Part.AssemblyLinearVelocity = Vector3.zero
+	record.Carrier = player
+	record.Catcher = player
+	record.CaughtAt = os.clock()
+	record.Integrity.Paused = true
+	record.Part:SetAttribute("Carried", true)
+	record.Part:SetAttribute("CaughtBy", player.UserId)
+	return true
+end
+
+function PackageService.GetHeld(player: Player): PackageRecord?
+	for _, r in active do
+		if r.Catcher == player and not r.Done then
+			return r
+		end
+	end
+	return nil
+end
+
+-- Catcher sets the package down gently at their feet. Inside the zone this is
+-- a Perfect delivery (design doc: "a catch counts as Perfect").
+function PackageService.SetDown(player: Player): boolean
+	local record = PackageService.GetHeld(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not record or not root then
+		return false
+	end
+	unweld(record)
+	record.Carrier = nil
+	record.Catcher = nil
+	record.Gentle = true
+	local part = record.Part
+	part.CFrame = CFrame.new(root.Position + root.CFrame.LookVector * 2.5 - Vector3.new(0, 2, 0)) * root.CFrame.Rotation
+	part.AssemblyLinearVelocity = Vector3.zero
+	part.AssemblyAngularVelocity = Vector3.zero
+	part:SetAttribute("Carried", false)
+	part:SetAttribute("CaughtBy", 0)
+	part:SetNetworkOwner(nil)
+	record.Integrity:Reset() -- stays Paused: a gentle set-down can't break it
+	record.SpawnedAt = os.clock()
+	record.RestTimer = 0
+	return true
+end
+
+-- Relay Slingshot: fire the held package again. Adds a combo link.
+function PackageService.Relaunch(record: PackageRecord, muzzle: CFrame, velocity: Vector3)
+	unweld(record)
+	record.Carrier = nil
+	record.Catcher = nil
+	record.Gentle = false
+	record.ComboLinks = math.min(record.ComboLinks + 1, Config.Catch.ComboMaxLinks)
+	local part = record.Part
+	part:SetAttribute("Carried", false)
+	part:SetAttribute("CaughtBy", 0)
+	part:SetAttribute("ComboLinks", record.ComboLinks)
+	if record.Root:IsA("Model") then
+		record.Root:PivotTo(muzzle)
+	else
+		part.CFrame = muzzle
+	end
+	part:SetNetworkOwner(nil)
+	record.Integrity.Paused = false
+	PackageService.Launch(record, velocity)
+end
+
+function PackageService.GetActive(): { [string]: PackageRecord }
+	return active
 end
 
 -- Called by RagdollService when the carrier recovers: put the package down
@@ -222,14 +388,12 @@ function PackageService.DropCarried(player: Player)
 	for _, record in active do
 		if record.Carrier == player and not record.Done then
 			local part = record.Part
-			if record.Weld then
-				record.Weld:Destroy()
-				record.Weld = nil
-			end
+			unweld(record)
 			record.Carrier = nil
+			record.Catcher = nil
 			record.Integrity.Carried = false
-			part.Massless = false
-			part.CanCollide = true
+			record.Integrity.Paused = false
+			part:SetAttribute("CaughtBy", 0)
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if hrp then
@@ -297,8 +461,12 @@ local function step(dt: number)
 
 		if record.Carrier then
 			-- Settling is decided after the carrier recovers and drops it.
-			if not record.Carrier.Parent then
+			local carrier = record.Carrier :: Player
+			if not carrier.Parent then
 				finish(record, outcomeAt(record, "Missed", "CarrierLeft"), 0)
+			elseif record.Catcher and not (record.Weld and record.Weld.Parent and record.Weld.Part0 and record.Weld.Part0:IsDescendantOf(workspace)) then
+				-- Catcher reset or died: the package just falls.
+				PackageService.DropCarried(carrier)
 			end
 			continue
 		end
@@ -308,6 +476,16 @@ local function step(dt: number)
 			record.RestTimer += dt
 			if record.RestTimer >= dz.RestTime then
 				local inside = DropZone.Check(record.Order.DropZonePart, part.Position)
+				if not inside and record.Order.Tutorial then
+					-- First-ever shot: a near miss on the hay field still counts.
+					local zp = record.Order.DropZonePart
+					local flat = Vector2.new(part.Position.X - zp.Position.X, part.Position.Z - zp.Position.Z).Magnitude
+					local radius = zp:GetAttribute("Radius") or Config.DropZone.Radius
+					inside = flat <= radius * Config.Onboarding.TutorialRadiusScale
+				end
+				if not inside and record.Order.Tutorial then
+					print(("[Onboarding] tutorial package rested at %s, pad at %s"):format(tostring(part.Position), tostring(record.Order.DropZonePart.Position)))
+				end
 				if inside then
 					finish(record, outcomeAt(record, "Delivered"), 3)
 				else

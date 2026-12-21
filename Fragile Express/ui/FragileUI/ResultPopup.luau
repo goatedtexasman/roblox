@@ -46,7 +46,7 @@ function ResultPopup.new()
 
 	local modal = Util.modal(gui, {
 		title = "DELIVERY",
-		size = Vector2.new(420, 384),
+		size = Vector2.new(440, 420),
 		accent = Theme.Colors.Primary,
 		closable = false,
 		exclusive = false,
@@ -102,12 +102,15 @@ function ResultPopup.new()
 		self.payoutLabel.Text = "+" .. Util.formatCash(v) .. " to Company"
 	end)
 
+	local tagList = Util.list(Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
+	tagList.Wraps = true
 	self.tags = Util.create("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 26),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 5,
 		Parent = c,
-	}, { Util.list(Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center) })
+	}, { tagList })
 
 	self.extraLabel = Util.label({ Text = "", TextSize = 15, Font = Theme.FontBody, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 6, Parent = c })
 
@@ -161,6 +164,11 @@ function ResultPopup.fromServer(info)
 		doubleCash = payout.DoubleCash,
 		paycheck = if not isHost and mine then mine.Cash else nil,
 		reason = reason,
+		rarity = info.Rarity,
+		rarityPay = payout.RarityMultiplier,
+		comboLinks = info.ComboLinks or 0,
+		comboBonus = payout.ComboBonus or 0,
+		caught = info.Caught == true,
 	}
 end
 
@@ -221,6 +229,15 @@ function ResultPopup:_show(data)
 	local function addTag(text, color)
 		order += 1
 		tag(self.tags, text, color, order)
+	end
+	if data.rarity and data.rarity ~= "Common" and Theme.Rarity[data.rarity] then
+		addTag(("✦ %s x%s"):format(Theme.Rarity[data.rarity].label, tostring(data.rarityPay or "")), Theme.Rarity[data.rarity].color)
+	end
+	if data.caught then
+		addTag("🥅 Caught!", Theme.Colors.Secondary)
+	end
+	if data.comboLinks and data.comboLinks > 0 then
+		addTag(("🔁 Relay x%d +%d%%"):format(data.comboLinks, math.floor((data.comboBonus or 0) * 100 + 0.5)), Theme.Colors.Purple)
 	end
 	if data.bullseye then
 		addTag("🎯 Bullseye +20%", Theme.Colors.Danger)

@@ -45,6 +45,15 @@ Theme.FragilityColors = {
 	Color3.fromRGB(255, 70, 90),
 }
 
+-- Package rarity tiers (design doc). Common shows no badge.
+Theme.Rarity = {
+	Common = { color = Color3.fromRGB(200, 200, 200), label = "Common" },
+	Uncommon = { color = Color3.fromRGB(90, 220, 100), label = "Uncommon" },
+	Rare = { color = Color3.fromRGB(70, 150, 255), label = "Rare" },
+	Epic = { color = Color3.fromRGB(180, 90, 255), label = "Epic" },
+	Legendary = { color = Color3.fromRGB(255, 200, 40), label = "LEGENDARY" },
+}
+
 -- Delivery Result names come from the design doc (DeliveryResult enum).
 Theme.Results = {
 	Perfect = { title = "PERFECT DELIVERY!", color = Color3.fromRGB(255, 212, 50), stars = 3, quip = "Not a scratch on it!" },

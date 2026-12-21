@@ -31,8 +31,12 @@ local CrewService = require(script.Parent.CrewService)
 local EconomyService = require(script.Parent.EconomyService)
 local PackageService = require(script.Parent.PackageService)
 local DropZone = require(script.Parent.DropZone)
+local ZoneService = require(script.Parent.ZoneService)
 
 local OrderService = {}
+
+-- Set by OnboardingFlow: (host: Player, order, resultName: string) -> ()
+OrderService.OnResolved = nil :: ((Player, any, string) -> ())?
 
 local offers: { [Player]: { any } } = {} -- host -> offers
 local activeOrder: { [Player]: any } = {} -- host -> order
@@ -60,7 +64,22 @@ local function publicOrder(o: any): any
 		TimeLimit = o.TimeLimit,
 		Deadline = o.Deadline, -- workspace:GetServerTimeNow() time, or nil
 		Attempts = o.Attempts,
+		Rarity = o.Rarity, -- "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary"
+		RarityPay = o.RarityPay,
+		Tutorial = o.Tutorial == true,
 	}
+end
+
+local function rollRarity(): any
+	local roll = rng:NextNumber()
+	local acc = 0
+	for _, r in Config.Rarities do
+		acc += r.Chance
+		if roll < acc then
+			return r
+		end
+	end
+	return Config.Rarities[1]
 end
 
 local function pickPackage(maxZone: number): string?
@@ -77,26 +96,16 @@ local function pickPackage(maxZone: number): string?
 	return pool[rng:NextInteger(1, #pool)]
 end
 
-local function makeOffer(host: Player): any?
-	local maxZone = CrewService.GetZoneUnlocked(host)
-	local zones = DropZone.GetUnlocked(maxZone)
-	if #zones == 0 then
-		return nil
-	end
-	local zonePart = zones[rng:NextInteger(1, #zones)]
+local function buildOrder(typeId: string, zonePart: BasePart, rarity: any): any
 	local zoneNum = DropZone.ZoneOf(zonePart)
-	-- Packages up to the zone's tier (a Suburbs order may still be Socks).
-	local typeId = pickPackage(zoneNum)
-	if not typeId then
-		return nil
-	end
 	local def = Config.PackageData[typeId]
 	local zoneDef = Config.Zones[zoneNum] or Config.Zones[1]
 	return {
 		Id = HttpService:GenerateGUID(false),
 		PackageType = typeId,
 		PackageName = def.DisplayName,
-		Integrity = def.Integrity,
+		-- Rare and above are a bit more fragile (design doc rarity table).
+		Integrity = math.max(1, math.floor(def.Integrity * rarity.Integrity + 0.5)),
 		Weight = def.Weight,
 		Rule = def.Rule,
 		Zone = zoneNum,
@@ -104,10 +113,33 @@ local function makeOffer(host: Player): any?
 		DestinationName = DropZone.NameOf(zonePart),
 		DropZonePart = zonePart,
 		BasePay = def.BasePay,
-		EstimatedPay = math.floor(def.BasePay * zoneDef.PayMultiplier),
+		Rarity = rarity.Name,
+		RarityPay = rarity.Pay,
+		EstimatedPay = math.floor(def.BasePay * zoneDef.PayMultiplier * rarity.Pay),
 		TimeLimit = def.TimeLimit,
 		Attempts = 0,
 	}
+end
+
+local function makeOffer(host: Player): any?
+	local maxZone = ZoneService.GetUnlocked(host)
+	local zones = {}
+	for _, part in DropZone.GetUnlocked(maxZone) do
+		-- Tutorial-only pads (the onboarding hay field) never show on the board.
+		if not part:GetAttribute("TutorialOnly") then
+			table.insert(zones, part)
+		end
+	end
+	if #zones == 0 then
+		return nil
+	end
+	local zonePart = zones[rng:NextInteger(1, #zones)]
+	-- Packages up to the zone's tier (a Suburbs order may still be Socks).
+	local typeId = pickPackage(DropZone.ZoneOf(zonePart))
+	if not typeId then
+		return nil
+	end
+	return buildOrder(typeId, zonePart, rollRarity())
 end
 
 local function fillOffers(host: Player)
@@ -214,6 +246,24 @@ local function resolve(host: Player, o: any, resultName: string, info: any)
 		activeOrder[host] = nil
 	end
 	OrderService.Broadcast(host)
+	local cb = OrderService.OnResolved
+	if cb then
+		task.spawn(cb, host, o, resultName)
+	end
+end
+
+-- OnboardingFlow: pre-load a new player's first order (no Order Board).
+function OrderService.StartTutorial(player: Player, typeId: string, zonePart: BasePart): any?
+	local host = CrewService.GetHost(player)
+	if activeOrder[host] then
+		return activeOrder[host]
+	end
+	local o = buildOrder(typeId, zonePart, Config.Rarities[1])
+	o.Tutorial = true
+	o.AcceptedBy = player
+	activeOrder[host] = o
+	OrderService.Broadcast(host)
+	return o
 end
 
 local function onOutcome(record: any, outcome: any)
@@ -234,6 +284,9 @@ local function onOutcome(record: any, outcome: any)
 		result = Config.MissedResult
 	elseif outcome.Kind == "Broken" then
 		result = EconomyService.ResultFor(0)
+	elseif outcome.Gentle then
+		-- Set down from a Catch Net: a catch counts as Perfect (design doc).
+		result = Config.DeliveryResults[1]
 	else
 		result = EconomyService.ResultFor(outcome.Fraction)
 		if o.Rule == "UprightOnly" and not outcome.Upright then
@@ -241,10 +294,29 @@ local function onOutcome(record: any, outcome: any)
 			outcome.Reason = "UpsideDown"
 		end
 	end
+	-- OnboardingFlow: the first delivery is always at least Good.
+	if o.Tutorial and result.Name ~= "Missed" and result.Pay < Config.DeliveryResults[2].Pay then
+		result = Config.DeliveryResults[2]
+		outcome.Fraction = math.max(outcome.Fraction, Config.DeliveryResults[2].MinFraction)
+	end
 
 	local breakdown, paid = nil, {}
+	local comboLinks = outcome.ComboLinks or 0
 	if result.Name ~= "Missed" then
-		breakdown, paid = EconomyService.PayCrew(host, o.BasePay, o.Zone, result, outcome.Bullseye)
+		breakdown, paid = EconomyService.PayCrew(host, o.BasePay, o.Zone, result, outcome.Bullseye, o.RarityPay, comboLinks)
+	end
+	local keptCombo = breakdown ~= nil and breakdown.ComboLinks or 0
+
+	-- Combo end (a drop or Broken loses it) and the big moments.
+	if comboLinks > 0 then
+		for _, m in CrewService.GetMembers(host) do
+			Remotes.Get("ComboUpdated"):FireClient(m, { Event = "End", Links = keptCombo, PackageName = o.PackageName, Result = result.Name })
+		end
+	end
+	if result.Name == "Perfect" and o.Rarity == "Legendary" then
+		Remotes.Get("Announcement"):FireAllClients(`{host.DisplayName}'s crew delivered a LEGENDARY {o.PackageName} perfectly!`, "legendary")
+	elseif result.Name == "Perfect" and keptCombo >= Config.Catch.ComboMaxLinks then
+		Remotes.Get("Announcement"):FireAllClients(`{host.DisplayName}'s crew landed a {keptCombo}-link relay PERFECT!`, "combo")
 	end
 
 	resolve(host, o, result.Name, {
@@ -260,6 +332,10 @@ local function onOutcome(record: any, outcome: any)
 		Paid = paid, -- { [tostring(userId)] = { Cash, Stars } }
 		Position = outcome.Position,
 		OrderContinues = result.Name == "Missed",
+		Rarity = o.Rarity,
+		ComboLinks = keptCombo,
+		Caught = outcome.Gentle == true,
+		Tutorial = o.Tutorial == true,
 	})
 end
 
@@ -336,18 +412,10 @@ function OrderService.Init()
 		markZones()
 	end)
 
-	-- Re-roll offers when the zone unlock changes (Stars crossed a threshold).
-	DataService.Changed:Connect(function(player)
-		local last = player:GetAttribute("_OfferZone")
-		local now = CrewService.GetZoneUnlocked(player)
-		if last ~= now then
-			player:SetAttribute("_OfferZone", now)
-			if last ~= nil and CrewService.IsHost(player) then
-				offers[player] = nil
-				Remotes.Get("Notify"):FireClient(player, `New zone unlocked: {Config.Zones[now].Name}!`, "good")
-				OrderService.Broadcast(player)
-			end
-		end
+	-- Re-roll offers when a new zone opens (ZoneService shows the celebration).
+	ZoneService.Changed:Connect(function(host)
+		offers[host] = nil
+		OrderService.Broadcast(host)
 	end)
 
 	task.spawn(function()

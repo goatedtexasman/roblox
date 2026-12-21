@@ -1,6 +1,6 @@
 --[[
 	Main (ServerScriptService.Server.Main) - the only server Script.
-	Creates remotes, builds the dev map if needed, then starts services in
+	Creates remotes, builds the greybox map if needed, then starts services in
 	dependency order.
 ]]
 
@@ -11,17 +11,25 @@ Remotes.Init()
 
 local Services = script.Parent:WaitForChild("Services")
 
-require(Services.DevMapBuilder).BuildIfEmpty()
+local built, buildErr = pcall(function()
+	require(Services.MapBuilder).BuildIfEmpty()
+end)
+if not built then
+	warn("[Main] MapBuilder failed:", buildErr)
+end
 
 local order = {
 	"DataService",
 	"CrewService",
+	"ZoneService",
 	"EconomyService",
 	"UpgradeService",
 	"PackageService",
 	"OrderService",
 	"RagdollService",
+	"ComboTracker",
 	"LauncherSystem",
+	"OnboardingFlow",
 }
 
 for _, name in order do

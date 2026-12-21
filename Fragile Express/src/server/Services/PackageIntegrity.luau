@@ -29,6 +29,7 @@ export type Component = typeof(setmetatable(
 		FirstTouch: number?,
 		CreatedAt: number,
 		Carried: boolean,
+		Paused: boolean,
 		Connection: RBXScriptConnection?,
 	},
 	PackageIntegrity
@@ -61,11 +62,12 @@ function PackageIntegrity.new(part: BasePart, integrity: number, maxIntegrity: n
 		FirstTouch = nil,
 		CreatedAt = os.clock(),
 		Carried = false,
+		Paused = false,
 		Connection = nil,
 	}, PackageIntegrity)
 
 	self.Connection = part.Touched:Connect(function(hit)
-		if isIgnored(hit) then
+		if self.Paused or isIgnored(hit) then
 			return
 		end
 		if self.Carried and part.Parent and hit:IsDescendantOf(part.Parent) then
@@ -90,6 +92,9 @@ function PackageIntegrity.Step(self: Component): number
 	local v = part.AssemblyLinearVelocity
 	local dv = (v - self.LastVelocity).Magnitude
 	self.LastVelocity = v
+	if self.Paused then
+		return 0 -- held in a Catch Net: no damage
+	end
 	local now = os.clock()
 	if now - self.CreatedAt < Config.Damage.LaunchGrace then
 		return 0

@@ -67,6 +67,7 @@ function OrderCard.new()
 	}, { Util.list(Enum.FillDirection.Vertical, 4) })
 	self.details = details
 
+	self.rarityLabel = Util.label({ Text = "", TextSize = 15, LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 16), Visible = false, Parent = details })
 	self.packageLabel = Util.label({ Text = "Package", TextSize = 24, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 28), Parent = details })
 	self.destLabel = Util.label({ Text = "📍 Destination", TextSize = 16, Font = Theme.FontBody, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = details })
 
@@ -133,6 +134,11 @@ function OrderCard:setOrder(order)
 	self.emptyLabel.Visible = false
 
 	self.packageLabel.Text = order.packageName or "Package"
+	local rarity = Theme.Rarity[order.rarity or "Common"] or Theme.Rarity.Common
+	self.rarityLabel.Visible = order.rarity ~= nil and order.rarity ~= "Common"
+	self.rarityLabel.Text = ("✦ %s  ·  x%s pay"):format(string.upper(rarity.label), tostring(order.rarityPay or 1))
+	self.rarityLabel.TextColor3 = rarity.color
+	self.packageLabel.TextColor3 = if order.rarity and order.rarity ~= "Common" then rarity.color else Theme.Colors.Text
 	local dest = order.destination or "Somewhere"
 	if order.zone then
 		dest ..= "  ·  " .. order.zone

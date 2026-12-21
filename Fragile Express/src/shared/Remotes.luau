@@ -32,6 +32,10 @@ Remotes.Events = {
 	"Notify", -- (text: string, kind: "info" | "good" | "bad")
 	"RagdollStart", -- (muzzle: CFrame, velocity: Vector3)  internal: RagdollClient
 	"RagdollEnd", -- ()  internal: RagdollClient
+	"ComboUpdated", -- (info: { Event, Links, PackageName, UserId, RelayDeadline?, Result? })  to every crew member
+	"ZoneUnlocked", -- (info: { Zone, Name, PayMultiplier })  to every crew member when the host's Stars open a zone
+	"OnboardingStep", -- (step: "Start" | "Launched" | "Done", info: { Target: Vector3?, Board: Vector3? })
+	"Announcement", -- (text: string, kind: "legendary" | "combo")  to every player
 }
 
 Remotes.UnreliableEvents = {

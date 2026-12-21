@@ -41,8 +41,15 @@ local UpgradeService = require(script.Parent.UpgradeService)
 local OrderService = require(script.Parent.OrderService)
 local PackageService = require(script.Parent.PackageService)
 local RagdollService = require(script.Parent.RagdollService)
+local ComboTracker = require(script.Parent.ComboTracker)
 
 local LauncherSystem = {}
+
+-- Set by OnboardingFlow: (player, packageId?) -> () after every successful fire.
+LauncherSystem.OnFired = nil :: ((Player, string?) -> ())?
+
+-- Relay Slingshot: the caught package a player brought in within the window.
+local relayArmed: { [Player]: any } = {}
 
 type LauncherState = {
 	Model: Model,
@@ -74,7 +81,19 @@ end
 
 local function refreshPlayerStats(player: Player, state: LauncherState)
 	player:SetAttribute("LaunchMaxSpeed", LaunchMath.MaxSpeed(tierOf(state), UpgradeService.PowerRangeMultiplier(player)))
-	player:SetAttribute("PreviewFraction", UpgradeService.PreviewFraction(player))
+	-- Onboarding shows the whole arc so the first shot is readable.
+	local fraction = if player:GetAttribute("Onboarding") then 1 else UpgradeService.PreviewFraction(player)
+	player:SetAttribute("PreviewFraction", fraction)
+end
+
+-- OnboardingFlow: hold the aim on a fixed yaw/pitch until unlocked (nil).
+function LauncherSystem.LockAim(player: Player, yaw: number?, pitch: number?)
+	player:SetAttribute("LockedYaw", yaw)
+	player:SetAttribute("LockedPitch", pitch)
+	local state = operating[player]
+	if state and yaw and pitch then
+		setAim(state, yaw, pitch)
+	end
 end
 
 local function stopCharge(player: Player)
@@ -93,6 +112,7 @@ function LauncherSystem.Exit(player: Player)
 		return
 	end
 	operating[player] = nil
+	relayArmed[player] = nil
 	state.Operator = nil
 	state.Model:SetAttribute("OperatorUserId", 0)
 	stopCharge(player)
@@ -120,12 +140,30 @@ local function enter(player: Player, state: LauncherState)
 	if RagdollService.IsRagdolled(player) then
 		return
 	end
+	-- Holding a caught package: only a Relay Slingshot, and only within the window.
+	local held = PackageService.GetHeld(player)
+	local armed = nil
+	if held then
+		if not Config.LauncherTiers[tier].RelayOnly then
+			notify(player, "Set the package down first (click with the Catch Net), or relay it from a Relay Slingshot.", "bad")
+			return
+		end
+		if not ComboTracker.CanRelay(player) then
+			notify(player, "Too slow to relay! Set the package down gently instead.", "bad")
+			return
+		end
+		armed = held
+	end
 	LauncherSystem.Exit(player)
 	local root = getRoot(player)
 	if not root then
 		return
 	end
 	operating[player] = state
+	relayArmed[player] = armed
+	if armed then
+		player:SetAttribute("LaunchMode", "Package")
+	end
 	state.Operator = player
 	state.Model:SetAttribute("OperatorUserId", player.UserId)
 	player:SetAttribute("OperatingLauncher", state.Model:GetAttribute("LauncherId"))
@@ -144,6 +182,27 @@ local function enter(player: Player, state: LauncherState)
 	if prompt then
 		prompt.Enabled = false
 	end
+	local lockedYaw, lockedPitch = player:GetAttribute("LockedYaw"), player:GetAttribute("LockedPitch")
+	if type(lockedYaw) == "number" and type(lockedPitch) == "number" then
+		setAim(state, lockedYaw, lockedPitch)
+	end
+end
+
+-- OnboardingFlow: put a player straight into a launcher. Returns success.
+function LauncherSystem.Enter(player: Player, model: Model): boolean
+	local id = model:GetAttribute("LauncherId")
+	local state = id and launchers[id]
+	if not state then
+		return false
+	end
+	enter(player, state)
+	return operating[player] == state
+end
+
+function LauncherSystem.IsFree(model: Model): boolean
+	local id = model:GetAttribute("LauncherId")
+	local state = id and launchers[id]
+	return state ~= nil and state.Operator == nil
 end
 
 local function fire(player: Player, state: LauncherState, power: number)
@@ -163,9 +222,36 @@ local function fire(player: Player, state: LauncherState, power: number)
 		notify(player, `The {typeDef.DisplayName} needs a Cannon or better.`, "bad")
 		return false
 	end
+	local relayOnly = Config.LauncherTiers[tier].RelayOnly == true
+	local armed = relayArmed[player]
+	if armed and (armed.Done or armed.Catcher ~= player) then
+		armed = nil
+		relayArmed[player] = nil
+	end
+	if PackageService.GetHeld(player) and not armed then
+		notify(player, "Set the package down first.", "bad")
+		return false
+	end
 
 	local packageId = nil
-	if mode == "Self" then
+	if armed and mode == "Package" then
+		-- Relay: fire the caught package again for a combo link.
+		relayArmed[player] = nil
+		PackageService.Relaunch(armed, muzzle, velocity)
+		packageId = armed.Id
+		ComboTracker.Broadcast(player, {
+			Event = "Relay",
+			Links = armed.ComboLinks,
+			PackageName = armed.Order.PackageName,
+			UserId = player.UserId,
+		})
+	elseif relayOnly and mode == "Package" then
+		notify(player, "Relay Slingshots fire packages you just caught. Catch one with your Catch Net!", "info")
+		return false
+	elseif mode == "Self" and armed then
+		notify(player, "Switch to Package to relay what you're holding.", "bad")
+		return false
+	elseif mode == "Self" then
 		LauncherSystem.Exit(player)
 		velocity *= Config.Launcher.SelfLaunchSpeedMultiplier
 		-- Start a little past the muzzle so the body clears the barrel.
@@ -174,7 +260,7 @@ local function fire(player: Player, state: LauncherState, power: number)
 		end
 		-- Courier: carry the crew's order if it is waiting to be launched.
 		if packageFree then
-			local integrity = typeDef.Integrity + UpgradeService.BonusIntegrity(player)
+			local integrity = order.Integrity + UpgradeService.BonusIntegrity(player)
 			local record = PackageService.Spawn(player, order, muzzle, integrity)
 			PackageService.Attach(record, player)
 			packageId = record.Id
@@ -189,7 +275,7 @@ local function fire(player: Player, state: LauncherState, power: number)
 			notify(player, "Your crew's package is already in the air!", "bad")
 			return false
 		end
-		local integrity = typeDef.Integrity + UpgradeService.BonusIntegrity(player)
+		local integrity = order.Integrity + UpgradeService.BonusIntegrity(player)
 		local record = PackageService.Spawn(player, order, muzzle, integrity)
 		PackageService.Launch(record, velocity)
 		packageId = record.Id
@@ -209,6 +295,10 @@ local function fire(player: Player, state: LauncherState, power: number)
 	})
 	if packageId then
 		OrderService.Broadcast(CrewService.GetHost(player))
+	end
+	local cb = LauncherSystem.OnFired
+	if cb then
+		task.spawn(cb, player, packageId)
 	end
 	return true
 end
@@ -251,7 +341,13 @@ local function onLaunchRequest(player: Player, action: any, arg: any)
 		local releaseAt = if type(arg) == "number" then math.clamp(arg, now - 0.25, now) else now
 		releaseAt = math.max(releaseAt, start)
 		stopCharge(player)
-		fire(player, state, LaunchMath.PowerAt(releaseAt - start))
+		local power = LaunchMath.PowerAt(releaseAt - start)
+		-- OnboardingFlow's invisible help on the very first shot.
+		local ideal = player:GetAttribute("OnboardingIdealPower")
+		if type(ideal) == "number" then
+			power += (ideal - power) * Config.Onboarding.PowerAssist
+		end
+		fire(player, state, power)
 	elseif action == "Cancel" then
 		stopCharge(player)
 	end
@@ -264,6 +360,9 @@ local function onAim(player: Player, yaw: any, pitch: any)
 	end
 	if yaw ~= yaw or pitch ~= pitch then -- NaN
 		return
+	end
+	if player:GetAttribute("LockedYaw") ~= nil then
+		return -- OnboardingFlow holds the aim
 	end
 	local now = os.clock()
 	if now - state.LastAim < 1 / 30 then
@@ -327,7 +426,10 @@ function LauncherSystem.Init()
 	Remotes.Get("LaunchRequest").OnServerEvent:Connect(onLaunchRequest)
 	Remotes.Get("AimLauncher").OnServerEvent:Connect(onAim)
 
-	Players.PlayerRemoving:Connect(LauncherSystem.Exit)
+	Players.PlayerRemoving:Connect(function(player)
+		LauncherSystem.Exit(player)
+		relayArmed[player] = nil
+	end)
 	Players.PlayerAdded:Connect(function(player)
 		player:SetAttribute("OperatingLauncher", "")
 		player:SetAttribute("LaunchMode", "Package")

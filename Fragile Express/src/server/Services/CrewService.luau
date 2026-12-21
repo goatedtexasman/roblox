@@ -60,19 +60,30 @@ function CrewService.GetUpgradeLevel(player: Player, upgradeId: string): number
 end
 
 function CrewService.OwnsLauncher(player: Player, tier: string): boolean
+	local def = Config.LauncherTiers[tier]
+	if def and def.AlwaysOwned then
+		return true
+	end
 	local company = CrewService.GetCompany(player)
 	return company ~= nil and company.Launchers[tier] == true
 end
 
--- Highest zone whose Star requirement the host meets.
+-- Highest zone the host has opened: enough Stars, the launcher the zone needs
+-- (Harbor: Cannon), and only zones that exist in this build (Config.MvpMaxZone).
+-- Zones open in order, so a missing requirement stops the walk.
 function CrewService.GetZoneUnlocked(player: Player): number
 	local company = CrewService.GetCompany(player)
 	local stars = if company then company.Stars else 0
 	local best = 1
-	for i, zone in Config.Zones do
-		if stars >= zone.Stars and i > best then
-			best = i
+	for i = 2, Config.MvpMaxZone or #Config.Zones do
+		local zone = Config.Zones[i]
+		if not zone or stars < zone.Stars then
+			break
 		end
+		if zone.NeedsLauncher and not (company and company.Launchers[zone.NeedsLauncher]) then
+			break
+		end
+		best = i
 	end
 	return best
 end
@@ -87,11 +98,12 @@ local function mirrorCrew(host: Player)
 		m:SetAttribute("ZoneUnlocked", zone)
 		if company then
 			m:SetAttribute("CompanyCash", company.Cash)
+			m:SetAttribute("CompanyStars", company.Stars)
 			for id in Config.Upgrades do
 				m:SetAttribute("Upgrade_" .. id, company.Upgrades[id] or 0)
 			end
-			for tier in Config.LauncherTiers do
-				m:SetAttribute("OwnsLauncher_" .. tier, company.Launchers[tier] == true)
+			for tier, def in Config.LauncherTiers do
+				m:SetAttribute("OwnsLauncher_" .. tier, def.AlwaysOwned == true or company.Launchers[tier] == true)
 			end
 		end
 	end
