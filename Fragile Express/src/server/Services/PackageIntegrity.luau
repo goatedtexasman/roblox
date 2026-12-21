@@ -27,6 +27,7 @@ export type Component = typeof(setmetatable(
 		LastVelocity: Vector3,
 		LastSoftTouch: number,
 		SoftMultiplier: number,
+		Pending: { Damage: number, At: number }?,
 		FirstTouch: number?,
 		CreatedAt: number,
 		Carried: boolean,
@@ -61,6 +62,7 @@ function PackageIntegrity.new(part: BasePart, integrity: number, maxIntegrity: n
 		LastVelocity = part.AssemblyLinearVelocity,
 		LastSoftTouch = -math.huge,
 		SoftMultiplier = Config.Damage.SoftSurfaceMultiplier,
+		Pending = nil :: { Damage: number, At: number }?,
 		FirstTouch = nil,
 		CreatedAt = os.clock(),
 		Carried = false,
@@ -97,6 +99,8 @@ function PackageIntegrity.new(part: BasePart, integrity: number, maxIntegrity: n
 	return self
 end
 
+local SOFT_WINDOW = 0.12 -- seconds a hard impact waits for its soft Touched event
+
 -- Call every Heartbeat. Returns damage dealt this step (0 if none).
 function PackageIntegrity.Step(self: Component): number
 	local part = self.Part
@@ -111,13 +115,32 @@ function PackageIntegrity.Step(self: Component): number
 		return 0
 	end
 	local d = Config.Damage
-	local damage = math.max(0, dv - d.SafeImpact) * d.DamagePerStud
+	local fresh = math.max(0, dv - d.SafeImpact) * d.DamagePerStud
+	local damage = 0
+	-- Touched fires a frame or two AFTER the velocity change. A hard impact with
+	-- no soft touch yet waits up to SOFT_WINDOW for one before it counts in full.
+	local pending = self.Pending
+	if pending then
+		local soft = self.LastSoftTouch > pending.At - SOFT_WINDOW
+		if soft then
+			damage += pending.Damage * self.SoftMultiplier
+			self.Pending = nil
+		elseif now - pending.At >= SOFT_WINDOW then
+			damage += pending.Damage
+			self.Pending = nil
+		end
+	end
+	if fresh > 0 then
+		if now - self.LastSoftTouch < SOFT_WINDOW then
+			damage += fresh * self.SoftMultiplier
+		elseif self.Pending then
+			self.Pending.Damage += fresh
+		else
+			self.Pending = { Damage = fresh, At = now }
+		end
+	end
 	if damage <= 0 then
 		return 0
-	end
-	-- Touched can fire a frame after the velocity change, so allow a short window.
-	if now - self.LastSoftTouch < 0.12 then
-		damage *= self.SoftMultiplier
 	end
 	if self.Carried then
 		damage *= d.CarriedMultiplier
@@ -133,6 +156,7 @@ end
 -- Resets the velocity history, e.g. after the package is dropped by a carrier.
 function PackageIntegrity.Reset(self: Component)
 	self.LastVelocity = self.Part.AssemblyLinearVelocity
+	self.Pending = nil
 	self.CreatedAt = os.clock()
 	self.FirstTouch = nil
 end
