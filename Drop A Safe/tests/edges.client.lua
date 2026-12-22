@@ -50,7 +50,8 @@ check("ride to the top", player.Character:GetPivot().Y > 595, player.Character:G
 -- A drop from the middle of the floor must bounce, not smash
 local smashed
 local connection = remotes.Smashed.OnClientEvent:Connect(function(info) smashed = info end)
-go(Vector3.new(8, 603.5, 14), Vector3.new(1, 0, 0))
+-- Starts well inside, because a safe slides about 16 studs before it stops
+go(Vector3.new(-18, 603.5, 14), Vector3.new(1, 0, 0))
 remotes.DropSafe:FireServer()
 local resting = waitFor(5, function()
 	for _, safe in workspace.ActiveSafes:GetChildren() do

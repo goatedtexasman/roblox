@@ -25,7 +25,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | `src/server/Services` | One file per system (below) |
 | `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects |
 | `src/client/UI` | Fonts, colours, buttons, phone and desktop layouts, banners |
-| `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (volumes too) |
+| `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of everything) |
 | `tests` | Scripts that play the game inside a running playtest |
 | `tools/simulate.js` | Pretend players that show how long each purchase takes. Run it after changing prices. |
 | `tools/studio.js` | Pushes code into an open Studio, plays, stops, reads the log |
@@ -46,6 +46,6 @@ Saving only works once the place is published and Game Settings > Security > Ena
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent; `tests/edges.client.lua` (run `tests/cash.server.lua` first) and `tests/sounds.client.lua` cover the rest.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

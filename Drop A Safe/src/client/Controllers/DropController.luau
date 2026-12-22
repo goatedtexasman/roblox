@@ -72,7 +72,7 @@ function DropController.Start()
 		if player:GetAttribute("Carrying") == "Safe" and os.clock() - lastDrop > 0.4 then
 			lastDrop = os.clock()
 			Remotes.DropSafe:FireServer()
-			Sounds.Play(Sounds.Jump, 0.8, 0.7)
+			Sounds.Cue("Throw")
 			CameraFx.Fov(5)
 		end
 	end

@@ -51,12 +51,9 @@ function AlertController.Start()
 		end
 		pulseUntil = os.clock() + 4
 		task.spawn(function()
-			for _ = 1, 3 do
-				Sounds.Play(Sounds.Tick, 2, 1.7)
-				task.wait(0.14)
-				Sounds.Play(Sounds.Tick, 2, 1.2)
-				task.wait(0.14)
-			end
+			Sounds.Cue("Robbed")
+			task.wait(0.8)
+			Sounds.Cue("Robbed")
 		end)
 		-- The thief's attributes can arrive just after the toast
 		for _ = 1, 10 do

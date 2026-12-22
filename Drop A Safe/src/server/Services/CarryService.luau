@@ -48,6 +48,7 @@ end
 
 local function mirror(player)
 	local item = carrying[player]
+	player:SetAttribute("CarryStolen", item and item.Stolen) -- before Carrying, which clients listen to
 	player:SetAttribute("Carrying", item and item.Kind)
 	player:SetAttribute("CarryName", item and item.Name)
 	player:SetAttribute("CarryId", item and item.Id)

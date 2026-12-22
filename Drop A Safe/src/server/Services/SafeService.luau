@@ -121,6 +121,7 @@ local function smash(model, state, position)
 		local cash = math.floor(#wrecked * Game.PropCash * luck)
 		DataService.AddCash(owner, cash)
 		Remotes.Toast:FireClient(owner, "Wreckage bonus: " .. Format.Cash(cash), Color3.fromRGB(120, 255, 130))
+		Remotes.Sound:FireClient(owner, "Coins")
 	end
 	Remotes.Smashed:FireAllClients({
 		Position = position, SafeId = state.Tier.Id, Fall = fall, Luck = luck,
@@ -178,6 +179,7 @@ local function step(dt)
 				SafeService.Rest(state.Tier, position, state.Owner)
 				if state.Owner and state.Owner.Parent then
 					Remotes.Toast:FireClient(state.Owner, "It bounced! Drop it off the edge.", RED)
+					Remotes.Sound:FireClient(state.Owner, "Bounce")
 				end
 			end
 		else
@@ -217,14 +219,17 @@ function SafeService.Init()
 			end
 			if not DataService.Get(player) then
 				Remotes.Toast:FireClient(player, "Your save is still loading...", RED)
+				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
 			if CarryService.Get(player) then
 				Remotes.Toast:FireClient(player, "Your hands are full!", RED)
+				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
 			if not DataService.Spend(player, tier.Cost) then
 				Remotes.Toast:FireClient(player, "You need " .. Format.Cash(tier.Cost), RED)
+				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
 			if not give(player, tier) then

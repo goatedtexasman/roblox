@@ -18,6 +18,9 @@ function StunService.Bonk(player, velocity, squash)
 	CarryService.Drop(player)
 	CarryService.Block(player, Game.BonkSeconds)
 	Remotes.Bonked:FireClient(player, velocity, Game.BonkSeconds)
+	if squash then
+		Remotes.Sound:FireAllClients("Flatten", character:GetPivot().Position)
+	end
 	local height = squash and humanoid:FindFirstChild("BodyHeightScale")
 	if height then
 		local original = height.Value

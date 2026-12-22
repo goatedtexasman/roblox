@@ -4,11 +4,12 @@
 	Server to client: Toast(text, color?)
 	                  Smashed({ Position, SafeId, Fall, Luck, LootId?, OwnerId?, Wrecked = {Vector3} })
 	                  Bonked(velocity, seconds)
+	                  Sound(name, position?)  names are in client Effects/Sounds
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "DropSafe", "BuyUpgrade", "Rebirth", "Toast", "Smashed", "Bonked" }
+local NAMES = { "DropSafe", "BuyUpgrade", "Rebirth", "Toast", "Smashed", "Bonked", "Sound" }
 local Remotes = {}
 
 local folder

@@ -75,7 +75,7 @@ local function play(item, luck)
 		local passing = LootConfig.Rarities[step]
 		title.Text = string.upper(passing.Id) .. "?"
 		title.TextColor3 = passing.Color
-		Sounds.Play(Sounds.Tick, 0.8, 0.8 + step * 0.15)
+		Sounds.Cue("Tick", nil, 1, 0.8 + step * 0.15)
 		task.wait(0.09 + step * 0.015)
 		if current ~= frame then
 			return
@@ -88,7 +88,7 @@ local function play(item, luck)
 	detail.Text = string.format("%.1fx luck. Go grab it!", luck)
 	scale.Scale = 0.6 * grow
 	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = grow }):Play()
-	Sounds.Chime(rank + 1, 1.2)
+	Sounds.Cue(item.Rarity)
 	if rank >= 3 then
 		confetti(frame, rarity.Color, if Layout.Touch then rank * 3 else rank * 5)
 		edge:SetColor(rarity.Color)
@@ -100,7 +100,6 @@ local function play(item, luck)
 	end
 	if rank >= 5 then
 		CameraFx.Shake(0.25 * (rank - 3))
-		Sounds.Play(Sounds.Boom, 0.8, 1.6)
 	end
 
 	task.wait(1.8 + rank * 0.25)

@@ -7,7 +7,7 @@
     node tools/studio.js push [id]                    copy src/ into the place and rebuild the map
     node tools/studio.js run <Edit|Server|Client> <file.luau> [id]
     node tools/studio.js play | stop | log [id]
-    node tools/studio.js fresh [id]                   play from zero without loading or saving (for tests)
+    node tools/studio.js fresh [id]                   play from zero, silent, without loading or saving (for tests)
     node tools/studio.js shot <file.png> [id]         picture of the viewport
 
   push replaces ReplicatedStorage.Shared, ServerScriptService.Server,
@@ -134,9 +134,9 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
   if (command === "push") await push(id);
   else if (command === "run") console.log(await call("execute_luau", { studio_id: id, datamodel_type: args[0], code: fs.readFileSync(args[1], "utf8") }));
   else if (["play", "fresh", "stop"].includes(command)) {
-    if (command !== "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: `game:GetService("ServerStorage"):SetAttribute("FreshSave", ${command === "fresh" ? "true" : "nil"})` });
+    if (command !== "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: ["ServerStorage", "FreshSave", "ReplicatedStorage", "Muted"].reduce((lua, part, i, all) => i % 2 ? lua : lua + `game:GetService("${part}"):SetAttribute("${all[i + 1]}", ${command === "fresh" ? "true" : "nil"}) `, "") });
     console.log(await call("start_stop_play", { studio_id: id, is_start: command !== "stop" }));
-    if (command === "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: 'game:GetService("ServerStorage"):SetAttribute("FreshSave", nil)' }).catch(() => console.log("Could not clear FreshSave, run: play"));
+    if (command === "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: 'game:GetService("ServerStorage"):SetAttribute("FreshSave", nil) game:GetService("ReplicatedStorage"):SetAttribute("Muted", nil)' }).catch(() => console.log("Could not clear FreshSave, run: play"));
   }
   else if (command === "shot") {
     const playing = !JSON.stringify(studios.find((s) => s.id === id)).includes('"mode":"Edit"');

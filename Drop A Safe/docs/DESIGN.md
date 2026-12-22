@@ -38,7 +38,7 @@ Safes are paid for on every drop. After the first few minutes permanent upgrades
 
 1. Test with 2+ players (Studio: Test tab, server with 2 players): stealing from a person, Frying Pan hits, flattening, two people racing for loot.
 2. Compare real play times with the simulator and adjust prices.
-3. Real loot models (being made in Blender) and better sounds. Everything is built from plain parts, and sounds are the ones that ship with Roblox.
+3. Better models for the map and safes, which are still plain parts. The loot is modelled in Blender (`assets/loot`), and every interaction has its own sound from the Roblox audio library.
 4. Publish privately with max players set to 6 (there are 6 player bases), then test saving and quick rejoins. Session locking is written but has never run against a real DataStore.
 5. Collection book and mutations (gold, rainbow) for long-term goals.
 6. Game passes, codes, icon and thumbnail.

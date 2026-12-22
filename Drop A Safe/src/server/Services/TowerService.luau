@@ -18,6 +18,7 @@ function TowerService.Init()
 					then "Unlock floor " .. (from + 1) .. " in Upgrades for " .. Format.Cash(Upgrades.Lift.Cost(from))
 					else "Unlock the lower floors first"
 				Remotes.Toast:FireClient(player, text, Color3.fromRGB(255, 110, 110))
+				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
 			local character = player.Character
@@ -29,6 +30,7 @@ function TowerService.Init()
 			local arriveX = if (from + 1) % 2 == 0 then -Tower.LiftOffset else Tower.LiftOffset
 			local position = Vector3.new(arriveX, Tower.Heights[from + 1] + 4, 0)
 			character:PivotTo(CFrame.lookAt(position, position + Vector3.new(math.sign(arriveX), 0, 0)))
+			Remotes.Sound:FireClient(player, "Lift")
 		end)
 	end
 end

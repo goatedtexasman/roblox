@@ -43,8 +43,6 @@ local function onBonked(velocity, seconds)
 
 	CameraFx.Shake(1.5)
 	CameraFx.Fov(-10)
-	Sounds.Play(Sounds.Land, 1.5, 0.7)
-	Sounds.Play(Sounds.Ouch, 1, 1.1)
 	local head = character:FindFirstChild("Head")
 	if head then
 		dizzy(head, seconds)

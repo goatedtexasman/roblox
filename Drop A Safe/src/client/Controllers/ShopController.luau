@@ -139,7 +139,7 @@ function ShopController.Start()
 			if before and level and level > before then
 				rows[id].Scale.Scale = 1.25
 				TweenService:Create(rows[id].Scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-				Sounds.Chime(4, 1)
+				Sounds.Cue("Upgrade")
 			end
 			refresh()
 		end)
@@ -152,7 +152,7 @@ function ShopController.Start()
 			panel.Visible = false
 			Banner.Show("REBIRTH!", Theme.Gold, 3, string.format("+%d%% income, forever", rebirths * (Upgrades.Rebirth.IncomeBonus or 0.5) * 100))
 			CameraFx.Fov(18)
-			Sounds.Chime(10, 1.3)
+			Sounds.Cue("Rebirth")
 		end
 		refresh()
 	end)
@@ -161,7 +161,7 @@ function ShopController.Start()
 
 	local function toggle()
 		panel.Visible = not panel.Visible
-		Sounds.Play(Sounds.Tick, 0.6, if panel.Visible then 1.3 else 1)
+		Sounds.Cue(if panel.Visible then "Open" else "Close")
 		if panel.Visible then
 			panelScale.Scale = 0.85
 			TweenService:Create(panelScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()

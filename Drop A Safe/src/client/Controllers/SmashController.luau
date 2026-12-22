@@ -81,7 +81,14 @@ local function onSmashed(info)
 		end
 	end
 
-	Sounds.At(position, Sounds.Boom, 0.2 + fall * 0.115, 0.62 - fall * 0.15)
+	-- Three layers, up to 1.6x louder and deeper from the top floor
+	local loud = 1 + fall * 0.6
+	Sounds.Cue("Boom", position, loud, 0.62 - fall * 0.15)
+	Sounds.Cue("Metal", position, loud, rng:NextNumber(0.85, 1))
+	Sounds.Cue("Rubble", position, loud, rng:NextNumber(0.9, 1.1))
+	if #(info.Wrecked or {}) > 0 then
+		Sounds.Cue("Wreck", position)
+	end
 
 	-- Close smashes hit everyone hard. Far ones are only felt by the player who dropped the safe.
 	local near = math.clamp(1 - distance / 280, 0, 1)

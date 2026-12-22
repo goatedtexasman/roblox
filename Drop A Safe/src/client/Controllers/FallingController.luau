@@ -43,10 +43,11 @@ local function dress(safe, root)
 	})
 	puffs.Enabled = true
 	puffs.Parent = root
-	local wind = Sounds.New(Sounds.Wind, 0, 1, root)
+	local wind = Sounds.New("Wind", root, 0)
 	wind.Looped = true
 	wind.RollOffMaxDistance = 350
 	wind:Play()
+	Sounds.New("Whistle", root):Play()
 
 	local shadow = Burst.Part({ Name = "SafeShadow", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Theme.Red, Transparency = 1 })
 	return { Root = root, Wind = wind, Shadow = shadow, Warned = safe:GetAttribute("DroppedBy") == player.UserId }
@@ -55,7 +56,7 @@ end
 local function update(state, params, me)
 	local root = state.Root
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	state.Wind.Volume = math.clamp(speed / 200, 0, 1) * 0.3
+	state.Wind.Volume = math.clamp(speed / 200, 0, 1) * Sounds.List.Wind.Volume
 	state.Wind.PlaybackSpeed = 0.8 + math.clamp(speed / 400, 0, 1)
 
 	local hit = workspace:Raycast(root.Position, Vector3.new(0, -900, 0), params)
@@ -73,7 +74,7 @@ local function update(state, params, me)
 	if not state.Warned and me and root.AssemblyLinearVelocity.Y < -20 and height > 25 and (me.Position - hit.Position).Magnitude < WARN_RADIUS then
 		state.Warned = true
 		Banner.Show("LOOK UP!", Theme.Red, 0.8)
-		Sounds.Play(Sounds.Tick, 2, 2)
+		Sounds.Cue("LookUp")
 	end
 end
 

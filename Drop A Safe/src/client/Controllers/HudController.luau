@@ -69,9 +69,6 @@ function HudController.Start()
 		TweenService:Create(label, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = popStart + UDim2.fromOffset(0, popRise) }):Play()
 		cashScale.Scale = if big then 1.3 else 1.06
 		TweenService:Create(cashScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		if big then
-			Sounds.Chime(3, 0.9)
-		end
 		task.delay(if big then 0.8 else 0.45, function()
 			if label.Parent then
 				Theme.FadeAway(label, 0.35)

@@ -24,6 +24,7 @@ function UpgradeService.Buy(player, id)
 		Remotes.Toast:FireClient(player, upgrade.Name .. " upgraded!", Color3.fromRGB(120, 255, 130))
 	else
 		Remotes.Toast:FireClient(player, "Not enough cash", Color3.fromRGB(255, 110, 110))
+		Remotes.Sound:FireClient(player, "Error")
 	end
 end
 

@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
+local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
 local StunService = require(script.Parent.StunService)
 
@@ -14,12 +15,15 @@ local function swing(player, tool)
 	if not root or not humanoid or humanoid.Health <= 0 or CarryService.Get(player) or CarryService.IsBlocked(player) then
 		return
 	end
+	Remotes.Sound:FireAllClients("PanSwing", root.Position)
 	for _, other in Players:GetPlayers() do
 		local target = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart")
 		if target then
 			local offset = target.Position - root.Position
 			if offset.Magnitude < Game.PanRange and (offset.Magnitude < 3 or offset.Unit:Dot(root.CFrame.LookVector) > 0.2) then
-				StunService.Bonk(other, root.CFrame.LookVector * 50 + Vector3.new(0, 30, 0), false)
+				if StunService.Bonk(other, root.CFrame.LookVector * 50 + Vector3.new(0, 30, 0), false) then
+					Remotes.Sound:FireAllClients("PanHit", target.Position)
+				end
 			end
 		end
 	end
