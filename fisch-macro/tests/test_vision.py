@@ -759,6 +759,52 @@ def test_marker_timing():
 
 # ----------------------------------------------------------------------------- runner
 
+# ----- the bar turns dark red while the fish is outside it (seen in game) -----------------------
+RED_BAR = (82, 40, 38)
+
+
+def test_red_bar_counts_in_every_mode():
+    for track in (TRACK, DARK_TRACK, (2, 5, 3)):
+        img = blank(RW, RH, track)
+        draw_bar(img, 0, 158, top=0, bottom=RH, color=RED_BAR)
+        draw_fish(img, 245, half=3, top=0, bottom=RH)
+        for cfg in (white_cfg(), Config(fish_color=list(FISH), bar_mode="bright"),
+                    Config(fish_color=list(FISH), bar_mode="color", bar_color=[241, 241, 241])):
+            st = analyze_reel(img, cfg)
+            assert st is not None, (track, cfg.bar_mode)
+            assert abs(st.bar_left - 0) <= 1 and abs(st.bar_right - 158) <= 1, (track, st)
+            assert abs(st.fish_x - 245) <= 1, st
+
+
+def test_red_bar_switched_off():
+    img = blank(RW, RH, DARK_TRACK)
+    draw_bar(img, 0, 158, top=0, bottom=RH, color=RED_BAR)
+    cfg = white_cfg()
+    cfg.extra_bar_colors = []
+    assert analyze_reel(img, cfg) is None
+
+
+def test_brown_marker_colour_is_not_red_bar():
+    img = blank(RW, RH, DARK_TRACK)
+    draw_bar(img, 100, 300, top=0, bottom=RH, color=(97, 59, 51))
+    assert analyze_reel(img, white_cfg()) is None
+
+
+def test_red_bar_real_screenshot():
+    from pathlib import Path
+    from PIL import Image
+    shot = Path(__file__).resolve().parent / "data" / "red_bar.png"
+    if not shot.exists():
+        print("  SKIP red_bar.png missing")
+        return
+    im = np.asarray(Image.open(shot).convert("RGB"))
+    strip = im[111:118, 0:445]
+    for cfg in (white_cfg(), Config(bar_mode="bright")):
+        st = analyze_reel(strip, cfg)
+        assert st is not None and st.bar_left == 0 and abs(st.bar_right - 158) <= 1, st
+        assert abs(st.fish_x - 245) <= 1, st
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

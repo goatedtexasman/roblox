@@ -165,18 +165,29 @@ def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None) -> n
     goes from white to deep blue). "white" mode: only the regular white bar - every channel at
     least cfg.white_min and the channels close together (so pink sand, blue bars and coloured
     effects don't count). "color" mode: within cfg.bar_tol of cfg.bar_color.
+
+    In every mode, cfg.extra_bar_colors (within cfg.extra_bar_tol) count too: the bar turns dark
+    red (82,40,38) while the fish is outside it, which is neither bright nor white.
     """
     mode = getattr(cfg, "bar_mode", "bright")
     if mode == "color":
-        return _mask_i16(_as_i16(img) if img16 is None else img16, cfg.bar_color, cfg.bar_tol)
-    if mode == "white":
+        img16 = _as_i16(img) if img16 is None else img16
+        mask = _mask_i16(img16, cfg.bar_color, cfg.bar_tol)
+    elif mode == "white":
         # Per-channel minimum/maximum: ~10x faster than img.min(axis=2) on a thin strip.
         r, g, b = img[:, :, 0], img[:, :, 1], img[:, :, 2]
         lo = np.minimum(np.minimum(r, g), b)
         hi = np.maximum(np.maximum(r, g), b)
-        return (lo >= int(cfg.white_min)) & ((hi - lo) <= int(cfg.white_spread))
-    lim = int(cfg.bar_min_bright)
-    return (img[:, :, 0] >= lim) | (img[:, :, 1] >= lim) | (img[:, :, 2] >= lim)
+        mask = (lo >= int(cfg.white_min)) & ((hi - lo) <= int(cfg.white_spread))
+    else:
+        lim = int(cfg.bar_min_bright)
+        mask = (img[:, :, 0] >= lim) | (img[:, :, 1] >= lim) | (img[:, :, 2] >= lim)
+    extra = getattr(cfg, "extra_bar_colors", None)
+    if extra:
+        img16 = _as_i16(img) if img16 is None else img16
+        for rgb in extra:
+            mask |= _mask_i16(img16, rgb, int(cfg.extra_bar_tol))
+    return mask
 
 
 def analyze_reel(img: np.ndarray, cfg: Config,

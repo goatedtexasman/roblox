@@ -57,6 +57,7 @@ class Macro:
         self.holding = False
         self.finder = autodetect.StableFinder()
         self.marker_watch = vision.MarkerWatch()   # are the reel UI's end markers on screen?
+        self.ui_present: bool | None = None          # last answer (None: markers unknown)
         self._reel_layout_cache: tuple | None = None
         self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0}
         self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
@@ -132,12 +133,14 @@ class Macro:
         # Marker boxes come from auto-detect; after a manual calibration they may be stale.
         markers = getattr(cfg, "reel_markers", None) if cfg.auto_detect else None
         if not markers:
+            self.ui_present = None
             img = self.grabber.grab(self.abs_rect(cfg.reel_region))
             return vision.analyze_reel(img, cfg)
         # One grab covering the strip and both end markers, then crop the three out of it.
         rect, strip, left, right = self._reel_layout(cfg.reel_region, markers)
         img = self.grabber.grab(self.abs_rect(rect))
         ui = self.marker_watch.update(img[left], img[right])
+        self.ui_present = ui
         return vision.analyze_reel(img[strip], cfg, ui_present=ui)
 
     def _reel_layout(self, region, markers):
@@ -284,6 +287,7 @@ class Macro:
         frame_s = 1.0 / max(cfg.reel_fps, 1)
         start = last_dbg = time.perf_counter()
         lost = frames = in_bar = 0
+        lost_since: float | None = None
         log("reeling")
         try:
             while True:
@@ -295,11 +299,17 @@ class Macro:
                 st = self.read_reel()
                 if st is None:
                     lost += 1
+                    if lost_since is None:
+                        lost_since = t
                     if lost >= cfg.reel_lost_frames:
-                        break
+                        # The bar can't be read, but if the track's end markers are still on
+                        # screen the reel isn't over: wait a little before giving up.
+                        if not (self.ui_present and t - lost_since < cfg.reel_lost_ui_s):
+                            break
                     self.hold(False)
                 else:
                     lost = 0
+                    lost_since = None
                     frames += 1
                     self.hold(self.ctrl.update(st, t))
                     if (st.fish_x is not None and st.bar_left is not None

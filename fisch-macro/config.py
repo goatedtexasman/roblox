@@ -65,8 +65,14 @@ class Config:
     track_max_bright: int = 110     # the empty track is darker than this (checked in bright mode)
     bar_color: list[int] = field(default_factory=lambda: [240, 240, 240])
     bar_tol: int = 22
+    # The bar turns dark red while the fish is outside it; these colours count as bar in every mode.
+    extra_bar_colors: list[list[int]] = field(default_factory=lambda: [[82, 40, 38]])
+    extra_bar_tol: int = 16
     min_pixels: int = 3             # per-column hits needed to count a color as present
     reel_lost_frames: int = 20      # consecutive frames with no reel UI => catch finished
+    # ... but while the track's end markers are still on screen, wait this long before giving up
+    # (ending early would cast again in the middle of a reel).
+    reel_lost_ui_s: float = 3.0
     reel_timeout_s: float = 120.0
     reel_fps: int = 90              # target capture/decision rate while reeling
 

@@ -716,5 +716,48 @@ class TestAutoFindShift(ControlBase):
         self.assertFalse(getattr(m.cfg, "reel_markers", None))
 
 
+class TestReelLostWithMarkers(ControlBase):
+    """No bar for a moment while the track's end markers are on screen must not end the reel
+    (the macro would cast again in the middle of it)."""
+
+    def run_reel(self, script, **over):
+        m = self.make(reel_fps=200, reel_lost_frames=3, reel_lost_ui_s=0.3, reel_timeout_s=5, **over)
+        m.check = lambda: None
+        m.release = lambda: None
+        holds = []
+        m.hold = holds.append
+        it = iter(script)
+
+        def fake_read():
+            st, ui = next(it, (None, False))
+            m.ui_present = ui
+            return st
+        m.read_reel = fake_read
+        t0 = time.perf_counter()
+        m.reel()
+        return time.perf_counter() - t0, holds
+
+    def test_short_gap_with_markers_keeps_reeling(self):
+        import vision
+        good = vision.ReelState(width=600, fish_x=300.0, bar_left=200.0, bar_right=400.0)
+        script = [(good, True)] * 5 + [(None, True)] * 20 + [(good, True)] * 5
+        dur, holds = self.run_reel(script)
+        # all 30 scripted frames were read before the (None, False) tail ended it
+        self.assertGreaterEqual(len(holds), 30)
+
+    def test_markers_gone_ends_quickly(self):
+        dur, holds = self.run_reel([(None, False)] * 50)
+        self.assertLess(len(holds), 5)
+
+    def test_markers_stuck_on_still_ends_after_grace(self):
+        dur, holds = self.run_reel([(None, True)] * 100000)
+        self.assertGreater(dur, 0.25)
+        self.assertLess(dur, 2.0)
+
+    def test_without_markers_unchanged(self):
+        dur, holds = self.run_reel([(None, None)] * 50)
+        self.assertLess(len(holds), 5)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
