@@ -3,7 +3,8 @@
     python main.py            start (press the toggle key, default F6, to begin/pause)
     python main.py --debug    print reel detection values while reeling
 
-Run calibrate.py once first. The quit key (default F8) releases the mouse and exits.
+The reel bar is found automatically (autodetect.py); calibrate.py is only a fallback.
+The quit key (default F8) releases the mouse and exits.
 """
 from __future__ import annotations
 
@@ -13,6 +14,8 @@ import threading
 import time
 import winsound
 
+import autodetect
+import shake
 import vision
 import winput
 from config import Config
@@ -37,7 +40,8 @@ class Macro:
         self.hwnd: int | None = None
         self.client = (0, 0, 0, 0)
         self.holding = False
-        self.stats = {"casts": 0, "reels": 0, "no_bite": 0}
+        self.finder = autodetect.StableFinder()
+        self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0}
 
     # ----- hotkeys -----------------------------------------------------------------
     def toggle(self) -> None:
@@ -93,9 +97,37 @@ class Macro:
         img = self.grabber.grab(self.abs_rect(self.cfg.reel_region))
         return vision.analyze_reel(img, self.cfg)
 
-    def reel_visible(self) -> bool:
+    def reel_visible(self, frame=None) -> bool:
+        """frame: an optional capture of the whole client area, reused to save a grab."""
+        if self.cfg.auto_detect:
+            return self.auto_find_reel(frame)
         st = self.read_reel()
         return st is not None and st.bar_left is not None
+
+    def auto_find_reel(self, frame=None) -> bool:
+        """Look for the reel UI in the bottom of the window; once it has settled in one place
+        (it slides in from the bottom), point the config at it."""
+        cl, ct, cw, ch = self.client
+        y_off = int(ch * autodetect.SEARCH_FROM)
+        if frame is not None:
+            img = frame[y_off:]
+        else:
+            img = self.grabber.grab((cl, ct + y_off, cw, ch - y_off))
+        geom = self.finder.update(autodetect.detect_reel_ui(
+            img, y0=0, fish_hint=self.cfg.fish_color, fish_tol=self.cfg.fish_tol,
+            bright_min=self.cfg.bar_min_bright))
+        if geom is None:
+            return False
+        self.finder.reset()
+        geom.region[1] += y_off
+        if autodetect.apply(self.cfg, geom):
+            log("found reel bar at %s (bar %s, fish %s)"
+                % (geom.region, geom.bar_color, geom.fish_color))
+            try:
+                self.cfg.save()          # so calibrate.py --test can reuse it
+            except OSError:
+                pass
+        return True
 
     # ----- one fishing cycle --------------------------------------------------------
     def cycle(self) -> None:
@@ -128,6 +160,8 @@ class Macro:
         """Clear shake prompts until the reel minigame appears. True if it did."""
         cfg = self.cfg
         nav = cfg.shake_mode == "navigation"
+        self.finder.reset()
+        clicked: list[tuple[int, int, int, float]] = []   # recent clicks: x, y, r, time
         if nav:
             winput.press_key(cfg.nav_key)
             self.sleep(0.05)
@@ -135,22 +169,42 @@ class Macro:
             deadline = time.perf_counter() + cfg.shake_timeout_s
             while time.perf_counter() < deadline:
                 self.check()
-                if self.reel_visible():
+                frame = self.grabber.grab(self.client) if not nav else None
+                if self.reel_visible(frame):
                     return True
                 if nav:
                     winput.press_key("enter")
-                elif cfg.shake_region:
-                    img = self.grabber.grab(self.abs_rect(cfg.shake_region))
-                    hit = vision.find_color_blob(img, cfg.shake_color, cfg.shake_tol,
-                                                 cfg.shake_min_pixels)
-                    if hit:
-                        sx, sy = self.abs_rect(cfg.shake_region)[:2]
-                        winput.click(sx + hit[0], sy + hit[1])
+                else:
+                    self.click_shake(frame, clicked)
                 self.sleep(cfg.shake_interval_s)
             return False
         finally:
             if nav:
                 winput.press_key(cfg.nav_key)   # turn UI navigation back off
+
+    def click_shake(self, frame, clicked: list) -> None:
+        """Click the best SHAKE button in frame (a capture of the client area), if any.
+
+        A click anywhere but a live button cancels the cast, so a spot that was just clicked is
+        left alone for shake_click_cooldown_s (the game may not have moved the button yet)."""
+        cfg = self.cfg
+        ox, oy = 0, 0
+        if cfg.shake_region:
+            x, y, w, h = cfg.shake_region
+            frame, ox, oy = frame[y:y + h, x:x + w], x, y
+        now = time.perf_counter()
+        clicked[:] = [c for c in clicked if now - c[3] < cfg.shake_click_cooldown_s]
+        for bx, by, r in shake.find_shake_buttons(frame):
+            bx, by = bx + ox, by + oy
+            if any((bx - cx) ** 2 + (by - cy) ** 2 < max(r, cr) ** 2 for cx, cy, cr, _ in clicked):
+                continue
+            cl, ct = self.client[:2]
+            winput.click(cl + bx, ct + by)
+            clicked.append((bx, by, r, now))
+            self.stats["shakes"] += 1
+            if cfg.debug:
+                log("  shake at %d,%d" % (bx, by))
+            return
 
     def reel(self) -> None:
         cfg = self.cfg
@@ -253,11 +307,12 @@ def main() -> int:
     if args.debug:
         cfg.debug = True
     if not cfg.calibrated:
-        print("Not calibrated yet: run  python calibrate.py  first.")
+        print("auto_detect is off and there is no saved reel region: run  python calibrate.py  "
+              "or set auto_detect to true in config.json.")
         return 1
-    if cfg.shake_mode == "click" and not cfg.shake_region:
-        print("shake_mode is 'click' but no shake_region is set: re-run calibrate.py "
-              "and do the shake step, or set shake_mode to 'navigation' in config.json.")
+    if cfg.shake_mode == "click" and shake.cv2 is None:
+        print("Clicking shake buttons needs OpenCV:  pip install opencv-python-headless\n"
+              "(or set shake_mode to 'navigation' in config.json).")
         return 1
     Macro(cfg).run()
     return 0

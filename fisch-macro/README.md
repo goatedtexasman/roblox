@@ -14,27 +14,31 @@ pip install -r requirements.txt
 ```
 
 In Roblox / Fisch:
-1. **Settings → UI Navigation Toggle: On**, and note its key (default `\`). If it's a different key,
-   set `"nav_key"` in `config.json` to match.
-2. Play in a window you won't resize; keep Windows display scaling the same after calibrating.
+1. **Recommended: Settings → "Allow Shake Button Misclicking": On.** By default, a click anywhere
+   except a shake button cancels the cast. With this on, a rare wrong click costs nothing.
+2. Play in a window you won't resize mid-session.
 3. Equip your rod and stand somewhere you can fish.
 
-## Calibrate (once, and again after changing rods/resolution)
+## No calibration needed
 
-```powershell
-python calibrate.py
-```
-Switch to Roblox, cast, and be **in the reel minigame** when the countdown ends. Then in the window
-that opens:
-1. Drag a thin strip across the whole reel bar (through the middle of the bar and the fish).
-2. Click the fish icon.
-3. Click your white player bar.
-4. (Optional) the shake area and a shake button, only needed for `"shake_mode": "click"`.
+Everything is found on screen automatically:
 
-Check the result live while reeling:
-```powershell
-python calibrate.py --test
-```
+- **Shake buttons:** the macro looks for the round "SHAKE" button (dark circle, thin white ring,
+  white text) anywhere in the window and clicks it, then the next one, and so on. Faded rings
+  left behind after a click are ignored, and the same spot isn't clicked twice in a row.
+- **Reel bar:** when the reel starts, it finds the two small markers at the ends of the track and
+  waits for the bar to stop sliding in. Then it watches a thin strip across the bar. The bar
+  counts as "any bright shape on the dark track", so rods that recolor or shrink the bar work
+  too.
+
+To check reel detection yourself, get into a reel and run `python autodetect.py`. It saves
+`autodetect_result.png` with the watched strip outlined. For a screenshot of shake buttons, run
+`python shake.py --image shot.png`.
+
+**Fallbacks** in `config.json`:
+- `"shake_mode": "navigation"` presses the UI-navigation key (`nav_key`, default `\`) and Enter
+  instead of clicking. UI Navigation must be on in Roblox settings.
+- `"auto_detect": false` uses a manually calibrated region instead (`python calibrate.py`).
 
 ## Run
 
@@ -43,22 +47,41 @@ python main.py
 ```
 - **F6**: start / pause
 - **F8**: emergency stop (releases the mouse, exits)
-- `python main.py --debug` prints what it sees while reeling.
+- `python main.py --debug` prints what it sees while reeling and where it clicks shakes.
 
 The macro pauses by itself when Roblox isn't the active window.
+
+## Rods
+
+Checked against a real reel with the **Luminescent Oath** and the Fisch wiki:
+
+| Rod / effect | Handled? |
+|---|---|
+| Normal white bar, any Control (bar width) | yes |
+| **Luminescent Oath**: bar shrinks to 15% and turns from white to deep blue; navy slash effects | yes, tested on a real recording |
+| **Ruinous Oath**: same shrinking bar plus slashes | should work (same mechanics); not tested on a recording |
+| Rods with a differently colored bar | yes, as long as the bar is brighter than the dark track |
+| **MiguRod**: slashes cut the bar | probably; the cut-off piece disappears and the rest is tracked |
+| **Tranquility Rod**: replaces the reel with a 4-lane rhythm game | **no**, use another rod |
+
+When the fish line is hidden for a moment (for example behind a slash), the controller keeps
+using its last known position.
 
 ## Tuning (`config.json`)
 
 | Setting | What it does |
 |---|---|
 | `cast_hold_s` | how long to hold the mouse when casting |
-| `shake_mode` | `"navigation"` (UI-nav key + Enter, default) or `"click"` |
-| `fish_tol` / `bar_tol` | raise if detection misses the fish/bar, lower if it sees things that aren't there |
+| `shake_mode` | `"click"` (default) or `"navigation"` |
+| `bar_min_bright` | a pixel at least this bright on any channel is part of the bar (default 170) |
+| `track_max_bright` | the empty track is darker than this (default 110); used to tell when the reel UI is gone |
 | `kp`, `kd`, `fish_lead_s` | reel controller: raise `kd` if the bar overshoots the fish, lower it if the bar is too slow to catch up |
 | `post_catch_delay_s` | pause after each catch |
 
-`python sim_reel.py` runs the reel controller against a simulated minigame, to compare settings offline.
+`python sim_reel.py` runs the reel controller against a simulated minigame, to compare settings
+offline.
 
 ## Files
-`main.py` loop and hotkeys · `winput.py` Win32 input/window · `vision.py` capture and detection ·
-`reel.py` hold/release controller · `calibrate.py` setup GUI · `config.py` settings.
+`main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
+`vision.py` tracks fish and bar · `reel.py` hold/release controller · `winput.py` Win32
+input/window · `calibrate.py` manual setup (fallback) · `config.py` settings.

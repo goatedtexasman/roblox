@@ -24,7 +24,9 @@ BAR = (240, 240, 240)
 
 
 def make_cfg() -> Config:
-    return Config(fish_color=list(FISH), bar_color=list(BAR), fish_tol=18, bar_tol=22, min_pixels=3)
+    # These tests cover exact-colour matching; bright mode has its own tests below.
+    return Config(fish_color=list(FISH), bar_color=list(BAR), fish_tol=18, bar_tol=22, min_pixels=3,
+                  bar_mode="color")
 
 
 def blank(w: int = W, h: int = H, color=BG) -> np.ndarray:
@@ -204,6 +206,67 @@ def test_timing():
     ms = (time.perf_counter() - t0) * 1000 / n
     print(f"\nanalyze_reel 600x20: {ms:.3f} ms/call")
     assert ms < 5.0  # generous ceiling for slow CI; target is < 1 ms
+
+
+# ----------------------------------------------------------------------------- bright mode
+# The default mode: the bar is any bright pixel on a dark track. Colours below are the ones
+# measured from a real Luminescent Oath reel (white -> lavender -> blue -> deep blue) and its
+# navy slash effect.
+
+TRACK = (46, 37, 45)
+BAR_COLORS = [(241, 241, 241), (211, 207, 241), (157, 151, 242), (104, 92, 243), (31, 15, 241)]
+SLASH = (0, 0, 127)
+
+
+def bright_cfg() -> Config:
+    return Config(fish_color=list(FISH), fish_tol=18, min_pixels=3)
+
+
+def track_strip(w: int = W, h: int = 8) -> np.ndarray:
+    return blank(w, h, TRACK)
+
+
+def test_bright_bar_any_colour():
+    for color in BAR_COLORS:
+        img = track_strip()
+        draw_bar(img, 200, 330, top=0, bottom=8, color=color)
+        draw_fish(img, 265, half=3, top=0, bottom=8)
+        st = analyze_reel(img, bright_cfg())
+        assert st is not None, color
+        assert abs(st.bar_left - 200) <= 1 and abs(st.bar_right - 330) <= 1, (color, st)
+        assert abs(st.fish_x - 265) <= 1, (color, st)
+
+
+def test_bright_bar_shrunk_with_slash_across():
+    img = track_strip()
+    draw_bar(img, 300, 390, top=0, bottom=8, color=BAR_COLORS[-1])     # 15% of the track
+    for y in range(8):                                                 # diagonal navy slash
+        img[y, 330 + 2 * y:336 + 2 * y] = SLASH
+    draw_fish(img, 352, half=3, top=0, bottom=8)
+    st = analyze_reel(img, bright_cfg())
+    assert st is not None
+    assert abs(st.bar_left - 300) <= 1 and abs(st.bar_right - 390) <= 1, st
+
+
+def test_bright_ui_gone_is_none():
+    # After a catch the UI fades out and bright ground fills the strip.
+    rng = np.random.default_rng(1)
+    img = rng.integers(160, 200, size=(8, W, 3)).astype(np.uint8)
+    assert analyze_reel(img, bright_cfg()) is None
+
+
+def test_bright_half_faded_is_none():
+    # Fading: bar still drawn, but the track around it is no longer dark.
+    img = blank(W, 8, (175, 135, 170))
+    draw_bar(img, 200, 330, top=0, bottom=8)
+    assert analyze_reel(img, bright_cfg()) is None
+
+
+def test_bright_no_bar_is_none():
+    # A fish-coloured speck on an empty track doesn't keep the reel "alive".
+    img = track_strip()
+    draw_fish(img, 50, half=3, top=0, bottom=8)
+    assert analyze_reel(img, bright_cfg()) is None
 
 
 # ----------------------------------------------------------------------------- runner

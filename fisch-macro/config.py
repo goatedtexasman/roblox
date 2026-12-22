@@ -28,19 +28,32 @@ class Config:
     after_cast_delay_s: float = 0.6 # wait after releasing before looking for shakes
 
     # --- shaking ---
-    shake_mode: str = "navigation"  # "navigation" (UI nav key + Enter) or "click"
+    # "click": find the SHAKE buttons on screen (shake.py) and click them (default).
+    # "navigation": toggle Roblox UI navigation with nav_key and press Enter repeatedly.
+    shake_mode: str = "click"
     nav_key: str = "\\"             # Roblox "UI Navigation Toggle" key (must match in-game)
     shake_interval_s: float = 0.08  # time between Enter presses / click attempts
+    shake_click_cooldown_s: float = 0.5   # don't click the same spot twice within this time
     shake_timeout_s: float = 25.0   # give up and recast if no reel shows up
-    shake_region: list[int] | None = None   # click mode: where shake buttons can appear
+    shake_region: list[int] | None = None   # optional: only look for buttons in this area
+    # (shake_color / shake_tol / shake_min_pixels are only used by the old calibrate.py flow)
     shake_color: list[int] = field(default_factory=lambda: [255, 255, 255])
     shake_tol: int = 18
     shake_min_pixels: int = 40
 
-    # --- reeling (filled in by calibrate.py) ---
+    # --- reeling ---
+    # auto_detect finds the reel bar and its colours on screen at the start of every reel
+    # (autodetect.py), so no calibration is needed. Set False to use the values below as
+    # saved by calibrate.py instead.
+    auto_detect: bool = True
     reel_region: list[int] | None = None    # thin strip covering the reel bar
     fish_color: list[int] = field(default_factory=lambda: [67, 75, 91])
     fish_tol: int = 18
+    # How the player bar is recognised. "bright" (default) works for any bar colour, including rods
+    # that recolour it mid-reel; "color" uses bar_color / bar_tol (as saved by calibrate.py).
+    bar_mode: str = "bright"
+    bar_min_bright: int = 170       # brightest channel at least this => bar pixel
+    track_max_bright: int = 110     # the empty track is darker than this (checked in bright mode)
     bar_color: list[int] = field(default_factory=lambda: [240, 240, 240])
     bar_tol: int = 22
     min_pixels: int = 3             # per-column hits needed to count a color as present
@@ -73,4 +86,4 @@ class Config:
 
     @property
     def calibrated(self) -> bool:
-        return self.reel_region is not None
+        return self.auto_detect or self.reel_region is not None

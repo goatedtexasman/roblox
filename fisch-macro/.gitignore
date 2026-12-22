@@ -2,3 +2,5 @@ config.json
 calib_screenshot.png
 __pycache__/
 .pytest_cache/
+autodetect_result.png
+shake_result.png

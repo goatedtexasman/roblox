@@ -146,6 +146,20 @@ def _find_bar(bar_cols: np.ndarray, width: int,
     return float(best[0]), float(best[1])
 
 
+def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None) -> np.ndarray:
+    """Pixels that belong to the player bar.
+
+    "bright" mode (default): any pixel whose brightest channel is at least cfg.bar_min_bright.
+    The track is dark and see-through, while the bar is bright in every rod's colours seen so far
+    (white, lavender, blue), and some rods change the colour during the reel (Luminescent Oath
+    goes from white to deep blue). "color" mode: within cfg.bar_tol of cfg.bar_color.
+    """
+    if getattr(cfg, "bar_mode", "bright") == "color":
+        return _mask_i16(_as_i16(img) if img16 is None else img16, cfg.bar_color, cfg.bar_tol)
+    lim = int(cfg.bar_min_bright)
+    return (img[:, :, 0] >= lim) | (img[:, :, 1] >= lim) | (img[:, :, 2] >= lim)
+
+
 def analyze_reel(img: np.ndarray, cfg: Config) -> ReelState | None:
     """Detect fish and player bar in a reel_region capture. None if neither is visible."""
     h, w = img.shape[:2]
@@ -153,8 +167,9 @@ def analyze_reel(img: np.ndarray, cfg: Config) -> ReelState | None:
         return None
     min_px = max(1, min(int(cfg.min_pixels), h))
     img16 = _as_i16(img)
-    fish_cols = np.count_nonzero(_mask_i16(img16, cfg.fish_color, cfg.fish_tol), axis=0) >= min_px
-    bar_count = np.count_nonzero(_mask_i16(img16, cfg.bar_color, cfg.bar_tol), axis=0)
+    fish_mask = _mask_i16(img16, cfg.fish_color, cfg.fish_tol)
+    fish_cols = np.count_nonzero(fish_mask, axis=0) >= min_px
+    bar_count = np.count_nonzero(bar_mask(img, cfg, img16) & ~fish_mask, axis=0)
     bar_cols = bar_count >= min_px
 
     fish_x, fish_run = _find_fish(fish_cols, w)
@@ -166,6 +181,23 @@ def analyze_reel(img: np.ndarray, cfg: Config) -> ReelState | None:
     bar_left, bar_right = _find_bar(bar_cols, w, fish_run)
     if fish_x is None and bar_left is None:
         return None
+    if getattr(cfg, "bar_mode", "bright") != "color":
+        # In bright mode the reel only counts as on screen when there is a bar AND the rest of
+        # the track is dark. When the UI fades out after a catch, bright ground shows through
+        # the strip and would otherwise look like a bar spanning the whole track.
+        if bar_left is None:
+            return None
+        if bar_right - bar_left + 1 >= 0.95 * w:
+            return None          # bright ground right across the strip: the UI has gone
+        # Typical brightness of each column (median over the rows, so the track's light top
+        # edge or a passing effect in one row doesn't count).
+        colmax = np.median(img.max(axis=2), axis=0)
+        outside = np.ones(w, bool)
+        outside[int(bar_left):int(bar_right) + 1] = False
+        if fish_run is not None:
+            outside[fish_run[0]:fish_run[1] + 1] = False
+        if outside.sum() >= 0.1 * w and (colmax[outside] < cfg.track_max_bright).mean() < 0.6:
+            return None
     return ReelState(width=w, fish_x=fish_x, bar_left=bar_left, bar_right=bar_right)
 
 
