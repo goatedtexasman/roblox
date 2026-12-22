@@ -28,4 +28,14 @@ function CharacterService.PlayerAdded(player)
 	end
 end
 
+-- True if the player is alive and close to a part. Exploiters can trigger prompts from anywhere,
+-- so every prompt checks this. The slack covers lag and fast movement.
+function CharacterService.Near(player, part, reach)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return root ~= nil and humanoid ~= nil and humanoid.Health > 0
+		and (root.Position - part.Position).Magnitude < reach + 8
+end
+
 return CharacterService

@@ -16,6 +16,7 @@ local Luck = require(Shared.Util.Luck)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local CarryService = require(script.Parent.CarryService)
+local CharacterService = require(script.Parent.CharacterService)
 local map = require(script.Parent.Parent.World.Map)
 
 local PlotService = {}
@@ -77,8 +78,18 @@ local function display(plot, n)
 		p.MaxActivationDistance = 8
 		p.RequiresLineOfSight = false
 		p.Parent = model.PrimaryPart
+		-- Time the hold here too: exploiters can skip it. Half a second of slack for lag.
+		local heldSince = {}
+		p.PromptButtonHoldBegan:Connect(function(player)
+			heldSince[player] = os.clock()
+		end)
 		p.Triggered:Connect(function(player)
-			if plot.Slots[n] == slot and not slot.Thief then
+			local since = heldSince[player]
+			heldSince[player] = nil
+			if plot.Slots[n] ~= slot or slot.Thief then
+				return -- someone else was faster
+			end
+			if since and os.clock() - since >= hold - 0.5 and CharacterService.Near(player, model.PrimaryPart, p.MaxActivationDistance) then
 				callback(player, plot, n)
 			end
 		end)
@@ -195,6 +206,22 @@ local function checkDelivery(plot)
 	end
 	local n = freeSlot(plot)
 	if not n then
+		-- Worse than everything on show: sell it, or the player is stuck holding it
+		local worst = math.huge
+		for _, slot in plot.Slots do
+			worst = math.min(worst, slot.Item.Income)
+		end
+		if item.Item.Income <= worst then
+			local cash = item.Item.Income * Game.SellSeconds
+			CarryService.Take(player)
+			item.Model:Destroy()
+			if item.OnDelivered then
+				item.OnDelivered()
+			end
+			DataService.AddCash(player, cash)
+			toast(player, "Base full, so you sold " .. item.Name .. " for " .. Format.Cash(cash), GREEN)
+			return
+		end
 		if os.clock() - (fullWarned[player] or 0) > 4 then
 			fullWarned[player] = os.clock()
 			toast(player, "Base full! Sell something or buy a pedestal.", RED)
@@ -240,7 +267,7 @@ local function lock(plot)
 	plot.Model:SetAttribute("LockReadyAt", plot.LockReadyAt)
 	plot.Model.Shield.Transparency = 0.2
 	toast(plot.Owner, "Base locked for " .. Game.LockSeconds .. " seconds", GREEN)
-	task.delay(Game.LockSeconds, function()
+	task.delay(Game.LockSeconds + 0.1, function() -- just after, or the shield could stay up
 		if not isLocked(plot) then
 			plot.Model.Shield.Transparency = 1
 		end
@@ -248,7 +275,7 @@ local function lock(plot)
 end
 
 local function toSpawn(plot, character)
-	character:WaitForChild("HumanoidRootPart")
+	character:WaitForChild("HumanoidRootPart", 10)
 	task.wait(0.15) -- let Roblox finish its own spawn placement
 	character:PivotTo(plot.Model.Spawn.CFrame + Vector3.new(0, 4, 0))
 end
@@ -259,7 +286,7 @@ function PlotService.Init()
 		local plot = { Model = model, Slots = {}, LockReadyAt = 0 }
 		plots[index] = plot
 		model.LockPad.Touched:Connect(function(hit)
-			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			local player = hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
 			if player and player == plot.Owner then
 				lock(plot)
 			end

@@ -2,18 +2,30 @@
 	Player data: load, save and the only place values change.
 	Mirrors Cash, Rebirths, Strength, Lift and Slots to player attributes for the client.
 	If a load fails the player can still play, but nothing is saved over their real data.
+
+	Session lock: the saved table has Session = { Id, At } while a server is using it. Loading
+	waits for the last server to finish saving, and a save only goes through while the lock is
+	still ours, so a quick server hop can't lose or copy progress. A crashed server never
+	unlocks, so a lock that has not been refreshed for LOCK_SECONDS is ignored.
 ]]
 local DataStoreService = game:GetService("DataStoreService")
-local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local Upgrades = require(Shared.Config.Upgrades)
+local Remotes = require(Shared.Remotes)
 
 local DataService = {}
-local profiles = {} -- [player] = { Data, CanSave }
+local profiles = {} -- [player] = { Data, CanSave, Session = lock id }
+local gone = setmetatable({}, { __mode = "k" }) -- players who left, maybe while still loading
+local busy = 0 -- loads and saves in progress; the server stays open until they finish
+local closing = false
 local store
 
 local MIRRORED = { "Cash", "Rebirths", "Strength", "Lift", "Slots" }
+local LOCK_SECONDS = Game.AutosaveSeconds * 2 + 30 -- every autosave refreshes the lock
+local LOCK_WAIT = 30 -- how long a joining player waits for their last server
 
 local function newData()
 	return {
@@ -22,6 +34,10 @@ local function newData()
 		Loot = {}, -- [slot number as string] = loot id
 		LastSeen = 0,
 	}
+end
+
+local function keyFor(player)
+	return "p_" .. player.UserId
 end
 
 local function mirror(player, key)
@@ -33,6 +49,7 @@ local function mirror(player, key)
 	end
 end
 
+-- nil until the player's data has loaded, and after they leave
 function DataService.Get(player)
 	local profile = profiles[player]
 	return profile and profile.Data
@@ -62,25 +79,109 @@ function DataService.Spend(player, amount)
 	return true
 end
 
-local function save(player)
-	local profile = profiles[player]
-	if not (profile and profile.CanSave and store) then
+-- final = true also unlocks the data for the next server. Nothing can save after that.
+local function save(player, profile, final)
+	if not (store and profile.CanSave) then
 		return
 	end
+	if final then
+		profile.CanSave = false
+	end
+	-- Copied now, before anything yields, so two players saved together always agree on who has what
 	profile.Data.LastSeen = os.time()
-	local ok, err = pcall(function()
-		store:UpdateAsync("p_" .. player.UserId, function()
-			return profile.Data
+	local copy = table.clone(profile.Data)
+	copy.Loot = table.clone(profile.Data.Loot)
+	if not final then
+		copy.Session = { Id = profile.Session, At = os.time() }
+	end
+
+	busy += 1
+	local lost = false
+	local tries = if final then 4 else 1
+	local ok, err
+	for try = 1, tries do
+		ok, err = pcall(function()
+			store:UpdateAsync(keyFor(player), function(old)
+				local lock = old and old.Session
+				lost = not lock or lock.Id ~= profile.Session
+				return if lost then nil else copy
+			end)
+		end)
+		if ok then
+			break
+		end
+		warn("[DataService] Save failed for", player.Name, err)
+		if try < tries then
+			task.wait(try)
+		end
+	end
+	busy -= 1
+
+	if ok and lost and profile.CanSave then
+		-- Another server has this data now, so nothing done here can be kept
+		profile.CanSave = false
+		player:Kick("Your save was opened in another server.")
+	end
+end
+
+-- Gives the lock back without changing anything else
+local function unlock(player, session)
+	pcall(function()
+		store:UpdateAsync(keyFor(player), function(old)
+			if old and old.Session and old.Session.Id == session then
+				old.Session = nil
+				return old
+			end
+			return nil
 		end)
 	end)
-	if not ok then
-		warn("[DataService] Save failed for", player.Name, err)
+end
+
+-- Locks and reads the data. Returns "Loaded" and the saved table, or "Locked", "Failed" or "Left".
+local function load(player, session)
+	local deadline = os.clock() + LOCK_WAIT
+	local failures = 0
+	local told = false
+	while true do
+		local locked = false
+		local ok, result = pcall(function()
+			return (store:UpdateAsync(keyFor(player), function(old)
+				local saved = old or {}
+				local lock = saved.Session
+				locked = lock ~= nil and lock.Id ~= session and os.time() - lock.At < LOCK_SECONDS
+				if locked then
+					return nil
+				end
+				saved.Session = { Id = session, At = os.time() }
+				return saved
+			end))
+		end)
+		if ok and not locked then
+			return "Loaded", result
+		end
+		if not ok then
+			failures += 1
+			if failures >= 3 then
+				warn("[DataService] Load failed, this session will not save:", result)
+				return "Failed"
+			end
+		elseif os.clock() > deadline then
+			return "Locked"
+		elseif not told then
+			told = true
+			Remotes.Toast:FireClient(player, "Waiting for your last server to finish saving...")
+		end
+		task.wait(if ok then 3 else 1)
+		if gone[player] or closing then
+			return "Left"
+		end
 	end
 end
 
 function DataService.Init()
 	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore(Game.DataStoreName)
+		-- Studio gets its own store, so playtests and cheats never touch real saves
+		return DataStoreService:GetDataStore(Game.DataStoreName .. (if RunService:IsStudio() then "_Studio" else ""))
 	end)
 	if ok then
 		store = result
@@ -89,26 +190,37 @@ function DataService.Init()
 	end
 end
 
+-- Returns false if the player should not go on joining
 function DataService.PlayerAdded(player)
 	local data = newData()
+	local session = HttpService:GenerateGUID(false)
 	local canSave = false
 	if store then
-		local ok, saved = pcall(function()
-			return store:GetAsync("p_" .. player.UserId)
-		end)
-		canSave = ok
-		if ok and saved then
+		busy += 1
+		local status, saved = load(player, session)
+		local left = gone[player] or closing or not player.Parent
+		if status == "Failed" or (status == "Loaded" and left) then
+			unlock(player, session) -- a failed load may still have locked it
+			left = left or gone[player] or not player.Parent
+		end
+		busy -= 1
+		if left then
+			return false
+		end
+		if status == "Locked" then
+			player:Kick("Your save is still open in another server. Please try again in a few minutes.")
+			return false
+		end
+		if status == "Loaded" then
+			canSave = true
 			for key, value in saved do
-				data[key] = value
+				if key ~= "Session" then
+					data[key] = value
+				end
 			end
-		elseif not ok then
-			warn("[DataService] Load failed, this session will not save:", saved)
 		end
 	end
-	if not player.Parent then
-		return
-	end
-	profiles[player] = { Data = data, CanSave = canSave }
+	profiles[player] = { Data = data, CanSave = canSave, Session = session }
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -121,31 +233,33 @@ function DataService.PlayerAdded(player)
 	for _, key in MIRRORED do
 		mirror(player, key)
 	end
+	return true
 end
 
 function DataService.PlayerRemoving(player)
-	save(player)
+	gone[player] = true
+	local profile = profiles[player]
 	profiles[player] = nil
+	if profile then
+		task.spawn(save, player, profile, true)
+	end
 end
 
 function DataService.Start()
 	game:BindToClose(function()
-		local pending = 0
-		for _, player in Players:GetPlayers() do
-			pending += 1
-			task.spawn(function()
-				save(player)
-				pending -= 1
-			end)
+		closing = true
+		for player, profile in profiles do
+			task.spawn(save, player, profile, true)
 		end
-		while pending > 0 do
+		-- Also waits for players who left just before the server closed
+		while busy > 0 do
 			task.wait()
 		end
 	end)
 	while true do
 		task.wait(Game.AutosaveSeconds)
-		for player in profiles do
-			task.spawn(save, player)
+		for player, profile in profiles do
+			task.spawn(save, player, profile, false)
 		end
 	end
 end

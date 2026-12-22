@@ -1,0 +1,65 @@
+import math, bpy
+from mathutils import Matrix
+from kit import Item
+
+i = Item("Fridge", size=4)
+
+# Shell with the fridge compartment cut out of it
+body = i.box((2.4, 1.9, 3.4), (0, 0, .1), "white", bevel=0.36, segments=3)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -.55, -.42)); cut = bpy.context.object
+cut.scale = (1.84, 1.5, 1.72)
+m = body.modifiers.new("Cut", "BOOLEAN"); m.object = cut; m.operation = "DIFFERENCE"
+i.box((1.9, .1, 1.78), (0, .17, -.42), "cyan", glow=True, bevel=0)
+
+# Inside: dinner from the year 3000
+for z in (-.42,):
+    i.box((1.88, .84, .1), (0, -.32, z), "steel", bevel=0)
+i.box((.42, .42, .62), (-.55, -.4, -.05), "white", bevel=0.05, segments=1)
+i.box((.44, .44, .2), (-.55, -.4, -.02), "blue", bevel=0)
+i.box((.42, .36, .2), (-.55, -.4, .27), "blue", taper=.3, bevel=0)
+i.box((.56, .5, .46), (.3, -.42, -.15), "magenta", bevel=0.12)
+i.ball(.2, (.3, -.42, .13), "red", detail=1)
+i.ball((.62, .56, .56), (-.42, -.4, -.96), "slime", detail=2)
+i.cyl(.05, .2, (-.4, -.4, -.64), "darkbrown", sides=6, bevel=0)
+i.cyl(.2, .56, (.36, -.42, -.98), "amber", sides=10, bevel=0.04, segments=1)
+i.cyl(.12, .2, (.36, -.42, -.64), "purple", sides=8, bevel=0)
+
+# Open door, hinged on the right
+H = Matrix.Translation((1.08, -.98, -.42)) @ Matrix.Rotation(math.radians(112), 4, "Z")   # local -x runs away from the hinge
+
+
+def door(o, x, y, z):
+    o.matrix_basis = H @ Matrix.Translation((x, y, z))
+
+
+door(i.box((2.0, .26, 1.94), color="white", bevel=0.1), -1.0, 0, 0)
+door(i.box((1.6, .12, 1.54), color="lightgrey", bevel=0.04, segments=1), -1.0, .12, 0)
+door(i.box((1.5, .3, .3), color="steel", bevel=0.06, segments=1), -1.0, .24, -.5)
+door(i.cyl(.15, .5, color="red", sides=9, bevel=0.03, segments=1), -1.35, .26, -.2)
+door(i.cyl(.15, .4, color="lime", sides=9, bevel=0.03, segments=1), -.8, .26, -.24)
+door(i.box((.18, .26, 1.1), color="darkpurple", bevel=0.06, segments=1), -1.75, -.22, .1)
+
+# Freezer door is a screen with a face
+i.box((2.12, .3, .98), (0, -.94, 1.12), "white", bevel=0.12)
+i.box((1.74, .16, .66), (0, -1.08, 1.12), "navy", bevel=0.05, segments=1, shade=False)
+for s in (-1, 1):
+    i.tube([(s * .5 - .17, -1.16, 1.12), (s * .5, -1.16, 1.32), (s * .5 + .17, -1.16, 1.12)], .055, color="cyan", glow=True, sides=6, steps=3)
+i.tube([(-.2, -1.16, 1.06), (0, -1.16, .94), (.2, -1.16, 1.06)], .055, color="cyan", glow=True, sides=6, steps=3)
+
+# Purple energy band, rocket fins, thruster
+i.box((2.52, 2.02, .16), (0, 0, .53), "purple", glow=True, bevel=0.3, segments=3)
+fin = [(-.1, .85), (.1, .85), (.62, .1), (.85, -.95), (.5, -.95), (.28, -.5), (-.1, -.35)]
+for rot, at in ((0, (1.15, .2, -1.05)), (180, (-1.15, .2, -1.05)), (90, (0, .9, -1.05))):
+    i.plate(fin, .26, at, "darkpurple", rot=(0, 0, rot), bevel=0.08, segments=2)
+i.lathe([(.5, -1.5), (.55, -1.7), (.78, -1.98), (.6, -1.98), (0, -1.8)], color="charcoal", sides=16, smooth=30)
+i.lathe([(0, -1.9), (.6, -1.9), (.42, -2.08), (0, -2.12)], color="purple", glow=True, sides=14)
+
+# Antenna and coils behind
+i.tube([(.6, .2, 1.75), (.65, .2, 2.05), (.85, .2, 2.3)], .07, color="grey", sides=7, steps=3)
+i.ball(.34, (.88, .2, 2.38), "purple", glow=True, detail=2)
+i.lathe([(0, .0), (.3, .06), (.48, .26), (.4, .24), (0, .1)], (-.5, .1, 1.92), "darkpurple", rot=(35, -20, 0), sides=14, smooth=40)
+i.cyl(.09, .3, (-.5, .15, 1.84), "grey", sides=8, bevel=0)
+i.ball(.18, (-.58, -.1, 2.16), "amber", detail=1)
+for z in (1.1, .1, -.3):
+    i.box((1.5, .14, .16), (0, .97, z), "steel", bevel=0.04, segments=1)
+i.finish()

@@ -8,8 +8,10 @@ local StunService = require(script.Parent.StunService)
 local PanService = {}
 
 local function swing(player, tool)
-	local root = tool.Parent and tool.Parent:FindFirstChild("HumanoidRootPart")
-	if not root or CarryService.Get(player) then
+	local character = player.Character
+	local root = character and tool.Parent == character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Health <= 0 or CarryService.Get(player) or CarryService.IsBlocked(player) then
 		return
 	end
 	for _, other in Players:GetPlayers() do
@@ -54,7 +56,7 @@ local function givePan(player)
 			swing(player, tool)
 		end
 	end)
-	tool.Parent = player:WaitForChild("Backpack")
+	tool.Parent = player:WaitForChild("Backpack", 10)
 end
 
 function PanService.PlayerAdded(player)

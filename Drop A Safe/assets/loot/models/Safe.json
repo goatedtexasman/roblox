@@ -1,0 +1,26 @@
+{
+ "id": "Safe",
+ "size": [
+  3.9,
+  3.9,
+  3.65
+ ],
+ "meshes": [
+  {
+   "name": "Safe",
+   "kind": "body",
+   "color": null,
+   "triangles": 2172
+  },
+  {
+   "name": "Safe_glow_hotpink",
+   "kind": "glow",
+   "color": "FF3D8B",
+   "triangles": 56
+  }
+ ],
+ "triangles": 2228,
+ "problems": [
+  "2228 triangles, limit 2000"
+ ]
+}

@@ -1,0 +1,107 @@
+-- A safe hits the ground: debris, dust, sparks, flash, scorch mark, sound and camera punch,
+-- all bigger for longer falls. The player who dropped it also gets the loot reveal.
+local Lighting = game:GetService("Lighting")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local LootConfig = require(Shared.Config.Loot)
+local Safes = require(Shared.Config.Safes)
+local Remotes = require(Shared.Remotes)
+local Burst = require(script.Parent.Parent.Effects.Burst)
+local CameraFx = require(script.Parent.Parent.Effects.CameraFx)
+local Chunks = require(script.Parent.Parent.Effects.Chunks)
+local Sounds = require(script.Parent.Parent.Effects.Sounds)
+local RevealController = require(script.Parent.RevealController)
+
+local SmashController = {}
+local player = Players.LocalPlayer
+local rng = Random.new()
+local BIGGEST_FALL = 600
+local STONE = Color3.fromRGB(165, 170, 180)
+local flash
+
+local function screenFlash(strength)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
+	flash.Brightness = strength
+	TweenService:Create(flash, TweenInfo.new(0.25), { Brightness = 0 }):Play()
+end
+
+local function onSmashed(info)
+	local tier = Safes[1]
+	for _, candidate in Safes do
+		if candidate.Id == info.SafeId then
+			tier = candidate
+		end
+	end
+	local position = info.Position
+	local mine = info.OwnerId == player.UserId
+	local item = info.LootId and LootConfig.ById[info.LootId]
+	local fall = math.clamp(info.Fall / BIGGEST_FALL, 0, 1)
+	local camera = workspace.CurrentCamera
+	local distance = if camera then (camera.CFrame.Position - position).Magnitude else 0
+	local detail = Burst.Detail(position)
+
+	if mine then
+		-- Always worth seeing from the top of the tower
+		detail = math.max(detail, 0.35)
+	end
+	if detail > 0 then
+		local scale = 1 + fall
+		local speed = 28 + fall * 60
+		Chunks.Throw(position, 18 * detail, tier.Color, tier.Material, speed)
+		Chunks.Throw(position, 9 * detail, STONE, Enum.Material.Concrete, speed * 0.8)
+		Burst.Emit(position + Vector3.new(0, 1.5, 0), {
+			{ Burst.Dust(scale, Color3.fromRGB(205, 198, 185)), 34 * detail },
+			{ Burst.Sparks(scale, Color3.fromRGB(255, 190, 80)), (30 + 30 * fall) * detail },
+		}, Color3.fromRGB(255, 215, 140))
+		Burst.FlashBall(position + Vector3.new(0, 2, 0), 7 + fall * 9, Color3.fromRGB(255, 245, 215))
+		Burst.Scorch(position, 6 + fall * 9)
+		for _, spot in info.Wrecked or {} do
+			if typeof(spot) == "Vector3" then
+				Chunks.Throw(spot, 8 * detail, Color3.fromHSV(rng:NextNumber(), 0.55, 0.9), Enum.Material.Metal, speed)
+				if detail >= 0.5 then
+					Burst.Emit(spot, { { Burst.Dust(0.7, Color3.fromRGB(120, 118, 125)), 10 * detail } })
+				end
+			end
+		end
+	end
+	Burst.Shockwave(position, 12 + fall * 40, Color3.fromRGB(255, 240, 200), 0.45 + fall * 0.2)
+	if item then
+		-- A second ring in the loot's colour tells everyone nearby how good it was
+		local rarity = LootConfig.RarityById[item.Rarity]
+		local rank = table.find(LootConfig.Rarities, rarity) or 1
+		if rank >= 3 then
+			task.delay(0.12, function()
+				Burst.Shockwave(position, 10 + rank * 7, rarity.Color, 0.8)
+				Burst.Emit(position + Vector3.new(0, 3, 0), { { Burst.Sparks(1 + rank * 0.15, rarity.Color), (rank * 10) * math.max(detail, 0.2) } }, rarity.Color)
+			end)
+		end
+	end
+
+	Sounds.At(position, Sounds.Boom, 0.2 + fall * 0.115, 0.62 - fall * 0.15)
+
+	-- Close smashes hit everyone hard. Far ones are only felt by the player who dropped the safe.
+	local near = math.clamp(1 - distance / 280, 0, 1)
+	local feel = (if mine then math.max(near, 0.45) else near) * (0.55 + fall * 0.65)
+	if feel > 0.03 then
+		CameraFx.Shake(feel * 1.6)
+		CameraFx.Punch(feel * 1.8)
+		CameraFx.Fov(feel * 14)
+		screenFlash(feel * 0.16)
+	end
+	if mine and item then
+		RevealController.Show(item, info.Luck)
+	end
+end
+
+function SmashController.Start()
+	flash = Instance.new("ColorCorrectionEffect")
+	flash.Name = "SmashFlash"
+	flash.Parent = Lighting
+	Remotes.Smashed.OnClientEvent:Connect(onSmashed)
+end
+
+return SmashController

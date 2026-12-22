@@ -1,0 +1,32 @@
+{
+ "id": "Fridge",
+ "size": [
+  3.47,
+  3.92,
+  4.0
+ ],
+ "meshes": [
+  {
+   "name": "Fridge",
+   "kind": "body",
+   "color": null,
+   "triangles": 2280
+  },
+  {
+   "name": "Fridge_glow_cyan",
+   "kind": "glow",
+   "color": "43DDF5",
+   "triangles": 252
+  },
+  {
+   "name": "Fridge_glow_purple",
+   "kind": "glow",
+   "color": "9B4DF0",
+   "triangles": 324
+  }
+ ],
+ "triangles": 2856,
+ "problems": [
+  "2856 triangles, limit 2000"
+ ]
+}

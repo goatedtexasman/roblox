@@ -13,9 +13,20 @@ local Upgrades = require(Shared.Config.Upgrades)
 
 local CarryService = {}
 local carrying = {}
+local ready = {} -- players who finished loading and have not left
+local blockedUntil = setmetatable({}, { __mode = "k" })
 
 function CarryService.Get(player)
 	return carrying[player]
+end
+
+-- Hands stay empty for a while, so a bonked player can't grab their loot straight back
+function CarryService.Block(player, seconds)
+	blockedUntil[player] = os.clock() + seconds
+end
+
+function CarryService.IsBlocked(player)
+	return os.clock() < (blockedUntil[player] or 0)
 end
 
 function CarryService.UpdateSpeed(player)
@@ -47,7 +58,7 @@ function CarryService.Give(player, item)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if carrying[player] or not root or not humanoid or humanoid.Health <= 0 then
+	if not ready[player] or CarryService.IsBlocked(player) or carrying[player] or not root or not humanoid or humanoid.Health <= 0 then
 		return false
 	end
 	carrying[player] = item
@@ -90,13 +101,17 @@ function CarryService.Drop(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local position = if root then root.Position else Vector3.new(0, 5, 100)
 	item = CarryService.Take(player)
-	item.Model.Parent = nil
+	item.Model:Destroy()
 	item.OnDrop(position, player)
 end
 
 function CarryService.PlayerAdded(player)
+	ready[player] = true
 	local function setup(character)
-		local humanoid = character:WaitForChild("Humanoid")
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if not humanoid then
+			return
+		end
 		humanoid.Died:Connect(function()
 			CarryService.Drop(player)
 		end)
@@ -115,6 +130,7 @@ function CarryService.PlayerAdded(player)
 end
 
 function CarryService.PlayerRemoving(player)
+	ready[player] = nil
 	CarryService.Drop(player)
 	carrying[player] = nil
 end

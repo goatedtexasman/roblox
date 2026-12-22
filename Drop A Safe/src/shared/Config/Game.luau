@@ -3,7 +3,7 @@ return {
 	-- Movement
 	WalkSpeed = 20,
 	SafeSpeedMin = 0.5, -- share of WalkSpeed while hauling a safe at Strength 0
-	SafeSpeedMax = 1.05, -- and at max Strength
+	SafeSpeedMax = 1.4, -- and at max Strength: faster than walking empty-handed
 	LootSpeed = 0.8,
 	StolenSpeed = 0.65,
 
@@ -39,6 +39,6 @@ return {
 	-- Saving
 	DataStoreName = "DropASafe_v1",
 	AutosaveSeconds = 90,
-	OfflineShare = 0.25,
+	OfflineShare = 0.1, -- 8 hours away = 48 minutes of income, about half a rebirth
 	OfflineMaxHours = 8,
 }

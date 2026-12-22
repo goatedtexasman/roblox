@@ -1,0 +1,26 @@
+{
+ "id": "Dino",
+ "size": [
+  2.33,
+  3.07,
+  3.8
+ ],
+ "meshes": [
+  {
+   "name": "Dino",
+   "kind": "body",
+   "color": null,
+   "triangles": 2244
+  },
+  {
+   "name": "Dino_glow_lemon",
+   "kind": "glow",
+   "color": "FFF08A",
+   "triangles": 130
+  }
+ ],
+ "triangles": 2374,
+ "problems": [
+  "2374 triangles, limit 2000"
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "Trophy",
+ "size": [
+  3.8,
+  2.38,
+  3.47
+ ],
+ "meshes": [
+  {
+   "name": "Trophy",
+   "kind": "body",
+   "color": null,
+   "triangles": 2300
+  }
+ ],
+ "triangles": 2300,
+ "problems": [
+  "2300 triangles, limit 2000"
+ ]
+}

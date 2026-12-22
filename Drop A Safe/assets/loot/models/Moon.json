@@ -1,0 +1,26 @@
+{
+ "id": "Moon",
+ "size": [
+  3.08,
+  2.96,
+  3.8
+ ],
+ "meshes": [
+  {
+   "name": "Moon",
+   "kind": "body",
+   "color": null,
+   "triangles": 1962
+  },
+  {
+   "name": "Moon_glow_cyan",
+   "kind": "glow",
+   "color": "43DDF5",
+   "triangles": 120
+  }
+ ],
+ "triangles": 2082,
+ "problems": [
+  "2082 triangles, limit 2000"
+ ]
+}

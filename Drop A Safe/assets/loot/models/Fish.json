@@ -1,0 +1,20 @@
+{
+ "id": "Fish",
+ "size": [
+  3.61,
+  3.35,
+  3.8
+ ],
+ "meshes": [
+  {
+   "name": "Fish",
+   "kind": "body",
+   "color": null,
+   "triangles": 2033
+  }
+ ],
+ "triangles": 2033,
+ "problems": [
+  "2033 triangles, limit 2000"
+ ]
+}

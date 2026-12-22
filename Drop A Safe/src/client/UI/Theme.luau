@@ -1,4 +1,7 @@
 -- Shared look and small builders for all UI.
+local Debris = game:GetService("Debris")
+local TweenService = game:GetService("TweenService")
+
 local Theme = {
 	Font = Enum.Font.FredokaOne,
 	Dark = Color3.fromRGB(28, 30, 44),
@@ -53,6 +56,18 @@ function Theme.Button(props)
 		Theme.Corner(), Theme.Stroke(3, Theme.Dark, true), Theme.Stroke(2.5),
 		Theme.New("UIPadding", { PaddingTop = UDim.new(0.14, 0), PaddingBottom = UDim.new(0.14, 0), PaddingLeft = UDim.new(0.06, 0), PaddingRight = UDim.new(0.06, 0) }),
 	})
+end
+
+-- Fades out a label made with Theme.Label, stroke included, then removes it
+function Theme.FadeAway(label, seconds)
+	local fade = TweenInfo.new(seconds)
+	TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+	for _, child in label:GetChildren() do
+		if child:IsA("UIStroke") then
+			TweenService:Create(child, fade, { Transparency = 1 }):Play()
+		end
+	end
+	Debris:AddItem(label, seconds)
 end
 
 function Theme.Screen(name, order)

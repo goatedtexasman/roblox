@@ -35,6 +35,7 @@ end
 local function attr(name)
 	return player:GetAttribute(name)
 end
+waitFor(40, function() return attr("Plot") end)
 local plot = map.Plots[attr("Plot")]
 local function plotLoot(p)
 	for _, child in p:GetChildren() do

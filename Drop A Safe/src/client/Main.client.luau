@@ -1,6 +1,16 @@
--- Client entry point. Loads every controller, then starts each one.
+-- Client entry point. Loads and starts every controller. Each runs in its own thread, so an
+-- error in one leaves the others working.
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
 local Controllers = script.Parent.Controllers
-for _, name in { "EffectsController", "HudController", "ShopController", "DropController", "GuideController", "PromptController" } do
-	local controller = require(Controllers[name])
-	task.spawn(controller.Start)
+for _, name in {
+	"HudController", "ShopController", "DropController", "GuideController", "PromptController", -- screens
+	"RevealController", "SmashController", "FallingController", "BonkController", -- safes landing
+	"LootController", "AlertController", "LuckyController",
+} do
+	task.spawn(function()
+		require(Controllers[name]).Start()
+	end)
 end

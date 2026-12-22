@@ -2,7 +2,7 @@
   "name": "DropASafe",
   "tree": {
     "$className": "DataModel",
-    "Workspace": { "$properties": { "StreamingEnabled": false } },
+    "Workspace": { "$properties": { "StreamingEnabled": false, "PlayerCharacterDestroyBehavior": "Enabled" } },
     "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } }

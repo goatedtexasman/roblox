@@ -1,0 +1,26 @@
+{
+ "id": "Toaster",
+ "size": [
+  3.8,
+  2.24,
+  3.52
+ ],
+ "meshes": [
+  {
+   "name": "Toaster",
+   "kind": "body",
+   "color": null,
+   "triangles": 3010
+  },
+  {
+   "name": "Toaster_glow_red",
+   "kind": "glow",
+   "color": "E8383D",
+   "triangles": 128
+  }
+ ],
+ "triangles": 3138,
+ "problems": [
+  "3138 triangles, limit 2000"
+ ]
+}

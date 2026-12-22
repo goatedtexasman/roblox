@@ -1,0 +1,20 @@
+{
+ "id": "Sock",
+ "size": [
+  3.09,
+  1.69,
+  3.8
+ ],
+ "meshes": [
+  {
+   "name": "Sock",
+   "kind": "body",
+   "color": null,
+   "triangles": 2542
+  }
+ ],
+ "triangles": 2542,
+ "problems": [
+  "2542 triangles, limit 2000"
+ ]
+}

@@ -1,0 +1,20 @@
+{
+ "id": "Cactus",
+ "size": [
+  3.8,
+  2.0,
+  3.1
+ ],
+ "meshes": [
+  {
+   "name": "Cactus",
+   "kind": "body",
+   "color": null,
+   "triangles": 2414
+  }
+ ],
+ "triangles": 2414,
+ "problems": [
+  "2414 triangles, limit 2000"
+ ]
+}

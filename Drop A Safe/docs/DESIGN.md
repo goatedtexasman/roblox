@@ -28,15 +28,17 @@ Roblox says its recommendations look at engagement, retention and monetization (
 
 Side action: rob Grandpa's Garage (an NPC base, so stealing works in an empty server), rob players, catch airdrops.
 
-## First-pass numbers
+## Numbers
 
-All prices, odds and incomes are guesses that have only been tested by one player in Studio. Average income per drop is pulled up by rare items: at floor 1 with a Rusty Safe the average is about $24/s, but 84% of drops are Common or Uncommon and pay $1 to $8/s.
+Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:38, floor 2 at 4 min, floor 3 and the Gold Safe at 10, first rebirth at about 82. Real players have not confirmed any of it. The simulator ignores players robbing each other.
+
+Safes are paid for on every drop. After the first few minutes permanent upgrades come about 17 minutes apart, so a fourth upgrade (such as + income) would help.
 
 ## Not done yet, in suggested order
 
 1. Test with 2+ players (Studio: Test tab, server with 2 players): stealing from a person, Frying Pan hits, flattening, two people racing for loot.
-2. Balance: time to floor 2, 3 and first rebirth.
-3. Real art and sound. The map and models are plain parts, and sounds are Studio's built-in ones.
-4. Publish privately, test saving, add session locking to DataService so fast server hops can't lose or copy progress.
+2. Compare real play times with the simulator and adjust prices.
+3. Real loot models (being made in Blender) and better sounds. Everything is built from plain parts, and sounds are the ones that ship with Roblox.
+4. Publish privately with max players set to 6 (there are 6 player bases), then test saving and quick rejoins. Session locking is written but has never run against a real DataStore.
 5. Collection book and mutations (gold, rainbow) for long-term goals.
 6. Game passes, codes, icon and thumbnail.

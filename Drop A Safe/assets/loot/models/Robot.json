@@ -1,0 +1,26 @@
+{
+ "id": "Robot",
+ "size": [
+  3.64,
+  2.19,
+  3.9
+ ],
+ "meshes": [
+  {
+   "name": "Robot",
+   "kind": "body",
+   "color": null,
+   "triangles": 3858
+  },
+  {
+   "name": "Robot_glow_cyan",
+   "kind": "glow",
+   "color": "43DDF5",
+   "triangles": 240
+  }
+ ],
+ "triangles": 4098,
+ "problems": [
+  "4098 triangles, limit 2000"
+ ]
+}

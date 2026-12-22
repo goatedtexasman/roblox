@@ -1,0 +1,18 @@
+{
+ "id": "Cone",
+ "size": [
+  2.87,
+  2.87,
+  3.7
+ ],
+ "meshes": [
+  {
+   "name": "Cone",
+   "kind": "body",
+   "color": null,
+   "triangles": 1878
+  }
+ ],
+ "triangles": 1878,
+ "problems": []
+}

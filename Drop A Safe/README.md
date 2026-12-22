@@ -12,7 +12,7 @@ Open `Drop A Safe.rbxlx` in Roblox Studio and press Play. The file is not in git
 
 Controls: **E** use, **F** drop the safe, **G** upgrades, click to swing the Frying Pan. Touch and gamepad have buttons for the same things.
 
-Saving only works once the place is published and Game Settings > Security > Enable Studio Access to API Services is on. Until then every playtest starts fresh.
+Saving only works once the place is published and Game Settings > Security > Enable Studio Access to API Services is on. Playtests in Studio use their own save, separate from the live game.
 
 ## Where things are
 
@@ -21,11 +21,13 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `World` (map layout), `Game` (everything else). Balance changes only touch this folder. |
 | `src/shared/Util` | Luck rolls, safe and loot models, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
-| `src/server/World` | Builds and finds the map |
+| `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
 | `src/server/Services` | One file per system (below) |
 | `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects |
-| `src/client/UI/Theme.luau` | Fonts, colours, buttons |
+| `src/client/UI` | Fonts, colours, buttons, phone and desktop layouts, banners |
+| `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (volumes too) |
 | `tests` | Scripts that play the game inside a running playtest |
+| `tools/simulate.js` | Pretend players that show how long each purchase takes. Run it after changing prices. |
 | `tools/studio.js` | Pushes code into an open Studio, plays, stops, reads the log |
 
 | Service | Does |

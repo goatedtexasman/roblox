@@ -19,8 +19,11 @@ local function part(shape, size, color, material)
 	return p
 end
 
-local function attach(model, root, p, offset)
+local function attach(model, root, p, offset, rotation)
 	p.CFrame = root.CFrame * CFrame.new(offset)
+	if rotation then -- degrees
+		p.CFrame *= CFrame.Angles(math.rad(rotation.X), math.rad(rotation.Y), math.rad(rotation.Z))
+	end
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1 = root, p
 	weld.Parent = p
@@ -54,7 +57,7 @@ function Models.Loot(item)
 	root.Parent = model
 	model.PrimaryPart = root
 	for _, spec in item.Parts do
-		attach(model, root, part(spec[1], spec[2], spec[4], spec[5]), spec[3])
+		attach(model, root, part(spec[1], spec[2], spec[4], spec[5]), spec[3], spec[6])
 	end
 	return model
 end

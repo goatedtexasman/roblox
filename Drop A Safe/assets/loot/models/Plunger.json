@@ -1,0 +1,20 @@
+{
+ "id": "Plunger",
+ "size": [
+  2.22,
+  2.19,
+  3.9
+ ],
+ "meshes": [
+  {
+   "name": "Plunger",
+   "kind": "body",
+   "color": null,
+   "triangles": 2144
+  }
+ ],
+ "triangles": 2144,
+ "problems": [
+  "2144 triangles, limit 2000"
+ ]
+}

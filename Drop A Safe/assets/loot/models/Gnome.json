@@ -1,0 +1,20 @@
+{
+ "id": "Gnome",
+ "size": [
+  2.84,
+  2.09,
+  3.9
+ ],
+ "meshes": [
+  {
+   "name": "Gnome",
+   "kind": "body",
+   "color": null,
+   "triangles": 2500
+  }
+ ],
+ "triangles": 2500,
+ "problems": [
+  "2500 triangles, limit 2000"
+ ]
+}

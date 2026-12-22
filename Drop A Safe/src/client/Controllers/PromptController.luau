@@ -4,43 +4,51 @@ local Players = game:GetService("Players")
 
 local PromptController = {}
 local player = Players.LocalPlayer
+local prompts = {}
 
 local function apply(prompt)
 	local model = prompt:FindFirstAncestorOfClass("Model")
-	local mine = model and model:GetAttribute("OwnerId") == player.UserId
+	local mine = model ~= nil and model:GetAttribute("OwnerId") == player.UserId
+	local carrying = player:GetAttribute("Carrying")
 	if prompt.Name == "SellPrompt" then
-		prompt.Enabled = mine and player:GetAttribute("Carrying") == nil
+		-- Stays on while carrying loot, or a full base would leave you stuck with it
+		prompt.Enabled = mine and carrying ~= "Safe"
 	elseif prompt.Name == "StealPrompt" then
-		prompt.Enabled = not mine and player:GetAttribute("Carrying") == nil
+		prompt.Enabled = not mine and carrying == nil
 	end
 end
 
 function PromptController.Start()
 	local plots = workspace:WaitForChild("Map"):WaitForChild("Plots")
-	local function refresh()
-		for _, instance in plots:GetDescendants() do
-			if instance:IsA("ProximityPrompt") then
-				apply(instance)
-			end
-		end
-	end
-	plots.DescendantAdded:Connect(function(instance)
+	local function added(instance)
 		if instance:IsA("ProximityPrompt") then
+			prompts[instance] = true
 			task.defer(apply, instance)
 		end
+	end
+	plots.DescendantAdded:Connect(added)
+	plots.DescendantRemoving:Connect(function(instance)
+		prompts[instance] = nil
 	end)
-	player:GetAttributeChangedSignal("Carrying"):Connect(refresh)
-	refresh()
+	for _, instance in plots:GetDescendants() do
+		added(instance)
+	end
+	player:GetAttributeChangedSignal("Carrying"):Connect(function()
+		for prompt in prompts do
+			apply(prompt)
+		end
+	end)
 
 	while true do
 		local now = workspace:GetServerTimeNow()
 		for _, plot in plots:GetChildren() do
 			local pad = plot:FindFirstChild("LockPad")
 			local label = pad and pad:FindFirstChild("Label")
-			if label then
+			local line = label and label:FindFirstChild("Line2")
+			if line then
 				local locked = (plot:GetAttribute("LockedUntil") or 0) - now
 				local ready = (plot:GetAttribute("LockReadyAt") or 0) - now
-				label.Line2.Text = if locked > 0 then string.format("Locked: %ds", locked) elseif ready > 0 then string.format("Ready in %ds", ready) else "Step here"
+				line.Text = if locked > 0 then string.format("Locked: %ds", math.ceil(locked)) elseif ready > 0 then string.format("Ready in %ds", math.ceil(ready)) else "Step here"
 			end
 		end
 		task.wait(0.5)

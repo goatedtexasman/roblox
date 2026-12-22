@@ -10,6 +10,7 @@ local LootConfig = require(Shared.Config.Loot)
 local Models = require(Shared.Util.Models)
 local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
+local CharacterService = require(script.Parent.CharacterService)
 local map = require(script.Parent.Parent.World.Map)
 
 local LootService = {}
@@ -24,12 +25,14 @@ function LootService.GroundPoint(position)
 	return if hit then hit.Position else flat
 end
 
-function LootService.Spawn(item, position, owner)
+-- owner gets it to themselves first. droppedBy is who had it knocked out of their hands.
+function LootService.Spawn(item, position, owner, droppedBy)
 	local model = Models.Loot(item)
 	local freeAt = workspace:GetServerTimeNow() + (if owner then Game.OwnerGrabSeconds else 0)
 	model:SetAttribute("LootId", item.Id)
 	model:SetAttribute("OwnerId", owner and owner.UserId)
 	model:SetAttribute("FreeAt", freeAt)
+	model:SetAttribute("DroppedBy", droppedBy and droppedBy.UserId)
 	model.PrimaryPart.Anchored = true
 	model:PivotTo(CFrame.new(LootService.GroundPoint(position) + Vector3.new(0, 2.6, 0)))
 	Models.LootLabel(model, item)
@@ -53,7 +56,7 @@ function LootService.Spawn(item, position, owner)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = model.PrimaryPart
 	prompt.Triggered:Connect(function(player)
-		if not model.Parent then
+		if not model.Parent or not CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) then
 			return
 		end
 		if owner and owner.Parent and player ~= owner and workspace:GetServerTimeNow() < freeAt then
@@ -78,7 +81,7 @@ end
 -- Removes a player's unclaimed loot, so a rebirth can't be cheated by leaving something on the ground
 function LootService.ClearOwned(player)
 	for _, model in workspace.GroundLoot:GetChildren() do
-		if model:GetAttribute("OwnerId") == player.UserId then
+		if model:GetAttribute("OwnerId") == player.UserId or model:GetAttribute("DroppedBy") == player.UserId then
 			model:Destroy()
 		end
 	end
@@ -88,8 +91,8 @@ end
 function LootService.Give(player, item)
 	return CarryService.Give(player, {
 		Kind = "Loot", Id = item.Id, Name = item.Name, Model = Models.Loot(item), Item = item,
-		OnDrop = function(position)
-			LootService.Spawn(item, position, nil)
+		OnDrop = function(position, dropper)
+			LootService.Spawn(item, position, nil, dropper)
 		end,
 	})
 end

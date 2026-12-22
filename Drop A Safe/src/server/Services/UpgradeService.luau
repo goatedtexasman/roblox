@@ -6,6 +6,7 @@ local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 local CarryService = require(script.Parent.CarryService)
 local LootService = require(script.Parent.LootService)
+local SafeService = require(script.Parent.SafeService)
 
 local UpgradeService = {}
 
@@ -38,6 +39,7 @@ function UpgradeService.Rebirth(player)
 		CarryService.Take(player).Model:Destroy()
 	end
 	LootService.ClearOwned(player)
+	SafeService.ClearOwned(player)
 	for _, id in Upgrades.Order do
 		DataService.Set(player, id, Upgrades[id].Start)
 	end

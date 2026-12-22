@@ -16,6 +16,7 @@ function StunService.Bonk(player, velocity, squash)
 	end
 	immuneUntil[player] = os.clock() + Game.BonkImmunity
 	CarryService.Drop(player)
+	CarryService.Block(player, Game.BonkSeconds)
 	Remotes.Bonked:FireClient(player, velocity, Game.BonkSeconds)
 	local height = squash and humanoid:FindFirstChild("BodyHeightScale")
 	if height then

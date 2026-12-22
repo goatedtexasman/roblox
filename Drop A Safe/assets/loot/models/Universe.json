@@ -1,0 +1,32 @@
+{
+ "id": "Universe",
+ "size": [
+  3.36,
+  3.15,
+  3.95
+ ],
+ "meshes": [
+  {
+   "name": "Universe",
+   "kind": "body",
+   "color": null,
+   "triangles": 1634
+  },
+  {
+   "name": "Universe_glow_cyan",
+   "kind": "glow",
+   "color": "43DDF5",
+   "triangles": 240
+  },
+  {
+   "name": "Universe_glow_magenta",
+   "kind": "glow",
+   "color": "F03CC8",
+   "triangles": 318
+  }
+ ],
+ "triangles": 2192,
+ "problems": [
+  "2192 triangles, limit 2000"
+ ]
+}

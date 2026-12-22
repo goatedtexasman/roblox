@@ -16,6 +16,7 @@ local Luck = require(Shared.Util.Luck)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local CarryService = require(script.Parent.CarryService)
+local CharacterService = require(script.Parent.CharacterService)
 local StunService = require(script.Parent.StunService)
 local LootService = require(script.Parent.LootService)
 local PropService = require(script.Parent.PropService)
@@ -24,20 +25,34 @@ local map = require(script.Parent.Parent.World.Map)
 local SafeService = {}
 local falling = {} -- [model] = { Tier, Owner, StartY, Bonked = {}, Since, SlowSince }
 local rng = Random.new()
+local MAX_RESTING = 3 -- unbroken safes one player can leave lying around
 local RED = Color3.fromRGB(255, 110, 110)
 
 local function give(player, tier)
 	return CarryService.Give(player, {
 		Kind = "Safe", Id = tier.Id, Name = tier.Name, Model = Models.Safe(tier), Tier = tier,
-		OnDrop = function(position)
-			SafeService.Rest(tier, position)
+		OnDrop = function(position, dropper)
+			SafeService.Rest(tier, position, dropper)
 		end,
 	})
 end
 
--- An unbroken safe sitting somewhere, free for whoever picks it up
-function SafeService.Rest(tier, position)
+-- An unbroken safe sitting somewhere, free for whoever picks it up.
+-- owner is who left it there. Their oldest one goes away if they leave too many.
+function SafeService.Rest(tier, position, owner)
+	if owner then
+		local resting = {}
+		for _, safe in workspace.ActiveSafes:GetChildren() do
+			if safe:GetAttribute("DroppedBy") == owner.UserId and not falling[safe] then
+				table.insert(resting, safe)
+			end
+		end
+		if #resting >= MAX_RESTING then
+			resting[1]:Destroy()
+		end
+	end
 	local model = Models.Safe(tier)
+	model:SetAttribute("DroppedBy", owner and owner.UserId)
 	model.PrimaryPart.Anchored = true
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -52,7 +67,7 @@ function SafeService.Rest(tier, position)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = model.PrimaryPart
 	prompt.Triggered:Connect(function(player)
-		if model.Parent and not CarryService.Get(player) and give(player, tier) then
+		if model.Parent and CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) and not CarryService.Get(player) and give(player, tier) then
 			model:Destroy()
 		end
 	end)
@@ -71,12 +86,23 @@ function SafeService.Release(tier, cframe, velocity, owner, startY)
 	root.Massless = false
 	root.CollisionGroup = "Safes"
 	model:SetAttribute("Falling", true)
+	model:SetAttribute("DroppedBy", owner and owner.UserId)
 	model.Parent = workspace.ActiveSafes
 	root:SetNetworkOwner(nil)
 	root.AssemblyLinearVelocity = velocity
 	root.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(-2, 2), rng:NextNumber(-3, 3))
 	falling[model] = { Tier = tier, Owner = owner, StartY = startY or cframe.Position.Y, Bonked = {}, Since = os.clock() }
 	return model
+end
+
+-- Removes every safe a player dropped, so a rebirth can't be cheated with one left in the air
+function SafeService.ClearOwned(player)
+	for _, model in workspace.ActiveSafes:GetChildren() do
+		if model:GetAttribute("DroppedBy") == player.UserId then
+			falling[model] = nil
+			model:Destroy()
+		end
+	end
 end
 
 local function smash(model, state, position)
@@ -112,7 +138,7 @@ local function bonkAlong(model, state, from, to)
 				state.Bonked[player] = true
 				local away = (root.Position - from) * Vector3.new(1, 0, 1)
 				local push = if away.Magnitude > 0.1 then away.Unit * 45 else Vector3.zero
-				if StunService.Bonk(player, push + Vector3.new(0, 35, 0), true) and state.Owner then
+				if StunService.Bonk(player, push + Vector3.new(0, 35, 0), true) and state.Owner and state.Owner.Parent then
 					Remotes.Toast:FireClient(state.Owner, "You flattened " .. player.DisplayName .. "!", Color3.fromRGB(255, 220, 90))
 				end
 			end
@@ -127,7 +153,7 @@ local function step(dt)
 			-- Lost: hand it back near the yard
 			falling[model] = nil
 			model:Destroy()
-			SafeService.Rest(state.Tier, Vector3.new(0, 5, 80))
+			SafeService.Rest(state.Tier, Vector3.new(0, 5, 80), state.Owner)
 			continue
 		end
 		local velocity = root.AssemblyLinearVelocity
@@ -138,7 +164,9 @@ local function step(dt)
 		params.FilterDescendantsInstances = { map }
 		local reach = 4 + speed * dt * 1.5
 		local hit = workspace:Raycast(root.Position, direction * reach, params)
-		bonkAlong(model, state, root.Position, if hit then hit.Position else root.Position + direction * reach)
+		if speed >= 3 then -- one that has stopped is harmless
+			bonkAlong(model, state, root.Position, if hit then hit.Position else root.Position + direction * reach)
+		end
 		if hit and velocity.Y < 0 and state.StartY - hit.Position.Y >= Tower.MinSmashFall then
 			smash(model, state, hit.Position)
 		elseif speed < 3 then
@@ -147,7 +175,7 @@ local function step(dt)
 				local position = root.Position
 				falling[model] = nil
 				model:Destroy()
-				SafeService.Rest(state.Tier, position)
+				SafeService.Rest(state.Tier, position, state.Owner)
 				if state.Owner and state.Owner.Parent then
 					Remotes.Toast:FireClient(state.Owner, "It bounced! Drop it off the edge.", RED)
 				end
@@ -182,7 +210,15 @@ end
 
 function SafeService.Init()
 	for _, tier in Safes do
-		map.Yard[tier.Id].SafePrompt.Triggered:Connect(function(player)
+		local stand = map.Yard[tier.Id]
+		stand.SafePrompt.Triggered:Connect(function(player)
+			if not CharacterService.Near(player, stand, stand.SafePrompt.MaxActivationDistance) then
+				return
+			end
+			if not DataService.Get(player) then
+				Remotes.Toast:FireClient(player, "Your save is still loading...", RED)
+				return
+			end
 			if CarryService.Get(player) then
 				Remotes.Toast:FireClient(player, "Your hands are full!", RED)
 				return

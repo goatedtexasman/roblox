@@ -1,0 +1,26 @@
+{
+ "id": "Cloud",
+ "size": [
+  3.8,
+  2.14,
+  3.54
+ ],
+ "meshes": [
+  {
+   "name": "Cloud",
+   "kind": "body",
+   "color": null,
+   "triangles": 1924
+  },
+  {
+   "name": "Cloud_glow_yellow",
+   "kind": "glow",
+   "color": "FFDC3C",
+   "triangles": 128
+  }
+ ],
+ "triangles": 2052,
+ "problems": [
+  "2052 triangles, limit 2000"
+ ]
+}

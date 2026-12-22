@@ -1,0 +1,20 @@
+{
+ "id": "Cheese",
+ "size": [
+  3.9,
+  2.97,
+  2.57
+ ],
+ "meshes": [
+  {
+   "name": "Cheese",
+   "kind": "body",
+   "color": null,
+   "triangles": 2042
+  }
+ ],
+ "triangles": 2042,
+ "problems": [
+  "2042 triangles, limit 2000"
+ ]
+}

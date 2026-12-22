@@ -1,0 +1,20 @@
+{
+ "id": "Crown",
+ "size": [
+  3.8,
+  3.42,
+  2.84
+ ],
+ "meshes": [
+  {
+   "name": "Crown",
+   "kind": "body",
+   "color": null,
+   "triangles": 2130
+  }
+ ],
+ "triangles": 2130,
+ "problems": [
+  "2130 triangles, limit 2000"
+ ]
+}

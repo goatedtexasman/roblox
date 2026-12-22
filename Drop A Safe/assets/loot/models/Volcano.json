@@ -1,0 +1,32 @@
+{
+ "id": "Volcano",
+ "size": [
+  3.52,
+  3.8,
+  3.55
+ ],
+ "meshes": [
+  {
+   "name": "Volcano",
+   "kind": "body",
+   "color": null,
+   "triangles": 1118
+  },
+  {
+   "name": "Volcano_glow_amber",
+   "kind": "glow",
+   "color": "FFB02E",
+   "triangles": 138
+  },
+  {
+   "name": "Volcano_glow_lava",
+   "kind": "glow",
+   "color": "FF5A1C",
+   "triangles": 898
+  }
+ ],
+ "triangles": 2154,
+ "problems": [
+  "2154 triangles, limit 2000"
+ ]
+}

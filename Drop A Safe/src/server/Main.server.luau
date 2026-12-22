@@ -5,8 +5,9 @@ local Services = script.Parent.Services
 require(game:GetService("ReplicatedStorage").Shared.Remotes) -- creates the RemoteEvents
 require(script.Parent.World.Map) -- builds the map
 
+-- DataService waits for the save to load. Everything after it only sees players who have their data.
 local ORDER = {
-	"DataService", "CharacterService", "CarryService", "StunService", "LootService", "PlotService",
+	"CharacterService", "DataService", "CarryService", "StunService", "LootService", "PlotService",
 	"PropService", "SafeService", "TowerService", "UpgradeService", "PanService", "EventService", "DebugService",
 }
 
@@ -20,10 +21,16 @@ for _, service in loaded do
 	end
 end
 
+local joined = setmetatable({}, { __mode = "k" })
 local function join(player)
+	if joined[player] then
+		return
+	end
+	joined[player] = true
 	for _, service in loaded do
-		if service.PlayerAdded then
-			service.PlayerAdded(player)
+		-- A service returns false to stop the join
+		if service.PlayerAdded and service.PlayerAdded(player) == false then
+			return
 		end
 		if not player.Parent then
 			return
@@ -34,11 +41,14 @@ Players.PlayerAdded:Connect(join)
 for _, player in Players:GetPlayers() do
 	task.spawn(join, player)
 end
--- Reverse order, so DataService saves last
+-- Reverse order, so DataService saves last. An error in one service must not stop the save.
 Players.PlayerRemoving:Connect(function(player)
 	for i = #loaded, 1, -1 do
 		if loaded[i].PlayerRemoving then
-			loaded[i].PlayerRemoving(player)
+			local ok, err = pcall(loaded[i].PlayerRemoving, player)
+			if not ok then
+				warn("[Main] PlayerRemoving failed:", err)
+			end
 		end
 	end
 end)

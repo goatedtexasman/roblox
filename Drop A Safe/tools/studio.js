@@ -128,6 +128,8 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
 
   const id = args[{ run: 2, shot: 1 }[command] || 0] || (studios.length === 1 && studios[0].id);
   if (!id) throw new Error(studios.length ? "Several Studio windows are open. Pass an id from: list" : "No Studio window is connected.");
+  const mode = (studios.find((s) => s.id === id) || {}).mode;
+  if ((command === "push" || command === "play") && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
   if (command === "push") await push(id);
   else if (command === "run") console.log(await call("execute_luau", { studio_id: id, datamodel_type: args[0], code: fs.readFileSync(args[1], "utf8") }));
   else if (command === "play" || command === "stop") console.log(await call("start_stop_play", { studio_id: id, is_start: command === "play" }));
