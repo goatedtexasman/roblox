@@ -1,0 +1,386 @@
+--[[
+	Player bases: claiming one, placing loot on pedestals, income, selling, stealing, locking.
+	The last plot belongs to Grandpa, an NPC anyone can rob, so stealing works in empty servers.
+
+	A stolen item stays in the owner's data until the thief gets it home. If the thief is
+	bonked, dies or leaves, or the owner leaves, it goes straight back.
+]]
+local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Game = require(Shared.Config.Game)
+local LootConfig = require(Shared.Config.Loot)
+local Upgrades = require(Shared.Config.Upgrades)
+local Models = require(Shared.Util.Models)
+local Format = require(Shared.Util.Format)
+local Luck = require(Shared.Util.Luck)
+local Remotes = require(Shared.Remotes)
+local DataService = require(script.Parent.DataService)
+local CarryService = require(script.Parent.CarryService)
+local map = require(script.Parent.Parent.World.Map)
+
+local PlotService = {}
+local plots = {} -- [index] = { Model, Owner = Player?, Npc = bool, Slots = { [n] = { Item, Model, Thief = Player? } }, LockReadyAt }
+local plotOf = {}
+local RED = Color3.fromRGB(255, 110, 110)
+local GREEN = Color3.fromRGB(120, 255, 130)
+
+local function toast(player, text, color)
+	Remotes.Toast:FireClient(player, text, color)
+end
+
+local function isLocked(plot)
+	return workspace:GetServerTimeNow() < (plot.Model:GetAttribute("LockedUntil") or 0)
+end
+
+local function incomeMultiplier(player)
+	return 1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus
+end
+
+local function updateIncome(plot)
+	if not plot.Owner then
+		return
+	end
+	local total = 0
+	for _, slot in plot.Slots do
+		if not slot.Thief then
+			total += slot.Item.Income
+		end
+	end
+	plot.Owner:SetAttribute("Income", total * incomeMultiplier(plot.Owner))
+end
+
+local function updatePedestals(plot)
+	local open = if plot.Owner then plot.Owner:GetAttribute("Slots") else (if plot.Npc then 5 else 0)
+	for n = 1, 10 do
+		plot.Model["Slot" .. n].Transparency = if n <= open then 0 else 0.8
+	end
+end
+
+local steal, sell
+
+local function display(plot, n)
+	local slot = plot.Slots[n]
+	local model = Models.Loot(slot.Item)
+	slot.Model = model
+	model.PrimaryPart.Anchored = true
+	model:PivotTo(plot.Model["Slot" .. n].CFrame * CFrame.new(0, 3.4, 0))
+	model:SetAttribute("OwnerId", if plot.Owner then plot.Owner.UserId else 0)
+	Models.LootLabel(model, slot.Item)
+	local function prompt(name, action, hold, offsetY, key, callback)
+		local p = Instance.new("ProximityPrompt")
+		p.Name = name
+		p.ActionText = action
+		p.ObjectText = slot.Item.Name
+		p.HoldDuration = hold
+		p.KeyboardKeyCode = key
+		p.UIOffset = Vector2.new(0, offsetY)
+		p.MaxActivationDistance = 8
+		p.RequiresLineOfSight = false
+		p.Parent = model.PrimaryPart
+		p.Triggered:Connect(function(player)
+			if plot.Slots[n] == slot and not slot.Thief then
+				callback(player, plot, n)
+			end
+		end)
+	end
+	-- The client hides the one that does not apply to the local player
+	prompt("StealPrompt", "Steal", Game.StealHoldSeconds, 0, Enum.KeyCode.E, steal)
+	if plot.Owner then
+		prompt("SellPrompt", "Sell for " .. Format.Cash(slot.Item.Income * Game.SellSeconds), 1, 0, Enum.KeyCode.E, sell)
+	end
+	model.Parent = plot.Model
+end
+
+local function put(plot, n, item)
+	plot.Slots[n] = { Item = item }
+	display(plot, n)
+	if plot.Owner then
+		DataService.Get(plot.Owner).Loot[tostring(n)] = item.Id
+	end
+	updateIncome(plot)
+end
+
+local function clear(plot, n)
+	local slot = plot.Slots[n]
+	if slot and slot.Model then
+		slot.Model:Destroy()
+	end
+	plot.Slots[n] = nil
+	local data = plot.Owner and DataService.Get(plot.Owner)
+	if data then
+		data.Loot[tostring(n)] = nil
+	end
+	updateIncome(plot)
+end
+
+local function freeSlot(plot)
+	for n = 1, plot.Owner:GetAttribute("Slots") do
+		if not plot.Slots[n] then
+			return n
+		end
+	end
+	return nil
+end
+
+function sell(player, plot, n)
+	if player ~= plot.Owner then
+		return
+	end
+	local item = plot.Slots[n].Item
+	clear(plot, n)
+	DataService.AddCash(player, item.Income * Game.SellSeconds)
+	toast(player, "Sold " .. item.Name .. " for " .. Format.Cash(item.Income * Game.SellSeconds), GREEN)
+end
+
+function steal(player, plot, n)
+	if player == plot.Owner then
+		return
+	end
+	if isLocked(plot) then
+		toast(player, "This base is locked!", RED)
+		return
+	end
+	if CarryService.Get(player) then
+		toast(player, "Your hands are full!", RED)
+		return
+	end
+	local slot = plot.Slots[n]
+	local given = CarryService.Give(player, {
+		Kind = "Loot", Id = slot.Item.Id, Name = slot.Item.Name, Model = Models.Loot(slot.Item), Item = slot.Item, Stolen = true,
+		OnDrop = function()
+			-- Back on its pedestal
+			slot.Thief = nil
+			if plot.Slots[n] == slot then
+				display(plot, n)
+				updateIncome(plot)
+				if plot.Owner then
+					toast(plot.Owner, "Your " .. slot.Item.Name .. " is back!", GREEN)
+				end
+			end
+		end,
+		OnDelivered = function()
+			if plot.Slots[n] == slot then
+				clear(plot, n)
+				if plot.Owner then
+					toast(plot.Owner, player.DisplayName .. " got away with your " .. slot.Item.Name .. "!", RED)
+				end
+			end
+		end,
+	})
+	if not given then
+		return
+	end
+	slot.Thief = player
+	slot.Model:Destroy()
+	slot.Model = nil
+	updateIncome(plot)
+	if plot.Owner then
+		toast(plot.Owner, player.DisplayName .. " is stealing your " .. slot.Item.Name .. "! Bonk them!", RED)
+	end
+end
+
+local function insidePlot(plot, position)
+	local offset = plot.Model.PrimaryPart.CFrame:PointToObjectSpace(position)
+	local half = plot.Model.PrimaryPart.Size / 2
+	return math.abs(offset.X) < half.X and math.abs(offset.Z) < half.Z and offset.Y > -5 and offset.Y < 25
+end
+
+local fullWarned = {}
+local function checkDelivery(plot)
+	local player = plot.Owner
+	local item = player and CarryService.Get(player)
+	local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not (item and item.Kind == "Loot" and root and insidePlot(plot, root.Position)) then
+		return
+	end
+	local n = freeSlot(plot)
+	if not n then
+		if os.clock() - (fullWarned[player] or 0) > 4 then
+			fullWarned[player] = os.clock()
+			toast(player, "Base full! Sell something or buy a pedestal.", RED)
+		end
+		return
+	end
+	CarryService.Take(player)
+	item.Model:Destroy()
+	if item.OnDelivered then
+		item.OnDelivered()
+	end
+	put(plot, n, item.Item)
+	toast(player, item.Name .. " earns you " .. Format.Cash(item.Item.Income * incomeMultiplier(player)) .. "/s!", GREEN)
+end
+
+function PlotService.CancelTheftsFrom(plot)
+	for _, slot in plot.Slots do
+		if slot.Thief then
+			CarryService.Drop(slot.Thief)
+		end
+	end
+end
+
+-- Empties the base (rebirth)
+function PlotService.Reset(player)
+	local plot = plotOf[player]
+	if plot then
+		PlotService.CancelTheftsFrom(plot)
+		for n = 1, 10 do
+			clear(plot, n)
+		end
+		updatePedestals(plot)
+	end
+end
+
+local function lock(plot)
+	local now = workspace:GetServerTimeNow()
+	if now < plot.LockReadyAt then
+		return
+	end
+	plot.LockReadyAt = now + Game.LockSeconds + Game.LockCooldown
+	plot.Model:SetAttribute("LockedUntil", now + Game.LockSeconds)
+	plot.Model:SetAttribute("LockReadyAt", plot.LockReadyAt)
+	plot.Model.Shield.Transparency = 0.2
+	toast(plot.Owner, "Base locked for " .. Game.LockSeconds .. " seconds", GREEN)
+	task.delay(Game.LockSeconds, function()
+		if not isLocked(plot) then
+			plot.Model.Shield.Transparency = 1
+		end
+	end)
+end
+
+local function toSpawn(plot, character)
+	character:WaitForChild("HumanoidRootPart")
+	task.wait(0.15) -- let Roblox finish its own spawn placement
+	character:PivotTo(plot.Model.Spawn.CFrame + Vector3.new(0, 4, 0))
+end
+
+function PlotService.Init()
+	for _, model in map.Plots:GetChildren() do
+		local index = model:GetAttribute("Index")
+		local plot = { Model = model, Slots = {}, LockReadyAt = 0 }
+		plots[index] = plot
+		model.LockPad.Touched:Connect(function(hit)
+			local player = Players:GetPlayerFromCharacter(hit.Parent)
+			if player and player == plot.Owner then
+				lock(plot)
+			end
+		end)
+	end
+	local npc = plots[#plots]
+	npc.Npc = true
+	npc.Model.Sign.SurfaceGui.Text.Text = "Grandpa's Garage"
+	npc.Model.LockPad:Destroy()
+	for _, plot in plots do
+		updatePedestals(plot)
+	end
+end
+
+function PlotService.PlayerAdded(player)
+	local plot
+	for _, candidate in plots do
+		if not candidate.Owner and not candidate.Npc then
+			plot = candidate
+			break
+		end
+	end
+	if not plot then
+		player:Kick("This server is full. Please join another one.")
+		return
+	end
+	plot.Owner = player
+	plotOf[player] = plot
+	plot.Model:SetAttribute("OwnerId", player.UserId)
+	plot.Model.Sign.SurfaceGui.Text.Text = player.DisplayName .. "'s Base"
+	player:SetAttribute("Plot", plot.Model.Name)
+	updatePedestals(plot)
+
+	local data = DataService.Get(player)
+	for key, id in table.clone(data.Loot) do
+		if LootConfig.ById[id] then
+			put(plot, tonumber(key), LootConfig.ById[id])
+		else
+			data.Loot[key] = nil -- item was removed from the game
+		end
+	end
+	updateIncome(plot)
+
+	if data.LastSeen > 0 then
+		local away = math.min(os.time() - data.LastSeen, Game.OfflineMaxHours * 3600)
+		local earned = math.floor(away * player:GetAttribute("Income") * Game.OfflineShare)
+		if earned > 0 then
+			DataService.AddCash(player, earned)
+			task.delay(4, toast, player, "Your loot earned " .. Format.Cash(earned) .. " while you were away!", GREEN)
+		end
+	end
+
+	player:GetAttributeChangedSignal("Slots"):Connect(function()
+		updatePedestals(plot)
+	end)
+	player.CharacterAdded:Connect(function(character)
+		toSpawn(plot, character)
+	end)
+	if player.Character then
+		task.spawn(toSpawn, plot, player.Character)
+	end
+end
+
+function PlotService.PlayerRemoving(player)
+	local plot = plotOf[player]
+	if not plot then
+		return
+	end
+	CarryService.Drop(player) -- anything they were stealing goes back first
+	PlotService.CancelTheftsFrom(plot)
+	for n, slot in plot.Slots do
+		if slot.Model then
+			slot.Model:Destroy()
+		end
+	end
+	-- Data is left alone here: DataService saves it right after this
+	plot.Slots = {}
+	plot.Owner = nil
+	plot.LockReadyAt = 0
+	plot.Model:SetAttribute("OwnerId", nil)
+	plot.Model:SetAttribute("LockedUntil", nil)
+	plot.Model:SetAttribute("LockReadyAt", nil)
+	plot.Model.Shield.Transparency = 1
+	plot.Model.Sign.SurfaceGui.Text.Text = "Empty base"
+	updatePedestals(plot)
+	plotOf[player] = nil
+	fullWarned[player] = nil
+end
+
+function PlotService.Start()
+	task.spawn(function()
+		local npc = plots[#plots]
+		local rng = Random.new()
+		while true do
+			for n = 1, 5 do
+				if not npc.Slots[n] then
+					put(npc, n, Luck.Roll(1, rng))
+					break
+				end
+			end
+			-- Fill up fast at server start, then trickle
+			task.wait(if npc.Slots[5] or time() > 30 then Game.NpcRestockSeconds else 0.1)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for player in plotOf do
+				local income = player:GetAttribute("Income") or 0
+				if income > 0 then
+					DataService.AddCash(player, income)
+				end
+			end
+		end
+	end)
+	while true do
+		task.wait(0.15)
+		for _, plot in plots do
+			checkDelivery(plot)
+		end
+	end
+end
+
+return PlotService

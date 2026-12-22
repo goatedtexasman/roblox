@@ -1,0 +1,69 @@
+-- The Frying Pan everyone spawns with. Bonk a thief to make them drop what they stole.
+local Players = game:GetService("Players")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Game = require(Shared.Config.Game)
+local CarryService = require(script.Parent.CarryService)
+local StunService = require(script.Parent.StunService)
+
+local PanService = {}
+
+local function swing(player, tool)
+	local root = tool.Parent and tool.Parent:FindFirstChild("HumanoidRootPart")
+	if not root or CarryService.Get(player) then
+		return
+	end
+	for _, other in Players:GetPlayers() do
+		local target = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if target then
+			local offset = target.Position - root.Position
+			if offset.Magnitude < Game.PanRange and (offset.Magnitude < 3 or offset.Unit:Dot(root.CFrame.LookVector) > 0.2) then
+				StunService.Bonk(other, root.CFrame.LookVector * 50 + Vector3.new(0, 30, 0), false)
+			end
+		end
+	end
+end
+
+local function givePan(player)
+	local tool = Instance.new("Tool")
+	tool.Name = "Frying Pan"
+	tool.CanBeDropped = false
+	tool.Grip = CFrame.new(0, -0.6, 0) * CFrame.Angles(math.rad(90), 0, 0)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.4, 0.4, 2.4)
+	handle.Color = Color3.fromRGB(40, 40, 45)
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Parent = tool
+	local pan = Instance.new("Part")
+	pan.Shape = Enum.PartType.Cylinder
+	pan.Size = Vector3.new(0.4, 2.4, 2.4)
+	pan.Color = Color3.fromRGB(70, 72, 80)
+	pan.Material = Enum.Material.Metal
+	pan.CanCollide = false
+	pan.Massless = true
+	pan.CFrame = handle.CFrame * CFrame.new(0, 0, -2.2) * CFrame.Angles(0, 0, math.rad(90))
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = handle, pan
+	weld.Parent = pan
+	pan.Parent = tool
+	local ready = 0
+	tool.Activated:Connect(function()
+		if os.clock() >= ready then
+			ready = os.clock() + Game.PanCooldown
+			swing(player, tool)
+		end
+	end)
+	tool.Parent = player:WaitForChild("Backpack")
+end
+
+function PanService.PlayerAdded(player)
+	player.CharacterAdded:Connect(function()
+		givePan(player)
+	end)
+	if player.Character then
+		givePan(player)
+	end
+end
+
+return PanService

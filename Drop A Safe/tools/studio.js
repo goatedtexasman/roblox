@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+/*
+  Talks to an open Roblox Studio through its built-in MCP server (no extra installs).
+  In Studio, turn on: Assistant > ... > Manage MCP Servers > Enable Studio as MCP server.
+
+    node tools/studio.js list                         open Studio windows and their ids
+    node tools/studio.js push [id]                    copy src/ into the place and rebuild the map
+    node tools/studio.js run <Edit|Server|Client> <file.luau> [id]
+    node tools/studio.js play | stop | log [id]
+    node tools/studio.js shot <file.png> [id]         picture of the viewport
+
+  push replaces ReplicatedStorage.Shared, ServerScriptService.Server,
+  StarterPlayerScripts.Client and Workspace.Map. It touches nothing else.
+  The id can be left out when one Studio window is open.
+*/
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.join(__dirname, "..");
+const TARGETS = [
+  ["src/shared", 'game:GetService("ReplicatedStorage")', "Shared"],
+  ["src/server", 'game:GetService("ServerScriptService")', "Server"],
+  ["src/client", 'game:GetService("StarterPlayer").StarterPlayerScripts', "Client"],
+];
+
+function findServer() {
+  const versions = path.join(process.env.LOCALAPPDATA, "Roblox", "Versions");
+  const found = fs.readdirSync(versions).map((v) => path.join(versions, v, "StudioMCP.exe")).filter((f) => fs.existsSync(f));
+  if (!found.length) throw new Error("StudioMCP.exe not found. Is Roblox Studio installed?");
+  return found.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+}
+
+const child = spawn(findServer(), ["--stdio"], { stdio: ["pipe", "pipe", "ignore"] });
+const waiting = {};
+let nextId = 0;
+let buffer = "";
+child.stdout.on("data", (data) => {
+  buffer += data;
+  let end;
+  while ((end = buffer.indexOf("\n")) >= 0) {
+    const line = buffer.slice(0, end);
+    buffer = buffer.slice(end + 1);
+    try {
+      const message = JSON.parse(line);
+      if (waiting[message.id]) waiting[message.id](message);
+    } catch {}
+  }
+});
+
+function request(method, params) {
+  return new Promise((resolve, reject) => {
+    const id = ++nextId;
+    const timer = setTimeout(() => reject(new Error(method + " timed out")), 120000);
+    waiting[id] = (message) => {
+      clearTimeout(timer);
+      delete waiting[id];
+      message.error ? reject(new Error(JSON.stringify(message.error))) : resolve(message.result);
+    };
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
+  });
+}
+
+async function call(name, args) {
+  const result = await request("tools/call", { name, arguments: args });
+  const text = result.content.map((c) => c.text || "").join("\n");
+  if (result.isError) throw new Error(text);
+  return text;
+}
+
+// Longest-bracket Luau string that is safe for any source text
+function quote(text) {
+  let eq = "";
+  while (text.includes("]" + eq + "]") || text.endsWith("]" + eq)) eq += "=";
+  return `[${eq}[\n${text}]${eq}]`;
+}
+
+function describe(dir, name) {
+  const children = fs.readdirSync(dir).sort().map((entry) => {
+    const full = path.join(dir, entry);
+    if (fs.statSync(full).isDirectory()) return describe(full, entry);
+    const match = entry.match(/^(.*?)(\.server|\.client)?\.luau$/);
+    if (!match) return null;
+    const cls = { ".server": "Script", ".client": "LocalScript" }[match[2]] || "ModuleScript";
+    return `{${JSON.stringify(cls)},${JSON.stringify(match[1])},${quote(fs.readFileSync(full, "utf8").replace(/\r\n/g, "\n"))}}`;
+  });
+  return `{"Folder",${JSON.stringify(name)},nil,{${children.filter(Boolean).join(",")}}}`;
+}
+
+async function push(id) {
+  for (const [dir, parent, name] of TARGETS) {
+    const code = `
+local function make(spec, parent)
+  local i = Instance.new(spec[1]); i.Name = spec[2]
+  if spec[3] then i.Source = spec[3] end
+  for _, child in spec[4] or {} do make(child, i) end
+  i.Parent = parent
+end
+local parent = ${parent}
+local old = parent:FindFirstChild(${JSON.stringify(name)})
+if old then old:Destroy() end
+make(${describe(path.join(ROOT, dir), name)}, parent)
+return "pushed ${name}"`;
+    console.log(await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code }));
+  }
+  console.log(await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: `
+local old = workspace:FindFirstChild("Map")
+if old then old:Destroy() end
+-- Cloned so an earlier require of the same module is not reused
+local shared = game.ReplicatedStorage.Shared
+local fresh = shared:Clone(); shared:Destroy(); fresh.Parent = game.ReplicatedStorage
+local builder = game.ServerScriptService.Server.World.MapBuilder:Clone()
+local map = require(builder).Build()
+map.Parent = workspace
+return "built the map: " .. #map:GetDescendants() .. " objects"` }));
+}
+
+(async () => {
+  const [command, ...args] = process.argv.slice(2);
+  await request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "studio-tool", version: "1" } });
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+  let studios = [];
+  for (let tries = 0; tries < 30 && !studios.length; tries++) { // the server needs a moment to find Studio
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    studios = JSON.parse(await call("list_roblox_studios", {})).studios || [];
+  }
+  if (command === "list") return console.log(studios);
+
+  const id = args[{ run: 2, shot: 1 }[command] || 0] || (studios.length === 1 && studios[0].id);
+  if (!id) throw new Error(studios.length ? "Several Studio windows are open. Pass an id from: list" : "No Studio window is connected.");
+  if (command === "push") await push(id);
+  else if (command === "run") console.log(await call("execute_luau", { studio_id: id, datamodel_type: args[0], code: fs.readFileSync(args[1], "utf8") }));
+  else if (command === "play" || command === "stop") console.log(await call("start_stop_play", { studio_id: id, is_start: command === "play" }));
+  else if (command === "shot") {
+    const playing = !JSON.stringify(studios.find((s) => s.id === id)).includes('"mode":"Edit"');
+    const result = await request("tools/call", { name: "screen_capture", arguments: { studio_id: id, capture_id: "ScreenCapture_1", datamodel_type: playing ? "Client" : "Edit" } });
+    const image = result.content.find((c) => c.type === "image");
+    if (!image) throw new Error(JSON.stringify(result.content));
+    fs.writeFileSync(args[0], Buffer.from(image.data, "base64"));
+    console.log("saved " + args[0]);
+  } else if (command === "log") console.log(await call("get_console_output", { studio_id: id }));
+  else throw new Error("Unknown command. See the top of tools/studio.js");
+})().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => { child.kill(); setTimeout(() => process.exit(), 100); });

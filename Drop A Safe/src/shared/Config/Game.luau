@@ -1,0 +1,44 @@
+-- Everything that is not a list of safes, loot, floors or upgrades.
+return {
+	-- Movement
+	WalkSpeed = 20,
+	SafeSpeedMin = 0.5, -- share of WalkSpeed while hauling a safe at Strength 0
+	SafeSpeedMax = 1.05, -- and at max Strength
+	LootSpeed = 0.8,
+	StolenSpeed = 0.65,
+
+	-- Loot on the ground
+	OwnerGrabSeconds = 6, -- only the dropper can grab it for this long
+	GroundLootSeconds = 60,
+
+	-- Bases
+	StealHoldSeconds = 2.5,
+	LockSeconds = 45,
+	LockCooldown = 30, -- after the lock ends
+	SellSeconds = 40, -- an item sells for this many seconds of its income
+	NpcRestockSeconds = 60,
+
+	-- Bonks
+	BonkRadius = 6,
+	BonkSeconds = 2,
+	BonkImmunity = 4,
+	PanRange = 8,
+	PanCooldown = 0.8,
+
+	-- Wreckage
+	SmashRadius = 16,
+	PropCash = 6, -- times the drop's total luck, per wrecked prop
+	PropRespawnSeconds = 20,
+
+	-- Server events
+	LuckyEvery = 360,
+	LuckySeconds = 60,
+	LuckyMultiplier = 2,
+	AirdropEvery = 150,
+
+	-- Saving
+	DataStoreName = "DropASafe_v1",
+	AutosaveSeconds = 90,
+	OfflineShare = 0.25,
+	OfflineMaxHours = 8,
+}

@@ -1,0 +1,203 @@
+--[[
+	Buying, dropping and smashing safes.
+	A dropped safe is a real physics part owned by the server. Every frame we sweep a ray
+	along its path: players in the way get bonked, and hard ground after a long enough
+	fall smashes it. Falling safes are in Workspace.ActiveSafes with attribute Falling.
+]]
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Game = require(Shared.Config.Game)
+local Safes = require(Shared.Config.Safes)
+local Tower = require(Shared.Config.Tower)
+local Models = require(Shared.Util.Models)
+local Format = require(Shared.Util.Format)
+local Luck = require(Shared.Util.Luck)
+local Remotes = require(Shared.Remotes)
+local DataService = require(script.Parent.DataService)
+local CarryService = require(script.Parent.CarryService)
+local StunService = require(script.Parent.StunService)
+local LootService = require(script.Parent.LootService)
+local PropService = require(script.Parent.PropService)
+local map = require(script.Parent.Parent.World.Map)
+
+local SafeService = {}
+local falling = {} -- [model] = { Tier, Owner, StartY, Bonked = {}, Since, SlowSince }
+local rng = Random.new()
+local RED = Color3.fromRGB(255, 110, 110)
+
+local function give(player, tier)
+	return CarryService.Give(player, {
+		Kind = "Safe", Id = tier.Id, Name = tier.Name, Model = Models.Safe(tier), Tier = tier,
+		OnDrop = function(position)
+			SafeService.Rest(tier, position)
+		end,
+	})
+end
+
+-- An unbroken safe sitting somewhere, free for whoever picks it up
+function SafeService.Rest(tier, position)
+	local model = Models.Safe(tier)
+	model.PrimaryPart.Anchored = true
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { map.Ground, map.Tower }
+	local hit = workspace:Raycast(position + Vector3.new(0, 3, 0), Vector3.new(0, -900, 0), params)
+	model:PivotTo(CFrame.new((if hit then hit.Position else LootService.GroundPoint(position)) + Vector3.new(0, 2.8, 0)))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PickupPrompt"
+	prompt.ActionText = "Pick up"
+	prompt.ObjectText = tier.Name
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = model.PrimaryPart
+	prompt.Triggered:Connect(function(player)
+		if model.Parent and not CarryService.Get(player) and give(player, tier) then
+			model:Destroy()
+		end
+	end)
+	model.Parent = workspace.ActiveSafes
+	task.delay(Game.GroundLootSeconds, function()
+		model:Destroy()
+	end)
+end
+
+-- owner = nil makes it an airdrop: the loot is free for all
+function SafeService.Release(tier, cframe, velocity, owner, startY)
+	local model = Models.Safe(tier)
+	local root = model.PrimaryPart
+	model:PivotTo(cframe)
+	root.CanCollide = true
+	root.Massless = false
+	root.CollisionGroup = "Safes"
+	model:SetAttribute("Falling", true)
+	model.Parent = workspace.ActiveSafes
+	root:SetNetworkOwner(nil)
+	root.AssemblyLinearVelocity = velocity
+	root.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-3, 3), rng:NextNumber(-2, 2), rng:NextNumber(-3, 3))
+	falling[model] = { Tier = tier, Owner = owner, StartY = startY or cframe.Position.Y, Bonked = {}, Since = os.clock() }
+	return model
+end
+
+local function smash(model, state, position)
+	falling[model] = nil
+	model:Destroy()
+	local owner = state.Owner
+	if owner and not owner.Parent then
+		owner = nil
+	end
+	local fall = math.max(state.StartY - position.Y, 0)
+	local luck = state.Tier.Luck * Luck.ForFall(fall) * (workspace:GetAttribute("LuckMultiplier") or 1)
+	local item = Luck.Roll(luck, rng)
+	local wrecked = PropService.Smash(position)
+	LootService.Spawn(item, position, owner)
+	if owner and #wrecked > 0 then
+		local cash = math.floor(#wrecked * Game.PropCash * luck)
+		DataService.AddCash(owner, cash)
+		Remotes.Toast:FireClient(owner, "Wreckage bonus: " .. Format.Cash(cash), Color3.fromRGB(120, 255, 130))
+	end
+	Remotes.Smashed:FireAllClients({
+		Position = position, SafeId = state.Tier.Id, Fall = fall, Luck = luck,
+		LootId = item.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked,
+	})
+end
+
+local function bonkAlong(model, state, from, to)
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and player ~= state.Owner and not state.Bonked[player] then
+			local path = to - from
+			local along = if path.Magnitude > 0 then math.clamp((root.Position - from):Dot(path) / path:Dot(path), 0, 1) else 0
+			if (from + path * along - root.Position).Magnitude < Game.BonkRadius then
+				state.Bonked[player] = true
+				local away = (root.Position - from) * Vector3.new(1, 0, 1)
+				local push = if away.Magnitude > 0.1 then away.Unit * 45 else Vector3.zero
+				if StunService.Bonk(player, push + Vector3.new(0, 35, 0), true) and state.Owner then
+					Remotes.Toast:FireClient(state.Owner, "You flattened " .. player.DisplayName .. "!", Color3.fromRGB(255, 220, 90))
+				end
+			end
+		end
+	end
+end
+
+local function step(dt)
+	for model, state in falling do
+		local root = model.PrimaryPart
+		if not root or not root.Parent or os.clock() - state.Since > 20 or root.Position.Y < -30 then
+			-- Lost: hand it back near the yard
+			falling[model] = nil
+			model:Destroy()
+			SafeService.Rest(state.Tier, Vector3.new(0, 5, 80))
+			continue
+		end
+		local velocity = root.AssemblyLinearVelocity
+		local speed = velocity.Magnitude
+		local direction = if speed > 1 then velocity.Unit else Vector3.new(0, -1, 0)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { map }
+		local reach = 4 + speed * dt * 1.5
+		local hit = workspace:Raycast(root.Position, direction * reach, params)
+		bonkAlong(model, state, root.Position, if hit then hit.Position else root.Position + direction * reach)
+		if hit and velocity.Y < 0 and state.StartY - hit.Position.Y >= Tower.MinSmashFall then
+			smash(model, state, hit.Position)
+		elseif speed < 3 then
+			state.SlowSince = state.SlowSince or os.clock()
+			if os.clock() - state.SlowSince > 0.5 then
+				local position = root.Position
+				falling[model] = nil
+				model:Destroy()
+				SafeService.Rest(state.Tier, position)
+				if state.Owner and state.Owner.Parent then
+					Remotes.Toast:FireClient(state.Owner, "It bounced! Drop it off the edge.", RED)
+				end
+			end
+		else
+			state.SlowSince = nil
+		end
+	end
+end
+
+function SafeService.Drop(player)
+	local item = CarryService.Get(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not (item and item.Kind == "Safe" and root) then
+		return
+	end
+	CarryService.Take(player)
+	item.Model:Destroy()
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+	local feet = root.Position.Y - 3
+	-- No credit for being higher than the best floor they have unlocked
+	local allowed = Tower.Heights[player:GetAttribute("Lift") or 1] + 15
+	SafeService.Release(
+		item.Tier,
+		CFrame.lookAt(root.Position + look * 4 + Vector3.new(0, 4, 0), root.Position + look * 10 + Vector3.new(0, 4, 0)),
+		look * Tower.ThrowForward + Vector3.new(0, Tower.ThrowUp, 0),
+		player,
+		math.min(feet, allowed)
+	)
+end
+
+function SafeService.Init()
+	for _, tier in Safes do
+		map.Yard[tier.Id].SafePrompt.Triggered:Connect(function(player)
+			if CarryService.Get(player) then
+				Remotes.Toast:FireClient(player, "Your hands are full!", RED)
+				return
+			end
+			if not DataService.Spend(player, tier.Cost) then
+				Remotes.Toast:FireClient(player, "You need " .. Format.Cash(tier.Cost), RED)
+				return
+			end
+			if not give(player, tier) then
+				DataService.AddCash(player, tier.Cost)
+			end
+		end)
+	end
+	Remotes.DropSafe.OnServerEvent:Connect(SafeService.Drop)
+	RunService.Heartbeat:Connect(step)
+end
+
+return SafeService

@@ -1,0 +1,122 @@
+--[[
+	What a player is holding over their head: a safe or a piece of loot, one at a time.
+	Give(player, item) with item = {
+		Kind = "Safe" | "Loot", Name, Model,
+		Stolen = bool?,                     -- slower
+		OnDrop = function(position, player) -- called when it is knocked loose, on death or on leave
+	}
+	Client-visible attributes on the player: Carrying ("Safe" / "Loot" / nil), CarryName, CarryId.
+]]
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Game = require(Shared.Config.Game)
+local Upgrades = require(Shared.Config.Upgrades)
+
+local CarryService = {}
+local carrying = {}
+
+function CarryService.Get(player)
+	return carrying[player]
+end
+
+function CarryService.UpdateSpeed(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local item = carrying[player]
+	local factor = 1
+	if item and item.Kind == "Safe" then
+		local share = (player:GetAttribute("Strength") or 0) / Upgrades.Strength.Max
+		factor = Game.SafeSpeedMin + (Game.SafeSpeedMax - Game.SafeSpeedMin) * share
+	elseif item then
+		factor = if item.Stolen then Game.StolenSpeed else Game.LootSpeed
+	end
+	humanoid.WalkSpeed = Game.WalkSpeed * factor
+end
+
+local function mirror(player)
+	local item = carrying[player]
+	player:SetAttribute("Carrying", item and item.Kind)
+	player:SetAttribute("CarryName", item and item.Name)
+	player:SetAttribute("CarryId", item and item.Id)
+	CarryService.UpdateSpeed(player)
+end
+
+function CarryService.Give(player, item)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if carrying[player] or not root or not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	carrying[player] = item
+	local primary = item.Model.PrimaryPart
+	primary.Anchored = false
+	primary.CanCollide = false
+	primary.Massless = true
+	item.Model:PivotTo(root.CFrame * CFrame.new(0, if item.Kind == "Safe" then 5.6 else 4.6, 0))
+	local weld = Instance.new("WeldConstraint")
+	weld.Name = "CarryWeld"
+	weld.Part0, weld.Part1 = root, primary
+	weld.Parent = primary
+	item.Model.Parent = character
+	humanoid:UnequipTools()
+	mirror(player)
+	return true
+end
+
+-- Takes the item out of the player's hands without calling OnDrop. The caller owns item.Model.
+function CarryService.Take(player)
+	local item = carrying[player]
+	if not item then
+		return nil
+	end
+	carrying[player] = nil
+	local weld = item.Model.PrimaryPart and item.Model.PrimaryPart:FindFirstChild("CarryWeld")
+	if weld then
+		weld:Destroy()
+	end
+	mirror(player)
+	return item
+end
+
+-- Knocks the item loose
+function CarryService.Drop(player)
+	local item = carrying[player]
+	if not item then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local position = if root then root.Position else Vector3.new(0, 5, 100)
+	item = CarryService.Take(player)
+	item.Model.Parent = nil
+	item.OnDrop(position, player)
+end
+
+function CarryService.PlayerAdded(player)
+	local function setup(character)
+		local humanoid = character:WaitForChild("Humanoid")
+		humanoid.Died:Connect(function()
+			CarryService.Drop(player)
+		end)
+		CarryService.UpdateSpeed(player)
+	end
+	player.CharacterAdded:Connect(setup)
+	player.CharacterRemoving:Connect(function()
+		CarryService.Drop(player)
+	end)
+	player:GetAttributeChangedSignal("Strength"):Connect(function()
+		CarryService.UpdateSpeed(player)
+	end)
+	if player.Character then
+		task.spawn(setup, player.Character)
+	end
+end
+
+function CarryService.PlayerRemoving(player)
+	CarryService.Drop(player)
+	carrying[player] = nil
+end
+
+return CarryService
