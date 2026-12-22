@@ -885,6 +885,47 @@ def test_solid_bar_with_fish_still_found_after_fill_check():
     assert st is not None and st.bar_left == 500 and st.bar_right == 899 and st.fish_x is not None
 
 
+def test_stone_in_end_gap_is_not_the_fish():
+    """Real strip (12:37, 22 Dec): grey-blue stone shows through the gap between the left marker
+    and the track (columns 0-14) and matches the fish colour; it was taken for the fish (x=7)
+    while the real fish line sat at 703-716, and the macro steered the bar away from it."""
+    from pathlib import Path
+    from PIL import Image
+    shot = Path(__file__).resolve().parent / "data" / "stone_gap.png"
+    im = np.asarray(Image.open(shot).convert("RGB"))
+    assert im.shape == (14, 1420, 3)
+    cfg = Config(bar_mode="bright")
+    st = analyze_reel(im, cfg, ui_present=True)
+    assert st is not None and abs(st.fish_x - 709.5) <= 1, st
+    assert st.bar_left <= st.fish_x <= st.bar_right
+
+
+def test_fish_colour_in_end_zones_ignored_only_for_detected_strip():
+    w, h = 1420, 14
+    img = blank(w, h, DARK_TRACK)
+    img[:, 300:900] = (241, 241, 241)
+    img[:, 0:15] = FISH                      # world in the left gap
+    img[:, w - 12:] = FISH                   # and in the right gap
+    img[:, 600:610] = FISH                   # the real fish line (narrower than the left patch)
+    cfg = Config(bar_mode="bright")
+    assert analyze_reel(img, cfg, ui_present=True).fish_x == 604.5
+    # Manual calibration (no markers): the strip may be exactly the track, nothing is dropped.
+    assert analyze_reel(img, cfg).fish_x == 7.0
+
+
+def test_fish_at_end_of_track_still_found():
+    w, h = 1420, 14
+    img = blank(w, h, DARK_TRACK)
+    img[:, 15:400] = (241, 241, 241)
+    img[:, 15:29] = FISH                     # fish against the track's left end, past the gap
+    st = analyze_reel(img, Config(bar_mode="bright"), ui_present=True)
+    assert st is not None and st.fish_x == 21.5, st
+    img2 = blank(w, h, DARK_TRACK)
+    img2[:, 1000:1405] = (241, 241, 241)
+    img2[:, 1391:1405] = FISH                # and against the right end
+    st = analyze_reel(img2, Config(bar_mode="bright"), ui_present=True)
+    assert st is not None and st.fish_x == 1397.5, st
+
 def test_old_saved_red_tolerance_is_ignored():
     import json, tempfile
     from pathlib import Path

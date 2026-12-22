@@ -32,6 +32,13 @@ FULL_BAR_FRAC = 0.95
 MIN_BAR_FILL = 0.5
 # Smallest plausible fish width in px.
 MIN_FISH_PX = 2
+# An auto-detected strip runs from marker to marker, so at each end it holds a narrow gap
+# (~1-1.3% of the width: 9 of 712 px, 15 of 1420 px) where the game world shows through, not the
+# track. Grey-blue stone there matches the fish line's colour (66,69,97 against 67,75,91) and
+# was picked as the fish, so the bar was steered into the corner and the fish got away. A fish-
+# colour run lying wholly inside this end zone is not the fish: the real line always reaches
+# into the track. Same zone as autodetect's end zones for the bar.
+FISH_END_ZONE_FRAC = 0.0155
 
 
 # --------------------------------------------------------------------------- capture
@@ -114,12 +121,18 @@ class ReelState:
         return (self.bar_left + self.bar_right) / 2.0
 
 
-def _find_fish(fish_cols: np.ndarray, width: int) -> tuple[float | None, tuple[int, int] | None]:
+def _find_fish(fish_cols: np.ndarray, width: int, end_zones: bool = False
+               ) -> tuple[float | None, tuple[int, int] | None]:
+    """end_zones: the strip spans marker to marker (auto-detect), with world-showing gaps at
+    its ends (see FISH_END_ZONE_FRAC)."""
     runs = _runs(fish_cols)
     if len(runs) == 0:
         return None, None
     lens = runs[:, 1] - runs[:, 0] + 1
     ok = (lens >= MIN_FISH_PX) & (lens <= MAX_FISH_FRAC * width)
+    if end_zones:
+        edge = max(2, int(round(FISH_END_ZONE_FRAC * width)))
+        ok &= (runs[:, 1] >= edge) & (runs[:, 0] < width - edge)
     if not ok.any():
         return None, None
     runs, lens = runs[ok], lens[ok]
@@ -219,7 +232,8 @@ def analyze_reel(img: np.ndarray, cfg: Config,
                                  & ~fish_mask, axis=0)
     bar_cols = bar_count >= min_px
 
-    fish_x, fish_run = _find_fish(fish_cols, w)
+    # ui_present is given only for an auto-detected (marker to marker) strip.
+    fish_x, fish_run = _find_fish(fish_cols, w, end_zones=ui_present is not None)
     if fish_run is not None:
         # The fish icon is drawn over the bar and hides most of those columns:
         # any bar pixel peeking out above/below the fish counts there.
