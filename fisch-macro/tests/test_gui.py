@@ -1,0 +1,442 @@
+"""Tests for the tkinter window (gui.py). No real mouse/keyboard input is sent: every winput
+function that touches input is patched to a no-op, the Roblox window is never found, the hotkey
+watcher is replaced, config.json and macro.log are never written.
+
+    python tests/test_gui.py
+"""
+import contextlib
+import io
+import math
+import os
+import shutil
+import sys
+import tempfile
+import time
+import tkinter as tk
+import unittest
+from pathlib import Path
+from tkinter import ttk
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import gui  # noqa: E402
+import main  # noqa: E402
+import winput  # noqa: E402
+from config import Config  # noqa: E402
+
+INPUT_FUNCS = ("mouse_down", "mouse_up", "click", "move_to", "press_key", "focus",
+               "key_down", "key_up")
+
+
+class FakeWatcher:
+    """Stands in for winput.HotkeyWatcher so a real F6/F8 press can't toggle the test macro."""
+    instances: list = []
+
+    def __init__(self, bindings, poll_s=0.02):
+        self.bindings = bindings
+        self.started = self.stopped = False
+        FakeWatcher.instances.append(self)
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.stopped = True
+
+
+def widgets(root, cls):
+    out, todo = [], [root]
+    while todo:
+        w = todo.pop()
+        if isinstance(w, cls):
+            out.append(w)
+        todo.extend(w.winfo_children())
+    return out
+
+
+def widget_with_text(root, cls, prefix):
+    found = [w for w in widgets(root, cls) if str(w.cget("text")).startswith(prefix)]
+    assert len(found) == 1, (cls, prefix, found)
+    return found[0]
+
+
+class GuiTestBase(unittest.TestCase):
+    start_thread = False
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="fisch_gui_test_"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.log_path = self.tmp / "macro.log"
+
+        self.input_calls = []
+        for name in INPUT_FUNCS:
+            p = mock.patch.object(winput, name,
+                                  lambda *a, _n=name, **k: self.input_calls.append(_n))
+            p.start()
+            self.addCleanup(p.stop)
+        for target, attr, value in ((winput, "find_roblox_window", lambda: None),
+                                    (winput, "HotkeyWatcher", FakeWatcher),
+                                    (main, "_beep", lambda freq: None),
+                                    (gui, "LOG_FILE", self.log_path)):
+            p = mock.patch.object(target, attr, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+        out = contextlib.redirect_stdout(io.StringIO())   # main.log() also prints
+        out.__enter__()
+        self.addCleanup(out.__exit__, None, None, None)
+
+        self.listeners_before = list(main.LOG_LISTENERS)
+        self.cfg = Config(cast_hold_s=0.95, post_catch_delay_s=1.8, shake_mode="click",
+                          debug=False)
+        self.saves = 0
+
+        def fake_save(*_a, **_k):
+            self.saves += 1
+        self.cfg.save = fake_save          # instance attribute: real config.json untouched
+        self.macro = main.Macro(self.cfg)
+
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.app = gui.App(self.root, self.macro, start_thread=self.start_thread)
+        self.addCleanup(self._teardown_app)
+
+    def _teardown_app(self):
+        if not self.app._closed:
+            self.app.close()
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass                           # already destroyed by close()
+        main.LOG_LISTENERS[:] = self.listeners_before
+
+    def pump(self, seconds=0.0, until=None):
+        """Run the Tk event loop for a while (or until until() is true)."""
+        end = time.monotonic() + seconds
+        while True:
+            self.root.update()
+            if until is not None and until():
+                return True
+            if time.monotonic() >= end:
+                return until is None
+            time.sleep(0.01)
+
+    def log_text(self):
+        return self.app.log.get("1.0", "end-1c")
+
+
+class TestInitialState(GuiTestBase):
+    def test_stopped_and_start_button(self):
+        for _ in range(5):
+            self.root.update()
+        self.assertEqual(self.app.status.cget("text"), "Stopped")
+        self.assertTrue(str(self.app.start_btn.cget("text")).startswith("Start"))
+        self.assertIn("F6", str(self.app.start_btn.cget("text")))
+        self.assertEqual(self.app.dot.itemcget(self.app.dot_id, "fill"), gui.STATES["stopped"][1])
+        self.assertEqual(self.app.stat_vars["time"].get(), "0:00")
+        self.assertIsNone(self.app.thread)
+
+    def test_no_save_and_no_input_during_construction(self):
+        self.pump(0.15)
+        self.assertEqual(self.saves, 0, "building the window must not write config.json")
+        self.assertEqual(self.input_calls, [])
+
+    def test_listener_registered_once(self):
+        self.assertEqual(main.LOG_LISTENERS.count(self.app._on_log), 1)
+
+
+class TestLog(GuiTestBase):
+    def test_lines_appear_after_poll(self):
+        main.log("hello from the macro")
+        self.assertNotIn("hello from the macro", self.log_text())   # not before _poll runs
+        self.assertTrue(self.pump(1.0, until=lambda: "hello from the macro" in self.log_text()))
+        self.assertEqual(str(self.app.log.cget("state")), "disabled")
+
+    def test_log_from_other_thread(self):
+        import threading
+        t = threading.Thread(target=lambda: [main.log("bg %d" % i) for i in range(50)])
+        t.start()
+        t.join()
+        self.assertTrue(self.pump(1.0, until=lambda: "bg 49" in self.log_text()))
+        self.assertEqual(sum(1 for ln in self.log_text().splitlines() if " bg " in ln), 50)
+
+    def test_trimmed_to_max_lines(self):
+        n = gui.MAX_LOG_LINES + 50
+        for i in range(n):
+            main.log("line %d" % i)
+        self.assertTrue(self.pump(1.0, until=lambda: "line %d" % (n - 1) in self.log_text()))
+        lines = self.log_text().splitlines()
+        self.assertEqual(len(lines), gui.MAX_LOG_LINES)
+        self.assertTrue(lines[0].endswith("line 50"), lines[0])
+        self.assertTrue(lines[-1].endswith("line %d" % (n - 1)), lines[-1])
+
+        # still trimmed after more batches
+        for i in range(n, n + 30):
+            main.log("line %d" % i)
+        self.assertTrue(self.pump(1.0, until=lambda: "line %d" % (n + 29) in self.log_text()))
+        self.assertEqual(len(self.log_text().splitlines()), gui.MAX_LOG_LINES)
+
+
+class TestStatus(GuiTestBase):
+    def test_every_state(self):
+        self.macro.running.set()
+        for state, (label, colour) in gui.STATES.items():
+            self.macro.state = state
+            self.app._refresh()
+            if state == "stopped":
+                # running but the loop hasn't moved on yet: still shows "Stopped"
+                self.assertEqual(self.app.status.cget("text"), "Stopped")
+            else:
+                self.assertEqual(self.app.status.cget("text"), label)
+            self.assertEqual(self.app.dot.itemcget(self.app.dot_id, "fill"), colour)
+            self.assertTrue(str(self.app.start_btn.cget("text")).startswith("Pause"))
+
+        self.macro.state = "something_new"
+        self.app._refresh()
+        self.assertEqual(self.app.status.cget("text"), "Something_New")
+
+        self.macro.running.clear()
+        self.macro.state = "reeling"          # not running => always shown as stopped
+        self.app._refresh()
+        self.assertEqual(self.app.status.cget("text"), "Stopped")
+        self.assertEqual(self.app.dot.itemcget(self.app.dot_id, "fill"), gui.STATES["stopped"][1])
+        self.assertTrue(str(self.app.start_btn.cget("text")).startswith("Start"))
+
+    def test_poll_updates_without_direct_call(self):
+        self.macro.running.set()
+        self.macro.state = "reeling"
+        self.assertTrue(self.pump(1.0, until=lambda: self.app.status.cget("text") == "Reeling"))
+
+    def test_stats(self):
+        self.macro.stats.update(casts=7, reels=3, shakes=12, no_bite=2)
+        self.app._refresh()
+        got = {k: self.app.stat_vars[k].get() for k in ("casts", "reels", "shakes", "no_bite")}
+        self.assertEqual(got, {"casts": "7", "reels": "3", "shakes": "12", "no_bite": "2"})
+
+    def test_timer_counts_only_while_running(self):
+        self.app._refresh()
+        self.assertEqual(self.app.stat_vars["time"].get(), "0:00")
+        self.macro.running.set()
+        self.app._refresh()
+        self.app.run_since -= 65          # pretend it has been running 65 s
+        self.app._refresh()
+        self.assertEqual(self.app.stat_vars["time"].get(), "1:05")
+        self.macro.running.clear()
+        self.app._refresh()
+        frozen = self.app.stat_vars["time"].get()
+        self.assertEqual(frozen, "1:05")
+        time.sleep(1.1)
+        self.app._refresh()
+        self.assertEqual(self.app.stat_vars["time"].get(), frozen)   # paused: no counting
+        self.macro.running.set()
+        self.app._refresh()
+        time.sleep(1.1)
+        self.app._refresh()
+        self.assertEqual(self.app.stat_vars["time"].get(), "1:06")
+
+    def test_poll_survives_an_error(self):
+        errors = []
+        self.root.report_callback_exception = lambda *exc: errors.append(exc[1])
+        stats = self.macro.stats
+        self.macro.stats = None              # makes one refresh raise
+        self.assertTrue(self.pump(1.0, until=lambda: errors))
+        self.macro.stats = stats
+        self.macro.running.set()
+        self.macro.state = "casting"
+        self.assertTrue(self.pump(1.0, until=lambda: self.app.status.cget("text") == "Casting"),
+                        "polling must keep going after an error")
+
+    def test_unknown_or_missing_state(self):
+        self.macro.running.set()
+        self.macro.state = None
+        self.app._refresh()
+        self.assertEqual(self.app.status.cget("text"), "None")
+
+
+class TestSettings(GuiTestBase):
+    def spinbox(self, var):
+        name = str(var)
+        found = [w for w in widgets(self.root, ttk.Spinbox) if str(w.cget("textvariable")) == name]
+        self.assertEqual(len(found), 1)
+        return found[0]
+
+    def type_into(self, box, text):
+        box.delete(0, "end")
+        box.insert(0, text)
+
+    def test_shake_radio(self):
+        widget_with_text(self.root, ttk.Radiobutton, "Keyboard").invoke()
+        self.assertEqual(self.cfg.shake_mode, "navigation")
+        widget_with_text(self.root, ttk.Radiobutton, "Click").invoke()
+        self.assertEqual(self.cfg.shake_mode, "click")
+        self.assertGreaterEqual(self.saves, 2)
+
+    def test_debug_checkbox(self):
+        box = widget_with_text(self.root, ttk.Checkbutton, "Detailed log")
+        box.invoke()
+        self.assertIs(self.cfg.debug, True)
+        box.invoke()
+        self.assertIs(self.cfg.debug, False)
+
+    def test_topmost_checkbox(self):
+        box = widget_with_text(self.root, ttk.Checkbutton, "Keep this window on top")
+        box.invoke()
+        self.assertTrue(bool(self.root.attributes("-topmost")))
+        box.invoke()
+        self.assertFalse(bool(self.root.attributes("-topmost")))
+        self.assertEqual(self.saves, 0)
+
+    def test_cast_and_pause_values(self):
+        cast, pause = self.spinbox(self.app.cast_var), self.spinbox(self.app.pause_var)
+        self.type_into(cast, "1.25")
+        self.assertEqual(self.cfg.cast_hold_s, 1.25)
+        self.type_into(pause, "3.5")
+        self.assertEqual(self.cfg.post_catch_delay_s, 3.5)
+        self.assertGreater(self.saves, 0)
+
+    def test_spin_arrows(self):
+        self.app.cast_var.set("1.0")
+        saves = self.saves
+        self.spinbox(self.app.cast_var).event_generate("<<Increment>>")
+        self.root.update()
+        self.assertAlmostEqual(self.cfg.cast_hold_s, 1.05)
+        self.assertEqual(self.saves, saves + 1, "one click should save once")
+
+    def test_invalid_text_keeps_old_value(self):
+        self.app.cast_var.set("1.5")
+        self.app.pause_var.set("2.0")
+        for bad in ("abc", "", "-", ".", "1.2.3", "nan", "inf", "-inf"):
+            with self.subTest(bad=bad):
+                self.app.cast_var.set(bad)
+                self.app.pause_var.set(bad)
+                self.assertEqual(self.cfg.cast_hold_s, 1.5)
+                self.assertEqual(self.cfg.post_catch_delay_s, 2.0)
+                self.assertTrue(math.isfinite(self.cfg.cast_hold_s))
+
+    def test_clamped(self):
+        for text, cast, pause in (("99", 3.0, 10.0), ("-5", 0.1, 0.0), ("0", 0.1, 0.0),
+                                  ("1e9", 3.0, 10.0)):
+            with self.subTest(text=text):
+                self.app.cast_var.set(text)
+                self.app.pause_var.set(text)
+                self.assertEqual(self.cfg.cast_hold_s, cast)
+                self.assertEqual(self.cfg.post_catch_delay_s, pause)
+
+    def test_bad_number_does_not_block_other_fields(self):
+        self.app.pause_var.set("abc")
+        self.app.cast_var.set("2.0")
+        self.assertEqual(self.cfg.cast_hold_s, 2.0)
+
+    def test_save_error_is_logged_not_raised(self):
+        def broken(*_a, **_k):
+            raise OSError("disk full")
+        self.cfg.save = broken
+        self.app.cast_var.set("1.1")
+        self.assertEqual(self.cfg.cast_hold_s, 1.1)
+        self.assertTrue(self.pump(1.0, until=lambda: "could not save settings" in self.log_text()))
+
+
+class TestMacroThread(GuiTestBase):
+    start_thread = True
+
+    def test_start_wait_stop_close(self):
+        self.assertTrue(self.app.thread.is_alive())
+        self.assertTrue(self.pump(2.0, until=lambda: "ready." in self.log_text()))
+        self.assertTrue(FakeWatcher.instances[-1].started)
+
+        self.app.start_btn.invoke()
+        self.assertTrue(self.macro.running.is_set())
+        self.assertTrue(self.macro.focus_on_start)
+        self.assertTrue(self.pump(3.0, until=lambda: "Roblox window not found" in self.log_text()))
+        self.assertTrue(self.pump(2.0, until=lambda: self.macro.state == "waiting"))
+        self.assertTrue(self.pump(1.0, until=lambda: self.app.status.cget("text")
+                                  == gui.STATES["waiting"][0]))
+        self.assertTrue(str(self.app.start_btn.cget("text")).startswith("Pause"))
+
+        widget_with_text(self.root, ttk.Button, "Stop").invoke()
+        self.assertFalse(self.macro.running.is_set())
+        self.assertTrue(self.pump(1.0, until=lambda: "PAUSED" in self.log_text()))
+        self.assertTrue(self.pump(1.0, until=lambda: self.app.status.cget("text") == "Stopped"))
+        self.assertTrue(str(self.app.start_btn.cget("text")).startswith("Start"))
+        self.assertTrue(self.pump(1.0, until=lambda: self.macro.state == "stopped"))
+        self.assertTrue(self.app.thread.is_alive(), "Stop pauses; the loop keeps running")
+
+        # Start button again (toggle) then the button as Pause
+        self.app.start_btn.invoke()
+        self.assertTrue(self.macro.running.is_set())
+        self.app.start_btn.invoke()
+        self.assertFalse(self.macro.running.is_set())
+
+        thread = self.app.thread
+        t0 = time.monotonic()
+        self.app.close()
+        self.assertLess(time.monotonic() - t0, 2.5)
+        self.assertFalse(thread.is_alive())
+        self.assertNotIn(self.app._on_log, main.LOG_LISTENERS)
+        self.assertTrue(FakeWatcher.instances[-1].stopped)
+        self.app.close()                       # second close is harmless
+
+        # nothing but mouse_up (release) and no focus (no window) was "sent"
+        self.assertEqual(set(self.input_calls) - {"mouse_up"}, set())
+
+    def test_window_close_button(self):
+        thread = self.app.thread
+        self.root.protocol("WM_DELETE_WINDOW")   # the handler is wired
+        self.app.close()
+        thread.join(2.0)
+        self.assertFalse(thread.is_alive())
+        with self.assertRaises(tk.TclError):
+            self.root.winfo_exists()
+
+
+class TestLogFile(GuiTestBase):
+    def test_lines_written_to_patched_file(self):
+        self.assertEqual(Path(self.app.logfile.name), self.log_path)
+        main.log("written to file")
+        content = self.log_path.read_text(encoding="utf-8")
+        self.assertIn("written to file", content)
+        self.app.close()
+        self.assertIsNone(self.app.logfile)
+        main.log("after close")                  # no listener, no error
+        self.assertNotIn("after close", self.log_path.read_text(encoding="utf-8"))
+
+    def test_real_log_untouched(self):
+        self.assertNotEqual(Path(self.app.logfile.name).resolve(),
+                            Path(gui.__file__).with_name("macro.log").resolve())
+
+    def test_on_log_after_close_is_safe(self):
+        self.app.close()
+        self.app._on_log("late line from a slow thread")   # must not raise
+
+    def test_big_log_is_started_fresh(self):
+        self.app.close()
+        self.log_path.write_bytes(b"x" * 1_000_001)
+        f = gui._open_log()
+        try:
+            self.assertEqual(self.log_path.stat().st_size, 0)
+        finally:
+            f.close()
+
+    def test_unwritable_log_is_ignored(self):
+        self.app.close()
+        with mock.patch.object(gui, "LOG_FILE", self.tmp / "missing_dir" / "macro.log"):
+            self.assertIsNone(gui._open_log())
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                app = gui.App(root, main.Macro(self.cfg), start_thread=False)
+                self.assertIsNone(app.logfile)
+                main.log("still works")
+                root.update()
+                app._refresh()
+                app.close()
+            finally:
+                try:
+                    root.destroy()
+                except tk.TclError:
+                    pass
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

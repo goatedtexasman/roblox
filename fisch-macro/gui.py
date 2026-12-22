@@ -1,0 +1,286 @@
+"""Window app for the Fisch macro: start/stop, live status, stats, settings and a log.
+
+Open it by double-clicking "Fisch Macro.pyw" (no terminal), or run  python gui.py .
+F6 / F8 still work while Roblox is in front.
+"""
+from __future__ import annotations
+
+import math
+import queue
+import sys
+import threading
+import time
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox, ttk
+
+import main
+import shake
+import winput
+from config import Config
+
+LOG_FILE = Path(__file__).with_name("macro.log")
+MAX_LOG_LINES = 1000
+
+STATES = {
+    # state: (label, dot colour)
+    "stopped": ("Stopped", "#9aa0a6"),
+    "waiting": ("Waiting for Roblox", "#f4b400"),
+    "casting": ("Casting", "#34a853"),
+    "shaking": ("Shaking", "#34a853"),
+    "reeling": ("Reeling", "#1a73e8"),
+    "cooldown": ("Caught! Getting ready", "#34a853"),
+}
+
+
+class App:
+    def __init__(self, root: tk.Tk, macro: main.Macro, start_thread: bool = True):
+        self.root, self.macro, self.cfg = root, macro, macro.cfg
+        self.lines: queue.Queue[str] = queue.Queue()
+        self.run_time = 0.0
+        self.run_since: float | None = None
+        self.thread: threading.Thread | None = None
+        self._closed = False
+        self._after_id: str | None = None
+        self._log_lock = threading.Lock()     # log lines arrive from the macro/hotkey threads
+
+        root.title("Fisch Macro")
+        root.minsize(460, 520)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        self._build()
+        # Only listen once the window exists, so a failed build doesn't leave a dead listener.
+        self.logfile = _open_log()
+        main.LOG_LISTENERS.append(self._on_log)
+        self._poll()
+
+        if start_thread:
+            self.thread = threading.Thread(target=macro.run, kwargs={"quit_key_exits": False},
+                                           daemon=True, name="macro")
+            self.thread.start()
+
+    # ----- layout ---------------------------------------------------------------------
+    def _build(self) -> None:
+        cfg = self.cfg
+        pad = {"padx": 12, "pady": 6}
+        top = ttk.Frame(self.root)
+        top.pack(fill="x", **pad)
+
+        self.dot = tk.Canvas(top, width=18, height=18, highlightthickness=0)
+        self.dot.pack(side="left")
+        self.dot_id = self.dot.create_oval(2, 2, 16, 16, fill="#9aa0a6", outline="")
+        self.status = ttk.Label(top, text="Stopped", font=("Segoe UI", 14, "bold"))
+        self.status.pack(side="left", padx=8)
+
+        btns = ttk.Frame(self.root)
+        btns.pack(fill="x", **pad)
+        self.start_btn = ttk.Button(btns, text="Start  (%s)" % cfg.toggle_key.upper(),
+                                    command=self.toggle)
+        self.start_btn.pack(side="left", expand=True, fill="x", ipady=8)
+        ttk.Button(btns, text="Stop  (%s)" % cfg.quit_key.upper(),
+                   command=self.macro.stop).pack(side="left", expand=True, fill="x",
+                                                 padx=(8, 0), ipady=8)
+
+        stats = ttk.Frame(self.root)
+        stats.pack(fill="x", **pad)
+        self.stat_vars = {}
+        for i, (key, label) in enumerate((("casts", "Casts"), ("reels", "Catches"),
+                                          ("shakes", "Shakes"), ("no_bite", "No bite"),
+                                          ("time", "Time"))):
+            box = ttk.Frame(stats)
+            box.grid(row=0, column=i, sticky="nsew", padx=4)
+            stats.columnconfigure(i, weight=1)
+            var = tk.StringVar(self.root, value="0")
+            ttk.Label(box, textvariable=var, font=("Segoe UI", 13, "bold")).pack()
+            ttk.Label(box, text=label, foreground="#5f6368").pack()
+            self.stat_vars[key] = var
+
+        sets = ttk.LabelFrame(self.root, text="Settings")
+        sets.pack(fill="x", **pad)
+        self.shake_var = tk.StringVar(self.root, value=cfg.shake_mode)
+        ttk.Label(sets, text="Shake:").grid(row=0, column=0, sticky="w", padx=8, pady=4)
+        ttk.Radiobutton(sets, text="Click the buttons", value="click", variable=self.shake_var,
+                        command=self._save).grid(row=0, column=1, sticky="w")
+        ttk.Radiobutton(sets, text="Keyboard (UI navigation)", value="navigation",
+                        variable=self.shake_var, command=self._save).grid(row=0, column=2,
+                                                                          sticky="w")
+        self.cast_var = tk.StringVar(self.root, value=str(cfg.cast_hold_s))
+        self.pause_var = tk.StringVar(self.root, value=str(cfg.post_catch_delay_s))
+        ttk.Label(sets, text="Cast hold (s):").grid(row=1, column=0, sticky="w", padx=8, pady=4)
+        ttk.Spinbox(sets, from_=0.1, to=3.0, increment=0.05, width=6, textvariable=self.cast_var
+                    ).grid(row=1, column=1, sticky="w")
+        ttk.Label(sets, text="Pause after catch (s):").grid(row=2, column=0, sticky="w", padx=8,
+                                                            pady=4)
+        ttk.Spinbox(sets, from_=0.0, to=10.0, increment=0.1, width=6,
+                    textvariable=self.pause_var).grid(row=2, column=1, sticky="w")
+        self.debug_var = tk.BooleanVar(self.root, value=cfg.debug)
+        ttk.Checkbutton(sets, text="Detailed log", variable=self.debug_var,
+                        command=self._save).grid(row=3, column=0, columnspan=2, sticky="w",
+                                                 padx=8, pady=4)
+        # Traces go on last: _save() reads every variable, so one firing earlier (while the
+        # widgets above are created) would hit a missing attribute.
+        for var in (self.cast_var, self.pause_var):
+            var.trace_add("write", lambda *_: self._save())
+        self.top_var = tk.BooleanVar(self.root, value=False)
+        ttk.Checkbutton(sets, text="Keep this window on top", variable=self.top_var,
+                        command=lambda: self.root.attributes("-topmost", self.top_var.get())
+                        ).grid(row=3, column=2, sticky="w")
+
+        logf = ttk.LabelFrame(self.root, text="Log")
+        logf.pack(fill="both", expand=True, **pad)
+        self.log = tk.Text(logf, height=12, wrap="word", font=("Consolas", 9), state="disabled",
+                           relief="flat", background="#f8f9fa")
+        sb = ttk.Scrollbar(logf, command=self.log.yview)
+        self.log.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        self.log.pack(fill="both", expand=True, padx=(6, 0), pady=6)
+
+        ttk.Label(self.root, foreground="#5f6368",
+                  text="%s start/pause · %s emergency stop · pauses itself when Roblox isn't "
+                       "the active window" % (cfg.toggle_key.upper(), cfg.quit_key.upper())
+                  ).pack(fill="x", padx=12, pady=(0, 8))
+
+    # ----- actions --------------------------------------------------------------------
+    def toggle(self) -> None:
+        # Pressing Start puts the macro's focus on Roblox for you.
+        self.macro.focus_on_start = True
+        self.macro.toggle()
+
+    def _save(self) -> None:
+        cfg = self.cfg
+        cfg.shake_mode = self.shake_var.get()
+        cfg.debug = bool(self.debug_var.get())
+        for var, name, lo, hi in ((self.cast_var, "cast_hold_s", 0.1, 3.0),
+                                  (self.pause_var, "post_catch_delay_s", 0.0, 10.0)):
+            try:
+                value = float(var.get())
+            except (ValueError, tk.TclError):
+                continue                   # half-typed number: keep the old value
+            if not math.isfinite(value):
+                continue                   # "nan" would reach time.sleep() and crash the macro
+            setattr(cfg, name, min(max(value, lo), hi))
+        try:
+            cfg.save()
+        except OSError as e:
+            self._on_log("could not save settings: %s" % e)
+
+    def _on_log(self, line: str) -> None:
+        # Called from any thread: only queue the line (tkinter is not thread-safe) and write the
+        # log file under a lock so lines from different threads don't interleave.
+        self.lines.put(line)
+        with self._log_lock:
+            if self.logfile:
+                try:
+                    self.logfile.write(line + "\n")
+                    self.logfile.flush()
+                except (OSError, ValueError):
+                    pass
+
+    def _poll(self) -> None:
+        if self._closed:
+            return
+        try:
+            self._refresh()
+        finally:
+            # Always reschedule: one bad update must not freeze the window for good.
+            if not self._closed:
+                self._after_id = self.root.after(100, self._poll)
+
+    def _refresh(self) -> None:
+        # log lines (from any thread) -> text box
+        new = []
+        while True:
+            try:
+                new.append(self.lines.get_nowait())
+            except queue.Empty:
+                break
+        if new:
+            self.log.configure(state="normal")
+            self.log.insert("end", "\n".join(new) + "\n")
+            # The text always ends with "\n", so the last line number is one past the content.
+            extra = int(self.log.index("end-1c").split(".")[0]) - 1 - MAX_LOG_LINES
+            if extra > 0:
+                self.log.delete("1.0", "%d.0" % (extra + 1))
+            self.log.see("end")
+            self.log.configure(state="disabled")
+
+        # status, button and stats
+        running = self.macro.running.is_set()
+        now = time.monotonic()
+        if running and self.run_since is None:
+            self.run_since = now
+        elif not running and self.run_since is not None:
+            self.run_time += now - self.run_since
+            self.run_since = None
+        state = self.macro.state if running else "stopped"
+        label, colour = STATES.get(state) or (str(state).title(), "#34a853")
+        self.status.configure(text=label)
+        self.dot.itemconfigure(self.dot_id, fill=colour)
+        self.start_btn.configure(text=("Pause  (%s)" if running else "Start  (%s)")
+                                 % self.cfg.toggle_key.upper())
+        st = self.macro.stats
+        for key in ("casts", "reels", "shakes", "no_bite"):
+            self.stat_vars[key].set(str(st.get(key, 0)))
+        total = self.run_time + ((now - self.run_since) if self.run_since is not None else 0.0)
+        self.stat_vars["time"].set("%d:%02d" % (total // 60, total % 60))
+
+    def close(self) -> None:
+        if self._closed:                   # e.g. the X clicked twice while joining
+            return
+        self._closed = True
+        if self._after_id is not None:
+            try:
+                self.root.after_cancel(self._after_id)
+            except tk.TclError:
+                pass
+        self.macro.quit()
+        if self.thread is not None:
+            self.thread.join(timeout=2.0)
+        if self._on_log in main.LOG_LISTENERS:
+            main.LOG_LISTENERS.remove(self._on_log)
+        with self._log_lock:
+            if self.logfile:
+                self.logfile.close()
+                self.logfile = None
+        try:
+            self.root.destroy()
+        except tk.TclError:
+            pass
+
+
+def _open_log():
+    try:
+        if LOG_FILE.exists() and LOG_FILE.stat().st_size > 1_000_000:
+            LOG_FILE.unlink()
+        return LOG_FILE.open("a", encoding="utf-8")
+    except OSError:
+        return None
+
+
+def main_gui() -> int:
+    winput.init_dpi()
+    root = tk.Tk()
+    root.withdraw()                        # no empty window behind the message boxes
+    try:
+        cfg = Config.load()
+    except Exception as e:  # noqa: BLE001
+        messagebox.showerror("Fisch Macro", "config.json could not be read:\n%s" % e)
+        root.destroy()
+        return 1
+    if cfg.shake_mode == "click" and shake.cv2 is None:
+        messagebox.showwarning("Fisch Macro", "OpenCV is not installed, so shake buttons can't be "
+                               "clicked. Using keyboard shaking instead.\n\nTo fix: "
+                               "pip install opencv-python-headless")
+        cfg.shake_mode = "navigation"
+    if not cfg.calibrated:
+        cfg.auto_detect = True
+    style = ttk.Style(root)
+    if "vista" in style.theme_names():
+        style.theme_use("vista")
+    App(root, main.Macro(cfg))
+    root.deiconify()
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main_gui())

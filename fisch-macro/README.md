@@ -42,6 +42,32 @@ To check reel detection yourself, get into a reel and run `python autodetect.py`
 
 ## Run
 
+### Open the app (no terminal)
+
+Double-click **`Fisch Macro.pyw`**. A window opens.
+
+For a Desktop shortcut, right-click `make_shortcut.ps1` → **Run with PowerShell** once. It adds
+a "Fisch Macro" shortcut to your Desktop.
+
+The window shows:
+- **Status**: stopped, waiting for Roblox, casting, shaking, reeling.
+- **Start / Stop** buttons. Start switches to Roblox for you.
+- **Stats**: casts, catches, shakes, no bites and run time.
+- **Settings**: shake mode, cast hold, pause after catch, detailed log, keep window on top.
+  Changes are saved to `config.json`.
+- **Log**: what the macro is doing. It is also written to `macro.log`.
+
+F6 and F8 still work while the window is open. F8 stops the macro; close the window to quit.
+
+If the window doesn't open, look in `macro.log`: startup problems are written there. A missing
+package also shows a message with the exact `pip install` command to run.
+
+The app uses Python 3.13, because that's where the packages are installed (see the first line
+of `Fisch Macro.pyw`). If you install the packages under another version, change that line, and
+run `make_shortcut.ps1 -PythonVersion 3.x` again.
+
+### Or run it in a terminal
+
 ```powershell
 python main.py
 ```
@@ -82,6 +108,7 @@ using its last known position.
 offline.
 
 ## Files
+`Fisch Macro.pyw` opens the app · `gui.py` the window · `make_shortcut.ps1` Desktop shortcut ·
 `main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
 `vision.py` tracks fish and bar · `reel.py` hold/release controller · `winput.py` Win32
 input/window · `calibrate.py` manual setup (fallback) · `config.py` settings.

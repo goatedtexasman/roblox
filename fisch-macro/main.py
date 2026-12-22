@@ -26,8 +26,23 @@ class Stop(Exception):
     """Raised inside a cycle when the user paused, quit, or Roblox lost focus."""
 
 
+# Functions called with every log line (the GUI adds one). Console printing is skipped when
+# there is no console (pythonw).
+LOG_LISTENERS: list = []
+
+
 def log(msg: str) -> None:
-    print(time.strftime("[%H:%M:%S] ") + msg, flush=True)
+    line = time.strftime("[%H:%M:%S] ") + msg
+    if sys.stdout is not None:
+        try:
+            print(line, flush=True)
+        except (OSError, ValueError):
+            pass
+    for fn in list(LOG_LISTENERS):
+        try:
+            fn(line)
+        except Exception:  # noqa: BLE001 - a broken listener must not stop the macro
+            pass
 
 
 class Macro:
@@ -42,19 +57,36 @@ class Macro:
         self.holding = False
         self.finder = autodetect.StableFinder()
         self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0}
+        self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
+        self.focus_on_start = False
 
     # ----- hotkeys -----------------------------------------------------------------
     def toggle(self) -> None:
         if self.running.is_set():
-            self.running.clear()
-            self.release()
+            self.stop()
+        else:
+            self.start()
+
+    def start(self) -> None:
+        if self.running.is_set():
+            return
+        if self.focus_on_start:
+            hwnd = winput.find_roblox_window()
+            if hwnd:
+                winput.focus(hwnd)
+        self.running.set()
+        log("RUNNING (press %s to pause, %s to stop)"
+            % (self.cfg.toggle_key.upper(), self.cfg.quit_key.upper()))
+        _beep(900)
+
+    def stop(self) -> None:
+        was = self.running.is_set()
+        self.running.clear()
+        self.release()
+        self.state = "stopped"
+        if was:
             log("PAUSED  (press %s to resume)" % self.cfg.toggle_key.upper())
             _beep(500)
-        else:
-            self.running.set()
-            log("RUNNING (press %s to pause, %s to quit)"
-                % (self.cfg.toggle_key.upper(), self.cfg.quit_key.upper()))
-            _beep(900)
 
     def quit(self) -> None:
         self.quitting.set()
@@ -131,9 +163,13 @@ class Macro:
 
     # ----- one fishing cycle --------------------------------------------------------
     def cycle(self) -> None:
+        self.state = "casting"
         self.cast()
+        self.state = "shaking"
         if self.shake():
+            self.state = "reeling"
             self.reel()
+            self.state = "cooldown"
             self.sleep(self.cfg.post_catch_delay_s)
         else:
             self.stats["no_bite"] += 1
@@ -249,16 +285,22 @@ class Macro:
             % (dur, pct, frames, self.stats["casts"], self.stats["reels"], self.stats["no_bite"]))
 
     # ----- main loop ----------------------------------------------------------------
-    def run(self) -> None:
-        watcher = winput.HotkeyWatcher({self.cfg.toggle_key: self.toggle,
-                                        self.cfg.quit_key: self.quit})
+    def run(self, quit_key_exits: bool = True) -> None:
+        """Main loop; returns after quit(). With quit_key_exits=False (the GUI) the quit key
+        is an emergency stop that pauses and releases the mouse but keeps the app open."""
+        watcher = winput.HotkeyWatcher({
+            self.cfg.toggle_key: self.toggle,
+            self.cfg.quit_key: self.quit if quit_key_exits else self.stop})
         watcher.start()
-        log("ready. Focus Roblox, equip your rod, then press %s. %s quits."
-            % (self.cfg.toggle_key.upper(), self.cfg.quit_key.upper()))
+        log("ready. Equip your rod, then press %s (or Start). %s %s."
+            % (self.cfg.toggle_key.upper(), self.cfg.quit_key.upper(),
+               "quits" if quit_key_exits else "stops"))
         waiting_msg = ""
         try:
             while not self.quitting.is_set():
                 if not self.running.is_set():
+                    self.state = "stopped"
+                    waiting_msg = ""      # say again why we're waiting after the next start
                     time.sleep(0.05)
                     continue
                 self.hwnd = winput.find_roblox_window()
@@ -268,6 +310,7 @@ class Macro:
                 elif self.cfg.require_focus and not winput.is_foreground(self.hwnd):
                     msg = "waiting for Roblox to be the active window"
                 if msg:
+                    self.state = "waiting"
                     if msg != waiting_msg:
                         log(msg)
                     waiting_msg = msg
@@ -280,10 +323,16 @@ class Macro:
                     self.cycle()
                 except Stop:
                     self.release()
+                except Exception:  # noqa: BLE001 - keep the app alive, show what went wrong
+                    import traceback
+                    self.release()
+                    log("ERROR, macro paused:\n" + traceback.format_exc().rstrip())
+                    self.stop()
         except KeyboardInterrupt:
             pass
         finally:
             self.release()
+            self.state = "stopped"    # quit() mid-cycle would otherwise leave e.g. "reeling"
             watcher.stop()
             log("stopped | casts=%d reels=%d no-bite=%d"
                 % (self.stats["casts"], self.stats["reels"], self.stats["no_bite"]))

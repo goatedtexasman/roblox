@@ -71,10 +71,13 @@ class TestMacroCycle(unittest.TestCase):
     def setUp(self):
         self.saved = {n: getattr(winput, n) for n in
                       ("mouse_down", "mouse_up", "press_key", "click", "move_to", "is_foreground")}
+        self.saved_beep = main._beep
+        main._beep = lambda freq: None
 
     def tearDown(self):
         for n, f in self.saved.items():
             setattr(winput, n, f)
+        main._beep = self.saved_beep
 
     def make(self, **over):
         opts = dict(auto_detect=False, reel_region=[0, 0, W, H], cast_hold_s=0.05,
@@ -205,6 +208,332 @@ class TestMacroCycle(unittest.TestCase):
         self.assertEqual(m.stats["no_bite"], 1)
         self.assertIn("click", game.events)
         self.assertFalse(game.mouse)
+
+
+# ----------------------------------------------------------------- control / GUI-facing API
+WINPUT_PATCHED = ("mouse_down", "mouse_up", "click", "move_to", "press_key", "focus",
+                  "find_roblox_window", "is_foreground", "client_rect", "HotkeyWatcher")
+
+
+class FakeWatcher:
+    """Stands in for winput.HotkeyWatcher: records the bindings, never reads the keyboard."""
+    instances: list = []
+
+    def __init__(self, bindings, poll_s=0.02):
+        self.bindings = dict(bindings)
+        self.started = self.stopped = False
+        FakeWatcher.instances.append(self)
+
+    def start(self): self.started = True
+    def stop(self): self.stopped = True
+
+
+def wait_until(pred, timeout=2.0) -> bool:
+    end = time.perf_counter() + timeout
+    while time.perf_counter() < end:
+        if pred():
+            return True
+        time.sleep(0.01)
+    return bool(pred())
+
+
+class ControlBase(unittest.TestCase):
+    def setUp(self):
+        self.saved = {n: getattr(winput, n) for n in WINPUT_PATCHED}
+        self.saved_beep = main._beep
+        self.saved_listeners = list(main.LOG_LISTENERS)
+        self.calls: list = []
+        self.lines: list[str] = []
+        self.window = 1          # what find_roblox_window returns
+        self.foreground = True
+        winput.mouse_down = lambda: self.calls.append("down")
+        winput.mouse_up = lambda: self.calls.append("up")
+        winput.click = lambda x=None, y=None, hold_s=0.03: self.calls.append("click")
+        winput.move_to = lambda x, y: self.calls.append("move")
+        winput.press_key = lambda name, hold_s=0.03: self.calls.append("key:" + name)
+        winput.focus = lambda hwnd: self.calls.append(("focus", hwnd))
+        winput.find_roblox_window = lambda: self.window
+        winput.is_foreground = lambda hwnd: self.foreground
+        winput.client_rect = lambda hwnd: (0, 0, 800, 600)
+        winput.HotkeyWatcher = FakeWatcher
+        FakeWatcher.instances = []
+        main._beep = lambda freq: self.calls.append(("beep", freq))
+        main.LOG_LISTENERS.append(self.lines.append)
+        self.thread = None
+        self.macro = None
+
+    def tearDown(self):
+        if self.macro is not None:
+            self.macro.quit()
+        if self.thread is not None:
+            self.thread.join(3.0)
+        for n, f in self.saved.items():
+            setattr(winput, n, f)
+        main._beep = self.saved_beep
+        main.LOG_LISTENERS[:] = self.saved_listeners
+
+    def make(self, **over) -> main.Macro:
+        cfg = Config(**over)
+        cfg.save = lambda *a, **k: None       # never write the real config.json
+        self.macro = main.Macro(cfg)
+        return self.macro
+
+    def start_run(self, m, **kw):
+        import threading
+        self.thread = threading.Thread(target=m.run, kwargs=kw, daemon=True)
+        self.thread.start()
+        self.assertTrue(wait_until(lambda: FakeWatcher.instances), "run() made no HotkeyWatcher")
+        return FakeWatcher.instances[-1]
+
+    def logged(self, text) -> int:
+        return sum(text in line for line in self.lines)
+
+
+class TestLog(ControlBase):
+    def test_listener_gets_timestamped_line(self):
+        main.log("hello there")
+        self.assertEqual(len(self.lines), 1)
+        self.assertRegex(self.lines[0], r"^\[\d\d:\d\d:\d\d\] hello there$")
+
+    def test_raising_listener_does_not_break_log(self):
+        def bad(line):
+            raise RuntimeError("listener broke")
+        main.LOG_LISTENERS.insert(0, bad)
+        main.log("still works")              # must not raise
+        self.assertEqual(self.logged("still works"), 1)   # later listeners still called
+
+    def test_no_console_pythonw(self):
+        saved = sys.stdout
+        sys.stdout = None                    # what pythonw gives you
+        try:
+            main.log("no console")
+        finally:
+            sys.stdout = saved
+        self.assertEqual(self.logged("no console"), 1)
+
+    def test_broken_stdout(self):
+        class Closed:
+            def write(self, s): raise OSError("console gone")
+            def flush(self): raise OSError("console gone")
+        saved = sys.stdout
+        sys.stdout = Closed()
+        try:
+            main.log("broken console")
+        finally:
+            sys.stdout = saved
+        self.assertEqual(self.logged("broken console"), 1)
+
+
+class TestStartStop(ControlBase):
+    def test_start_stop_toggle(self):
+        m = self.make()
+        self.assertFalse(m.running.is_set())
+        self.assertEqual(m.state, "stopped")
+        m.start()
+        self.assertTrue(m.running.is_set())
+        self.assertEqual(self.logged("RUNNING"), 1)
+        m.start()                            # already running: nothing happens
+        self.assertEqual(self.logged("RUNNING"), 1)
+        m.holding, m.state = True, "reeling"
+        m.stop()
+        self.assertFalse(m.running.is_set())
+        self.assertEqual(m.state, "stopped")
+        self.assertIn("up", self.calls, "mouse not released on stop")
+        self.assertFalse(m.holding)
+        self.assertEqual(self.logged("PAUSED"), 1)
+        m.toggle()
+        self.assertTrue(m.running.is_set())
+        m.toggle()
+        self.assertFalse(m.running.is_set())
+        self.assertEqual(self.logged("RUNNING"), 2)
+        self.assertEqual(self.logged("PAUSED"), 2)
+
+    def test_stop_when_stopped_logs_nothing(self):
+        m = self.make()
+        m.start()
+        m.stop()
+        m.stop()
+        m.stop()
+        self.assertEqual(self.logged("PAUSED"), 1)
+        self.assertEqual(m.state, "stopped")
+        self.assertEqual(self.calls.count("up"), 3)      # still releases every time
+
+    def test_focus_only_when_asked(self):
+        m = self.make()
+        m.start()
+        self.assertNotIn(("focus", 1), self.calls)       # focus_on_start defaults to False
+        m.stop()
+        m.focus_on_start = True
+        m.start()
+        self.assertIn(("focus", 1), self.calls)
+        m.stop()
+        self.calls.clear()
+        self.window = None                               # no Roblox window: nothing to focus
+        m.start()
+        self.assertFalse([c for c in self.calls if c[0] == "focus"])
+        self.assertTrue(m.running.is_set())              # still starts (run() will wait)
+
+
+class TestRunLoop(ControlBase):
+    def fake_cycle(self, m):
+        """A cycle that just waits (and so notices stop/quit like the real one)."""
+        def cycle():
+            m.state = "casting"
+            m.sleep(0.05)
+        m.cycle = cycle
+
+    def test_quit_key_stops_but_keeps_running_with_gui(self):
+        m = self.make()
+        self.fake_cycle(m)
+        w = self.start_run(m, quit_key_exits=False)
+        self.assertTrue(w.started)
+        self.assertEqual(set(w.bindings), {m.cfg.toggle_key, m.cfg.quit_key})
+        w.bindings[m.cfg.toggle_key]()                   # F6
+        self.assertTrue(wait_until(lambda: m.state == "casting"))
+        w.bindings[m.cfg.quit_key]()                     # F8: emergency stop
+        self.assertFalse(m.running.is_set())
+        self.assertFalse(m.quitting.is_set())
+        self.assertTrue(wait_until(lambda: m.state == "stopped"))
+        time.sleep(0.2)
+        self.assertTrue(self.thread.is_alive(), "quit key ended run() with quit_key_exits=False")
+        self.assertEqual(m.state, "stopped")
+        self.assertIn("up", self.calls)
+        w.bindings[m.cfg.toggle_key]()                   # can start again afterwards
+        self.assertTrue(wait_until(lambda: m.state == "casting"))
+        m.quit()
+        self.thread.join(2.0)
+        self.assertFalse(self.thread.is_alive(), "quit() did not end run() within 2 s")
+        self.assertTrue(w.stopped, "hotkey watcher not stopped")
+        self.assertEqual(m.state, "stopped")
+        self.assertEqual(self.logged("stopped | casts="), 1)
+
+    def test_quit_key_exits_by_default(self):
+        m = self.make()
+        self.fake_cycle(m)
+        w = self.start_run(m)                            # quit_key_exits=True
+        w.bindings[m.cfg.toggle_key]()
+        self.assertTrue(wait_until(lambda: m.state == "casting"))
+        w.bindings[m.cfg.quit_key]()
+        self.thread.join(2.0)
+        self.assertFalse(self.thread.is_alive(), "quit key did not end run()")
+        self.assertTrue(m.quitting.is_set())
+        self.assertEqual(m.state, "stopped")
+        self.assertIn("up", self.calls)
+
+    def test_waiting_without_window(self):
+        m = self.make()
+        self.fake_cycle(m)
+        self.window = None
+        self.start_run(m, quit_key_exits=False)
+        m.start()
+        self.assertTrue(wait_until(lambda: m.state == "waiting"))
+        time.sleep(0.6)                                  # a few more 0.25 s polls
+        self.assertEqual(m.state, "waiting")
+        self.assertEqual(self.logged("Roblox window not found"), 1, "waiting message repeated")
+        self.assertIn("up", self.calls)
+        # the window appears but isn't focused
+        self.window = 7
+        self.foreground = False
+        self.assertTrue(wait_until(
+            lambda: self.logged("waiting for Roblox to be the active window") == 1))
+        self.assertEqual(m.state, "waiting")
+        # focused: the macro fishes
+        self.foreground = True
+        self.assertTrue(wait_until(lambda: m.state == "casting"))
+        self.assertEqual(m.hwnd, 7)
+        self.assertEqual(m.client, (0, 0, 800, 600))
+
+    def test_waiting_message_repeats_after_restart(self):
+        m = self.make()
+        self.window = None
+        self.start_run(m, quit_key_exits=False)
+        m.start()
+        self.assertTrue(wait_until(lambda: self.logged("Roblox window not found") == 1))
+        m.stop()
+        self.assertTrue(wait_until(lambda: m.state == "stopped"))
+        time.sleep(0.4)                                  # let run() see the pause (it polls every 0.25 s while waiting)
+        m.start()
+        self.assertTrue(wait_until(lambda: self.logged("Roblox window not found") == 2),
+                        "no reason given for waiting after a restart")
+
+    def test_not_focused_ignored_without_require_focus(self):
+        m = self.make(require_focus=False)
+        self.fake_cycle(m)
+        self.foreground = False
+        self.start_run(m, quit_key_exits=False)
+        m.start()
+        self.assertTrue(wait_until(lambda: m.state == "casting"))
+
+    def test_exception_in_cycle_pauses_and_keeps_running(self):
+        m = self.make()
+        n = {"calls": 0}
+
+        def cycle():
+            n["calls"] += 1
+            m.holding = True
+            raise RuntimeError("boom in cycle")
+        m.cycle = cycle
+        self.start_run(m, quit_key_exits=False)
+        m.start()
+        self.assertTrue(wait_until(lambda: self.logged("ERROR, macro paused") == 1))
+        self.assertTrue(wait_until(lambda: m.state == "stopped"))
+        self.assertFalse(m.running.is_set(), "macro not paused after an error")
+        self.assertFalse(m.holding)
+        self.assertIn("up", self.calls)
+        err = next(line for line in self.lines if "ERROR, macro paused" in line)
+        self.assertIn("RuntimeError: boom in cycle", err)
+        self.assertIn("Traceback", err)
+        self.assertEqual(self.logged("PAUSED"), 1)
+        time.sleep(0.2)
+        self.assertEqual(n["calls"], 1, "cycle retried while paused")
+        self.assertTrue(self.thread.is_alive(), "run() died on an exception")
+        m.start()                                        # the user can try again
+        self.assertTrue(wait_until(lambda: self.logged("ERROR, macro paused") == 2))
+        m.quit()
+        self.thread.join(2.0)
+        self.assertFalse(self.thread.is_alive())
+
+    def test_quit_mid_cycle_leaves_state_stopped(self):
+        m = self.make()
+
+        def cycle():
+            m.state = "reeling"
+            m.sleep(10)
+        m.cycle = cycle
+        self.start_run(m)
+        m.start()
+        self.assertTrue(wait_until(lambda: m.state == "reeling"))
+        m.quit()
+        self.thread.join(2.0)
+        self.assertFalse(self.thread.is_alive())
+        self.assertEqual(m.state, "stopped")
+
+
+class TestCycleStates(ControlBase):
+    def make_recording(self, bite: bool):
+        m = self.make()
+        m.running.set()
+        m.hwnd = 1
+        seen: list[str] = []
+        m.cast = lambda: seen.append(m.state)
+        m.shake = lambda: (seen.append(m.state), bite)[1]
+        m.reel = lambda: seen.append(m.state)
+        real_sleep = m.sleep
+        m.sleep = lambda s: (seen.append("sleep:" + m.state), real_sleep(min(s, 0.01)))
+        return m, seen
+
+    def test_states_in_order(self):
+        m, seen = self.make_recording(bite=True)
+        m.cycle()
+        self.assertEqual(seen, ["casting", "shaking", "reeling", "sleep:cooldown"])
+
+    def test_no_bite_never_reels(self):
+        m, seen = self.make_recording(bite=False)
+        m.cycle()
+        self.assertEqual(seen[:2], ["casting", "shaking"])
+        self.assertNotIn("reeling", seen)
+        self.assertNotIn("sleep:cooldown", seen)
+        self.assertIn("click", self.calls)               # reels the line back in
 
 
 if __name__ == "__main__":
