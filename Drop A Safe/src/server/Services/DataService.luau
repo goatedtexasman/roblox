@@ -179,6 +179,10 @@ local function load(player, session)
 end
 
 function DataService.Init()
+	-- Set by "tools/studio.js fresh": tests start from zero and leave your Studio save alone
+	if RunService:IsStudio() and game:GetService("ServerStorage"):GetAttribute("FreshSave") then
+		return
+	end
 	local ok, result = pcall(function()
 		-- Studio gets its own store, so playtests and cheats never touch real saves
 		return DataStoreService:GetDataStore(Game.DataStoreName .. (if RunService:IsStudio() then "_Studio" else ""))

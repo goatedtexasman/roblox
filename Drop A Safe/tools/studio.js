@@ -7,6 +7,7 @@
     node tools/studio.js push [id]                    copy src/ into the place and rebuild the map
     node tools/studio.js run <Edit|Server|Client> <file.luau> [id]
     node tools/studio.js play | stop | log [id]
+    node tools/studio.js fresh [id]                   play from zero without loading or saving (for tests)
     node tools/studio.js shot <file.png> [id]         picture of the viewport
 
   push replaces ReplicatedStorage.Shared, ServerScriptService.Server,
@@ -129,10 +130,14 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
   const id = args[{ run: 2, shot: 1 }[command] || 0] || (studios.length === 1 && studios[0].id);
   if (!id) throw new Error(studios.length ? "Several Studio windows are open. Pass an id from: list" : "No Studio window is connected.");
   const mode = (studios.find((s) => s.id === id) || {}).mode;
-  if ((command === "push" || command === "play") && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
+  if (["push", "play", "fresh"].includes(command) && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
   if (command === "push") await push(id);
   else if (command === "run") console.log(await call("execute_luau", { studio_id: id, datamodel_type: args[0], code: fs.readFileSync(args[1], "utf8") }));
-  else if (command === "play" || command === "stop") console.log(await call("start_stop_play", { studio_id: id, is_start: command === "play" }));
+  else if (["play", "fresh", "stop"].includes(command)) {
+    if (command !== "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: `game:GetService("ServerStorage"):SetAttribute("FreshSave", ${command === "fresh" ? "true" : "nil"})` });
+    console.log(await call("start_stop_play", { studio_id: id, is_start: command !== "stop" }));
+    if (command === "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: 'game:GetService("ServerStorage"):SetAttribute("FreshSave", nil)' }).catch(() => console.log("Could not clear FreshSave, run: play"));
+  }
   else if (command === "shot") {
     const playing = !JSON.stringify(studios.find((s) => s.id === id)).includes('"mode":"Edit"');
     const result = await request("tools/call", { name: "screen_capture", arguments: { studio_id: id, capture_id: "ScreenCapture_1", datamodel_type: playing ? "Client" : "Edit" } });
