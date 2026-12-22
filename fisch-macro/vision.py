@@ -32,6 +32,10 @@ FULL_BAR_FRAC = 0.95
 MIN_BAR_FILL = 0.5
 # Smallest plausible fish width in px.
 MIN_FISH_PX = 2
+# ... except a single column that is fish colour over at least this share of the strip's height:
+# a rod effect (a black/blue slash, seen with the Herculean rod) laid along the fish line can
+# leave just a 1 px sliver of it, and the fish was lost for that moment.
+SLIVER_MIN_HEIGHT = 0.7
 # An auto-detected strip runs from marker to marker, so at each end it holds a narrow gap
 # (~1-1.3% of the width: 9 of 712 px, 15 of 1420 px) where the game world shows through, not the
 # track. Grey-blue stone there matches the fish line's colour (66,69,97 against 67,75,91) and
@@ -121,15 +125,20 @@ class ReelState:
         return (self.bar_left + self.bar_right) / 2.0
 
 
-def _find_fish(fish_cols: np.ndarray, width: int, end_zones: bool = False
+def _find_fish(fish_cols: np.ndarray, width: int, end_zones: bool = False,
+               tall_cols: np.ndarray | None = None
                ) -> tuple[float | None, tuple[int, int] | None]:
     """end_zones: the strip spans marker to marker (auto-detect), with world-showing gaps at
-    its ends (see FISH_END_ZONE_FRAC)."""
+    its ends (see FISH_END_ZONE_FRAC). tall_cols: columns that are fish colour over most of the
+    strip's height (see SLIVER_MIN_HEIGHT); such a column counts even alone."""
     runs = _runs(fish_cols)
     if len(runs) == 0:
         return None, None
     lens = runs[:, 1] - runs[:, 0] + 1
-    ok = (lens >= MIN_FISH_PX) & (lens <= MAX_FISH_FRAC * width)
+    wide = lens >= MIN_FISH_PX
+    if tall_cols is not None:
+        wide |= np.array([bool(tall_cols[s:e + 1].any()) for s, e in runs], bool)
+    ok = wide & (lens <= MAX_FISH_FRAC * width)
     if end_zones:
         edge = max(2, int(round(FISH_END_ZONE_FRAC * width)))
         ok &= (runs[:, 1] >= edge) & (runs[:, 0] < width - edge)
@@ -225,7 +234,9 @@ def analyze_reel(img: np.ndarray, cfg: Config,
     min_px = max(1, min(int(cfg.min_pixels), h))
     img16 = _as_i16(img)
     fish_mask = _mask_i16(img16, cfg.fish_color, cfg.fish_tol)
-    fish_cols = np.count_nonzero(fish_mask, axis=0) >= min_px
+    fish_count = np.count_nonzero(fish_mask, axis=0)
+    fish_cols = fish_count >= min_px
+    tall_cols = fish_count >= max(min_px, int(np.ceil(SLIVER_MIN_HEIGHT * h)))
     # Once the end markers are known to be gone, the extra (dark red) colours no longer count:
     # brown ground behind a faded UI is close to them.
     bar_count = np.count_nonzero(bar_mask(img, cfg, img16, extra=ui_present is not False)
@@ -233,7 +244,8 @@ def analyze_reel(img: np.ndarray, cfg: Config,
     bar_cols = bar_count >= min_px
 
     # ui_present is given only for an auto-detected (marker to marker) strip.
-    fish_x, fish_run = _find_fish(fish_cols, w, end_zones=ui_present is not None)
+    fish_x, fish_run = _find_fish(fish_cols, w, end_zones=ui_present is not None,
+                                  tall_cols=tall_cols)
     if fish_run is not None:
         # The fish icon is drawn over the bar and hides most of those columns:
         # any bar pixel peeking out above/below the fish counts there.

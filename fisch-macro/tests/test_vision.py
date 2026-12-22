@@ -926,6 +926,22 @@ def test_fish_at_end_of_track_still_found():
     st = analyze_reel(img2, Config(bar_mode="bright"), ui_present=True)
     assert st is not None and st.fish_x == 1397.5, st
 
+def test_slash_leaving_one_column_of_fish_line():
+    """A rod's slash effect drawn along the fish line can leave a 1 px sliver of it (real strip,
+    12:37:53 on 22 Dec: column 710, 13 of 14 rows). That still counts as the fish; a 1 px
+    speck a few rows tall does not."""
+    w, h = 1420, 14
+    img = blank(w, h, DARK_TRACK)
+    img[:, 500:900] = (200, 200, 245)
+    img[:, 702:710] = (0, 0, 60)                 # dark blue slash over most of the line
+    img[1:, 710] = FISH                          # 13 of 14 rows of the line still show
+    cfg = Config(bar_mode="bright")
+    st = analyze_reel(img, cfg, ui_present=True)
+    assert st is not None and st.fish_x == 710.0, st
+    img[1:, 710] = (200, 200, 245)
+    img[4:8, 710] = FISH                         # 4 rows: noise, not the line
+    assert analyze_reel(img, cfg, ui_present=True).fish_x is None
+
 def test_old_saved_red_tolerance_is_ignored():
     import json, tempfile
     from pathlib import Path
