@@ -81,7 +81,8 @@ local function display(plot, n)
 		p.MaxActivationDistance = 8
 		p.RequiresLineOfSight = false
 		p.Parent = model.PrimaryPart
-		-- Time the hold here too: exploiters can skip it. Half a second of slack for lag.
+		-- Time the hold here too: exploiters can skip it. After a lag spike an honest hold looks
+		-- short, so wait out what is missing (less half a second) instead of refusing it.
 		local heldSince = {}
 		p.PromptButtonHoldBegan:Connect(function(player)
 			heldSince[player] = os.clock()
@@ -89,10 +90,17 @@ local function display(plot, n)
 		p.Triggered:Connect(function(player)
 			local since = heldSince[player]
 			heldSince[player] = nil
+			if not since then
+				return
+			end
+			local missing = hold - 0.5 - (os.clock() - since)
+			if missing > 0 then
+				task.wait(missing)
+			end
 			if plot.Slots[n] ~= slot or slot.Thief then
 				return -- someone else was faster
 			end
-			if since and os.clock() - since >= hold - 0.5 and CharacterService.Near(player, model.PrimaryPart, p.MaxActivationDistance) then
+			if CharacterService.Near(player, model.PrimaryPart, p.MaxActivationDistance) then
 				callback(player, plot, n)
 			end
 		end)
