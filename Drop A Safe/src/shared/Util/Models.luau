@@ -56,6 +56,26 @@ function Models.Loot(item)
 	root.Transparency = 1
 	root.Parent = model
 	model.PrimaryPart = root
+	-- Blender model if it has been imported: ReplicatedStorage.LootModels.<Id>, a Model of
+	-- MeshParts whose pivot is the item's origin. Otherwise draw it from Parts in the config.
+	local imported = game:GetService("ReplicatedStorage"):FindFirstChild("LootModels")
+	local template = imported and imported:FindFirstChild(item.Id)
+	if template and template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart", true) then
+		local origin = template:GetPivot()
+		for _, source in template:GetDescendants() do
+			if source:IsA("BasePart") then
+				local p = source:Clone()
+				p.Anchored, p.Massless = false, true
+				p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+				p.CFrame = root.CFrame * origin:ToObjectSpace(source.CFrame)
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1 = root, p
+				weld.Parent = p
+				p.Parent = model
+			end
+		end
+		return model
+	end
 	for _, spec in item.Parts do
 		attach(model, root, part(spec[1], spec[2], spec[4], spec[5]), spec[3], spec[6])
 	end
