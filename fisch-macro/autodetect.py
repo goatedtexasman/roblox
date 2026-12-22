@@ -38,6 +38,9 @@ class ReelGeometry:
     bar_rows: tuple[int, int]     # top and bottom y of the player bar
     fish_found: bool = False
     notes: list[str] = field(default_factory=list)
+    # [lx0, lx1, rx0, rx1, y0, y1]: inclusive boxes of the left and right end markers (image
+    # coords; columns are per marker, rows are shared). Empty if unknown. Rows are at index 4, 5.
+    markers: list[int] = field(default_factory=list)
 
 
 def _pack(px: np.ndarray) -> np.ndarray:
@@ -59,8 +62,35 @@ def _runs(idx: np.ndarray, gap: int = 1) -> list[tuple[int, int]]:
     return list(zip(starts.tolist(), ends.tolist()))
 
 
-def find_markers(img: np.ndarray, y0: int = 0) -> tuple[int, int, int, int] | None:
-    """Mirrored marker pair -> (left_inner_x, right_inner_x, top_y, bottom_y) or None."""
+def _run_containing(mask1d: np.ndarray, lo: int, hi: int, gap: int = 1) -> tuple[int, int]:
+    """The run of True entries (gaps up to `gap`) that overlaps [lo, hi]; [lo, hi] if none."""
+    best = None
+    for a, b in _runs(np.nonzero(mask1d)[0], gap):
+        if a <= hi and b >= lo:
+            best = (min(a, best[0]), max(b, best[1])) if best else (a, b)
+    return best if best is not None else (lo, hi)
+
+
+def _marker_box(m: np.ndarray, x0: int, x1: int, a: int, b: int) -> tuple[int, int, int, int]:
+    """Full extent (x0, x1, y0, y1) of the raw marker blob around the mirrored core
+    columns x0..x1, rows a..b. The mirror test trims the blob's ragged edges (anti-aliased
+    tips etc.), so grow back over the plain marker-colour mask, staying near the core."""
+    W = m.shape[1]
+    pad = (x1 - x0 + 1) + (b - a + 1)
+    cx0, cx1 = max(0, x0 - pad), min(W - 1, x1 + pad)
+    ry0, ry1 = max(0, a - pad), min(m.shape[0] - 1, b + pad)
+    c0, c1 = _run_containing(m[a:b + 1, cx0:cx1 + 1].any(axis=0), x0 - cx0, x1 - cx0)
+    bx0, bx1 = c0 + cx0, c1 + cx0
+    r0, r1 = _run_containing(m[ry0:ry1 + 1, bx0:bx1 + 1].any(axis=1), a - ry0, b - ry0)
+    return bx0, bx1, r0 + ry0, r1 + ry0
+
+
+def find_markers(img: np.ndarray, y0: int = 0, with_boxes: bool = False):
+    """Mirrored marker pair -> (left_inner_x, right_inner_x, top_y, bottom_y) or None.
+
+    with_boxes=True returns (left_inner_x, right_inner_x, top_y, bottom_y, boxes) instead, where
+    boxes = [lx0, lx1, rx0, rx1, y0, y1] are the inclusive extents of the two marker blobs
+    (image coords)."""
     H, W = img.shape[:2]
     m = color_mask(img[y0:], MARKER_COLOR, MARKER_TOL)
     # A marker pixel counts if its mirror image (around the centre line) is also a marker
@@ -93,10 +123,23 @@ def find_markers(img: np.ndarray, y0: int = 0) -> tuple[int, int, int, int] | No
         # small window doesn't change the answer.
         if blob_w > 0.08 * track_w or (b - a + 1) > 0.15 * track_w:
             continue                                     # too big to be a marker
+        # Real markers are ~1.4% of the track wide (10 of 712 px); 1-2 px slivers of
+        # marker-ish colour (seen in the pause menu) are not markers.
+        if min(lrun[1] - lrun[0], rrun[1] - rrun[0]) + 1 < max(3.0, 0.005 * track_w):
+            continue                                     # too small to be a marker
         score = int(sym[a:b + 1].sum())
         if best is None or score > best[0]:
-            best = (score, cand)
-    return None if best is None else best[1]
+            best = (score, cand, lrun, rrun, a, b)
+    if best is None:
+        return None
+    if not with_boxes:
+        return best[1]
+    _, cand, lrun, rrun, a, b = best
+    lx0, lx1, ly0, ly1 = _marker_box(m, lrun[0], lrun[1], a, b)
+    rx0, rx1, ry0, ry1 = _marker_box(m, rrun[0], rrun[1], a, b)
+    boxes = [int(lx0), int(lx1), int(rx0), int(rx1), int(min(ly0, ry0) + y0),
+             int(max(ly1, ry1) + y0)]
+    return cand + (boxes,)
 
 
 def detect_reel_ui(img: np.ndarray, y0: int | None = None,
@@ -106,10 +149,10 @@ def detect_reel_ui(img: np.ndarray, y0: int | None = None,
     H, W = img.shape[:2]
     if y0 is None:
         y0 = int(H * SEARCH_FROM)
-    mk = find_markers(img, y0)
+    mk = find_markers(img, y0, with_boxes=True)
     if mk is None:
         return None
-    tl, tr, my0, my1 = mk
+    tl, tr, my0, my1, boxes = mk
     yc = (my0 + my1) // 2
     tw = tr - tl + 1
 
@@ -117,17 +160,35 @@ def detect_reel_ui(img: np.ndarray, y0: int | None = None,
     # the rest of the track is dark and see-through.
     row = img[yc, tl:tr + 1].max(axis=1)
     bright = row >= bright_min
-    runs = _runs(np.nonzero(bright)[0], gap=max(3, int(0.08 * tw)))   # bridge fish / icons
+    # Between each marker and the dark track there is a narrow gap (9 px of a 712 px track,
+    # ~1.3%) where the game world shows through. Bright world pixels there are not the bar: drop
+    # runs lying wholly inside these end zones (slightly wider than the gap), and leave the zones
+    # out of the dark-track test. A bar at the very end of the track, even a 1% one, still
+    # reaches past the zone, so it is kept.
+    edge = max(2, int(round(0.0155 * tw)))
+    runs = [r for r in _runs(np.nonzero(bright)[0], gap=max(3, int(0.08 * tw)))  # bridge fish
+            if r[1] >= edge and r[0] < tw - edge]
     if not runs:
         return None
     s, e = max(runs, key=lambda r: r[1] - r[0])
-    if e - s + 1 < 0.03 * tw:
+    # The bar is 30% of the track at Control 0 but only ~1% with strongly negative Control
+    # (Tryhard Rod): ~7 px of a 711 px track, of which the fish line can hide most. Accept a
+    # few px here; specks that are not a bar fail the dark-track and bar-height tests below.
+    if e - s + 1 < max(3.0, 0.005 * tw):
         return None                                      # nothing bar-sized between the markers
     outside = np.ones(tw, bool)
     outside[s:e + 1] = False
-    if outside.any() and (row[outside] < 110).mean() < 0.6:
+    outside[:edge] = False
+    outside[tw - edge:] = False
+    # With Control >= 0.7 the bar fills the whole track, leaving nothing outside it to test.
+    if outside.sum() >= max(3.0, 0.02 * tw) and (row[outside] < 110).mean() < 0.6:
         return None                                      # not a dark track around the bar
+    # Bar colour and height come from the bright columns of the run outside the end zones, so
+    # world pixels next to a bar at the end of the track don't count (they matter for tiny bars).
     cols = np.nonzero(bright[s:e + 1])[0] + s
+    cols = cols[(cols >= edge) & (cols < tw - edge)]
+    if cols.size == 0:
+        return None
     bar = [int(v) for v in np.median(img[yc, tl + cols], axis=0)]
 
     # Bar height: grow up/down from the centre row while most bar columns stay bright AND the
@@ -169,7 +230,7 @@ def detect_reel_ui(img: np.ndarray, y0: int | None = None,
         else:
             notes.append("fish line not visible in this frame; using the default fish colour")
     return ReelGeometry(region, bar, fish, (int(tl), int(tr)), (int(top), int(bot)),
-                        fish_found, notes)
+                        fish_found, notes, list(boxes))
 
 
 def _guess_fish_color(strip: np.ndarray, bar) -> list[int] | None:
@@ -217,8 +278,9 @@ class StableFinder:
 
 def apply(cfg, geom: ReelGeometry) -> bool:
     """Copy detected values onto cfg. Returns True if anything changed."""
-    new = dict(reel_region=geom.region, bar_color=geom.bar_color, fish_color=geom.fish_color)
-    changed = any(getattr(cfg, k) != v for k, v in new.items())
+    new = dict(reel_region=geom.region, bar_color=geom.bar_color, fish_color=geom.fish_color,
+               reel_markers=list(geom.markers) if geom.markers else None)
+    changed = any(getattr(cfg, k, None) != v for k, v in new.items())
     for k, v in new.items():
         setattr(cfg, k, v)
     return changed
@@ -235,6 +297,11 @@ def _annotate(img: np.ndarray, geom: ReelGeometry, out: Path) -> None:
     ox, oy = max(x - pad, 0), max(geom.bar_rows[0] - pad, 0)
     d = ImageDraw.Draw(crop)
     d.rectangle((x - ox, y - oy, x - ox + w - 1, y - oy + h - 1), outline=(0, 200, 255))
+    if geom.markers:
+        lx0, lx1, rx0, rx1, my0, my1 = geom.markers
+        for a, b in ((lx0, lx1), (rx0, rx1)):
+            d.rectangle((a - ox - 1, my0 - oy - 1, b - ox + 1, my1 - oy + 1),
+                        outline=(255, 220, 0))
     crop = crop.resize((crop.width * 2, crop.height * 2), Image.NEAREST)
     crop.save(out)
 
@@ -273,6 +340,7 @@ def main(argv=None) -> int:
                                  geom.region[0]:geom.region[0] + geom.region[2]], cfg)
     print("Found the reel bar in %.0f ms" % ms)
     print("  region     %s" % geom.region)
+    print("  markers    %s" % geom.markers)
     print("  bar colour %s   fish colour %s%s" % (geom.bar_color, geom.fish_color,
                                                   "" if geom.fish_found else " (not seen)"))
     if st is not None:

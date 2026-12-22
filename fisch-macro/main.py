@@ -56,6 +56,8 @@ class Macro:
         self.client = (0, 0, 0, 0)
         self.holding = False
         self.finder = autodetect.StableFinder()
+        self.marker_watch = vision.MarkerWatch()   # are the reel UI's end markers on screen?
+        self._reel_layout_cache: tuple | None = None
         self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0}
         self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
         self.focus_on_start = False
@@ -126,8 +128,35 @@ class Macro:
         return (self.client[0] + x, self.client[1] + y, w, h)
 
     def read_reel(self):
-        img = self.grabber.grab(self.abs_rect(self.cfg.reel_region))
-        return vision.analyze_reel(img, self.cfg)
+        cfg = self.cfg
+        # Marker boxes come from auto-detect; after a manual calibration they may be stale.
+        markers = getattr(cfg, "reel_markers", None) if cfg.auto_detect else None
+        if not markers:
+            img = self.grabber.grab(self.abs_rect(cfg.reel_region))
+            return vision.analyze_reel(img, cfg)
+        # One grab covering the strip and both end markers, then crop the three out of it.
+        rect, strip, left, right = self._reel_layout(cfg.reel_region, markers)
+        img = self.grabber.grab(self.abs_rect(rect))
+        ui = self.marker_watch.update(img[left], img[right])
+        return vision.analyze_reel(img[strip], cfg, ui_present=ui)
+
+    def _reel_layout(self, region, markers):
+        """(rect, strip, left, right): the client-relative [x, y, w, h] rect covering reel_region
+        and both marker boxes (see vision.marker_boxes), and the slices of a capture of that rect
+        holding the strip and each marker box. Cached until the region or markers change."""
+        key = (tuple(region), tuple(markers))
+        cache = self._reel_layout_cache
+        if cache is not None and cache[0] == key:
+            return cache[1]
+        boxes = [tuple(int(v) for v in region), *vision.marker_boxes(markers)]
+        x0 = min(b[0] for b in boxes)
+        y0 = min(b[1] for b in boxes)
+        x1 = max(b[0] + b[2] for b in boxes)
+        y1 = max(b[1] + b[3] for b in boxes)
+        sl = [(slice(y - y0, y - y0 + h), slice(x - x0, x - x0 + w)) for x, y, w, h in boxes]
+        layout = ((x0, y0, x1 - x0, y1 - y0), *sl)
+        self._reel_layout_cache = (key, layout)
+        return layout
 
     def reel_visible(self, frame=None) -> bool:
         """frame: an optional capture of the whole client area, reused to save a grab."""
@@ -152,6 +181,13 @@ class Macro:
             return False
         self.finder.reset()
         geom.region[1] += y_off
+        markers = getattr(geom, "markers", None)
+        if markers:
+            markers = list(markers)
+            markers[4] += y_off
+            markers[5] += y_off
+            geom.markers = markers
+        self.marker_watch.reset()        # learn the markers' shapes again at the new place
         if autodetect.apply(self.cfg, geom):
             log("found reel bar at %s (bar %s, fish %s)"
                 % (geom.region, geom.bar_color, geom.fish_color))

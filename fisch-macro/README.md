@@ -93,11 +93,13 @@ A folder that is part of a git clone is never overwritten: update it with `git p
 coloured effects and bright ground. For rods that recolour the bar (Luminescent Oath, Ruinous
 Oath) pick **Any colour**. If unsure, leave **Any colour**; it works for both.
 
+For every rod in the game (291), see [RODS.md](RODS.md).
+
 Checked against a real reel with the **Luminescent Oath** and the Fisch wiki:
 
 | Rod / effect | Handled? |
 |---|---|
-| Normal white bar, any Control (bar width) | yes |
+| Normal white bar, any Control (bar width) | yes; very wide (full-track) and very narrow (~1%) bars are handled but not yet tested on a real rod |
 | **Luminescent Oath**: bar shrinks to 15% and turns from white to deep blue; navy slash effects | yes, tested on a real recording |
 | **Ruinous Oath**: same shrinking bar plus slashes | should work (same mechanics); not tested on a recording |
 | Rods with a differently colored bar | yes, as long as the bar is brighter than the dark track |

@@ -47,6 +47,9 @@ class Config:
     # saved by calibrate.py instead.
     auto_detect: bool = True
     reel_region: list[int] | None = None    # thin strip covering the reel bar
+    # [lx0, lx1, rx0, rx1, y0, y1] client-relative inclusive boxes of the left and right track
+    # end markers, set by auto-detect; None = unknown
+    reel_markers: list[int] | None = None
     fish_color: list[int] = field(default_factory=lambda: [67, 75, 91])
     fish_tol: int = 18
     # How the player bar is recognised (bar_mode):

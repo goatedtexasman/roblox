@@ -131,8 +131,13 @@ class ReelController:
         if bar is None:
             bar = 0.5                        # never seen the bar: assume the middle
 
-        # Edge rules: let the wall do the work.
+        # Edge rules: let the wall do the work. Pinned to a wall, the bar only covers a fish
+        # within its own width of the wall, so a tiny bar (very negative Control) narrows the
+        # margin (to 3/4 of the bar, a little inside it); otherwise the fish would sit just
+        # outside the pinned bar.
         margin = cfg.edge_margin
+        if self.bar_w is not None:
+            margin = min(margin, 0.75 * self.bar_w)
         if fish <= margin:
             self.signal = -1.0
             self.hold = False

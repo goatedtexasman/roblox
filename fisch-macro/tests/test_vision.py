@@ -493,6 +493,270 @@ def test_white_timing():
     assert ms < 1.0
 
 
+# ----------------------------------------------------------------------------- extreme bars
+# Control sets the bar's size: 30% of the track at Control 0, the whole track from Control 0.7,
+# about 1% at very negative Control (Tryhard Rod).
+
+def test_one_percent_bar_with_fish_inside():
+    # 8 px bar (~1% of 711), the 6 px fish line inside it leaves one bright px each side.
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 350, 357, top=0, bottom=RH, color=WHITE)
+    img[:, 351:357] = FISH
+    for cfg in (bright_cfg(), white_cfg()):
+        st = analyze_reel(img, cfg)
+        assert st is not None, cfg.bar_mode
+        assert st.bar_left == 350 and st.bar_right == 357, st
+        assert abs(st.fish_x - 353.5) <= 0.5, st
+
+
+def test_one_percent_bar_with_fish_halo():
+    # As drawn in the game: the fish line's anti-aliased edges are bright over the bar.
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 400, 406, top=0, bottom=RH, color=WHITE)
+    img[:, 400], img[:, 406] = WHITE_EDGES[0], WHITE_EDGES[0]
+    img[:, 401:406] = FISH
+    st = analyze_reel(img, bright_cfg())
+    assert st is not None and st.bar_left == 400 and st.bar_right == 406, st
+
+
+def test_tiny_bar_mostly_hidden_by_fish():
+    # Only a 1 px sliver shows on one side of the fish line: the bar continues under the fish.
+    img = blank(RW, RH, TRACK)
+    img[:, 300] = WHITE
+    img[:, 301:307] = FISH
+    st = analyze_reel(img, bright_cfg())
+    assert st is not None, "tiny bar behind the fish line lost"
+    assert st.bar_left == 300 and st.bar_right == 306, st
+    # ... but a lone 1 px speck away from the fish is not a bar
+    img = blank(RW, RH, TRACK)
+    img[:, 300] = WHITE
+    img[:, 501:507] = FISH
+    assert analyze_reel(img, bright_cfg()) is None
+
+
+def test_one_percent_bar_without_fish():
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 100, 106, top=0, bottom=RH, color=WHITE)        # 7 px = 1% of 711
+    st = analyze_reel(img, bright_cfg())
+    assert st is not None and st.bar_left == 100 and st.bar_right == 106, st
+
+
+def full_bar_strip(fish_at: int | None = 330) -> np.ndarray:
+    img = blank(RW, RH, WHITE)
+    if fish_at is not None:
+        img[:, fish_at - 3:fish_at + 3] = FISH
+    return img
+
+
+def test_full_width_bar_needs_ui_present():
+    for cfg in (bright_cfg(), white_cfg()):
+        img = full_bar_strip()
+        st = analyze_reel(img, cfg, ui_present=True)
+        assert st is not None, cfg.bar_mode
+        assert st.bar_left == 0 and st.bar_right == RW - 1, st
+        assert abs(st.fish_x - 329.5) <= 0.5, st
+        # Without the markers it looks just like bright ground after a catch: as before.
+        assert analyze_reel(img, cfg) is None
+        assert analyze_reel(img, cfg, ui_present=None) is None
+        assert analyze_reel(img, cfg, ui_present=False) is None
+
+
+def test_nearly_full_bar_needs_ui_present():
+    # Control 0.65+: the bar covers 95-100% of the track (plus a few px of world at the ends).
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 3, RW - 4, top=0, bottom=RH, color=WHITE)
+    img[:, 600:606] = FISH
+    st = analyze_reel(img, bright_cfg(), ui_present=True)
+    assert st is not None and st.bar_left == 3 and st.bar_right == RW - 4, st
+    assert analyze_reel(img, bright_cfg(), ui_present=False) is None
+
+
+def test_full_bar_without_fish_line():
+    st = analyze_reel(full_bar_strip(None), bright_cfg(), ui_present=True)
+    assert st is not None and st.fish_x is None and st.bar_right - st.bar_left == RW - 1
+
+
+def test_ui_present_does_not_change_normal_bars():
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 148, 363, top=0, bottom=RH, color=WHITE)
+    img[:, 250:256] = FISH
+    for ui in (None, True, False):
+        st = analyze_reel(img, bright_cfg(), ui_present=ui)
+        assert st is not None and st.bar_left == 148 and st.bar_right == 363, (ui, st)
+    gone = pink_sand()
+    assert analyze_reel(gone, white_cfg(), ui_present=True) is None   # no white bar at all
+    assert analyze_reel(blank(), make_cfg(), ui_present=True) is None
+
+
+# ----------------------------------------------------------------------------- end markers
+# Crops of the two end markers (vision.marker_boxes) decide whether the reel UI is on screen.
+# Colours measured on a real reel video: brown markers at the start, green after Luminescent Oath
+# recolours them; pink sand behind them; pink sand / dark ground once the UI has gone.
+
+BROWN = (97, 59, 51)
+GREEN = (90, 124, 87)
+SAND_L, SAND_R = (156, 120, 152), (165, 128, 160)
+DARK_GROUND = (83, 63, 82)
+MK_BOX = (2, 13, 22, 33, 2, 14)          # [lx0, lx1, rx0, rx1, y0, y1] in a 36 x 17 test image
+
+
+def marker_scene(color=BROWN, left_bg=SAND_L, right_bg=SAND_R, left=True, right=True,
+                 noise=6, seed=0):
+    """A 17 x 36 image with a left marker (pointing right) at x 2..13 and its mirror image
+    (pointing left) at x 22..33, rows 2..14, on textured ground."""
+    rng = np.random.default_rng(seed)
+    img = np.zeros((17, 36, 3), np.int16)
+    img[:, :18] = left_bg
+    img[:, 18:] = right_bg
+    img += rng.integers(-noise, noise + 1, img.shape).astype(np.int16)
+    h, w, cy = 13, 12, 8
+    for i in range(w):                      # column i from the base: half-height shrinks
+        half = (h / 2.0) * (1 - i / w)
+        ys = [y for y in range(2, 15) if abs(y - cy) <= half]
+        if left:
+            img[ys, 2 + i] = color
+        if right:
+            img[ys, 33 - i] = color
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+
+def marker_crops(img, box=MK_BOX):
+    from vision import marker_boxes
+    (lx, ly, lw, lh), (rx, ry, rw, rh) = marker_boxes(box, pad=2)
+    return img[ly:ly + lh, lx:lx + lw], img[ry:ry + rh, rx:rx + rw]
+
+
+def test_marker_boxes():
+    from vision import marker_boxes
+    assert marker_boxes([490, 499, 1212, 1221, 1211, 1221], pad=2) == (
+        (488, 1209, 14, 15), (1210, 1209, 14, 15))
+
+
+def test_markers_present_brown_on_sand():
+    from vision import markers_present
+    assert markers_present(*marker_crops(marker_scene()))
+    assert markers_present(*marker_crops(marker_scene(left_bg=DARK_GROUND, right_bg=SAND_R)))
+
+
+def test_markers_absent_on_plain_ground():
+    from vision import markers_present
+    for bgs in ((SAND_L, SAND_R), ((169, 134, 174), (216, 197, 226)), (DARK_GROUND, (108, 94, 109))):
+        img = marker_scene(left=False, right=False, left_bg=bgs[0], right_bg=bgs[1], noise=12)
+        assert not markers_present(*marker_crops(img)), bgs
+
+
+def test_markers_need_both_sides():
+    from vision import markers_present
+    assert not markers_present(*marker_crops(marker_scene(right=False)))
+    assert not markers_present(*marker_crops(marker_scene(left=False)))
+
+
+def test_brown_ground_is_not_markers():
+    # Ground the colour of the markers: nothing stands out.
+    from vision import markers_present
+    img = marker_scene(left=False, right=False, left_bg=BROWN, right_bg=BROWN)
+    assert not markers_present(*marker_crops(img))
+
+
+def test_marker_shapes_must_mirror():
+    from vision import marker_shapes
+    img = marker_scene(right=False)
+    img[2:5, 22:34] = BROWN                  # a brown streak on the right instead of a triangle
+    assert marker_shapes(*marker_crops(img)) is None
+    assert marker_shapes(*marker_crops(marker_scene())) is not None
+
+
+def test_recoloured_markers_need_learnt_shapes():
+    from vision import marker_shapes, markers_present
+    shapes = marker_shapes(*marker_crops(marker_scene()))
+    green = marker_crops(marker_scene(color=GREEN, seed=1))
+    assert not markers_present(*green)                 # not brown: nothing to learn from
+    assert markers_present(*green, shapes)             # same shape, new colour
+    gone = marker_crops(marker_scene(left=False, right=False, seed=2))
+    assert not markers_present(*gone, shapes)
+
+
+def test_markers_different_colours_not_present():
+    from vision import marker_shapes, markers_present
+    shapes = marker_shapes(*marker_crops(marker_scene()))
+    img = marker_scene(color=GREEN)
+    img[:, :18] = marker_scene(color=BROWN)[:, :18]
+    assert not markers_present(*marker_crops(img), shapes)
+
+
+def test_marker_watch_follows_a_reel():
+    from vision import MarkerWatch
+    w = MarkerWatch()
+    seq = ([(marker_scene(left=False, right=False, seed=s), False) for s in range(3)]      # slide-in
+           + [(marker_scene(seed=s), True) for s in range(20)]                             # brown
+           + [(marker_scene(color=GREEN, seed=s), True) for s in range(40)]                # recoloured
+           + [(marker_scene(left=False, right=False, left_bg=(160, 123, 160),
+                            right_bg=(200, 175, 205), noise=15, seed=s), False) for s in range(10)]
+           + [(marker_scene(left=False, right=False, left_bg=DARK_GROUND,
+                            right_bg=(108, 94, 109), seed=s), False) for s in range(10)])
+    for i, (img, want) in enumerate(seq):
+        assert w.update(*marker_crops(img)) == want, i
+
+
+def test_marker_watch_relearns_after_ui_moved():
+    # Shapes learnt while the UI was still sliding in (2 px low) are replaced once it settles.
+    from vision import MarkerWatch
+    w = MarkerWatch()
+    low = marker_scene()
+    low = np.roll(low, 2, axis=0)
+    assert w.update(*marker_crops(low))
+    for s in range(3):
+        assert w.update(*marker_crops(marker_scene(seed=s)))
+    assert w.update(*marker_crops(marker_scene(color=GREEN)))
+
+
+def test_marker_watch_resets_on_new_box_size():
+    from vision import MarkerWatch
+    w = MarkerWatch()
+    assert w.update(*marker_crops(marker_scene()))
+    l, r = marker_crops(marker_scene(color=GREEN))
+    assert not w.update(l[1:], r[1:])                  # other size: old shapes don't apply
+    assert w.shapes is None
+
+
+def test_markers_real_screenshot():
+    if not REAL_SHOT.exists():
+        print("SKIP test_markers_real_screenshot: calib_screenshot.png missing")
+        return
+    from PIL import Image
+    from vision import MarkerWatch, marker_boxes, markers_present
+    img = np.asarray(Image.open(REAL_SHOT).convert("RGB"))
+    box = [492, 502, 1214, 1225, 1209, 1221]           # measured on this screenshot
+    try:
+        import autodetect
+        got = autodetect.find_markers(img, int(img.shape[0] * 0.45), with_boxes=True)
+        if got is not None:
+            box = got[4]
+    except TypeError:
+        pass                                           # older autodetect without boxes
+    (lx, ly, lw, lh), (rx, ry, rw, rh) = marker_boxes(box)
+    left, right = img[ly:ly + lh, lx:lx + lw], img[ry:ry + rh, rx:rx + rw]
+    assert markers_present(left, right), box
+    assert MarkerWatch().update(left, right)
+    # the same boxes 100 px higher: just sand
+    up = img[ly - 100:ly - 100 + lh, lx:lx + lw], img[ry - 100:ry - 100 + rh, rx:rx + rw]
+    assert not markers_present(*up)
+
+
+def test_marker_timing():
+    from vision import MarkerWatch
+    w = MarkerWatch()
+    brown, green = marker_crops(marker_scene()), marker_crops(marker_scene(color=GREEN))
+    w.update(*brown)
+    n = 2000
+    t0 = time.perf_counter()
+    for i in range(n):
+        w.update(*(brown if i % 2 else green))
+    ms = (time.perf_counter() - t0) * 1000 / n
+    print(f"\nMarkerWatch.update: {ms:.3f} ms/call")
+    assert ms < 0.5
+
+
 # ----------------------------------------------------------------------------- runner
 
 if __name__ == "__main__":

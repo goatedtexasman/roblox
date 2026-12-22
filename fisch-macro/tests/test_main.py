@@ -536,5 +536,185 @@ class TestCycleStates(ControlBase):
         self.assertIn("click", self.calls)               # reels the line back in
 
 
+class RecordingGrabber:
+    """Fake grabber over a picture of the client area at screen position `origin`."""
+
+    def __init__(self, screen: np.ndarray, origin=(0, 0)):
+        self.screen, self.origin, self.rects = screen, origin, []
+
+    def grab(self, rect):
+        self.rects.append(tuple(rect))
+        x, y, w, h = rect
+        x -= self.origin[0]
+        y -= self.origin[1]
+        return np.ascontiguousarray(self.screen[y:y + h, x:x + w])
+
+
+def reel_scene(markers=True, bar=(0, 599), fish=300, marker_color=(97, 59, 51)):
+    """800x100 client area: a 600 px track at x 100..699, rows 40..59, the reel strip at rows
+    42..47, triangle end markers just outside the track at rows 44..56."""
+    rng = np.random.default_rng(0)
+    img = np.empty((100, 800, 3), np.int16)
+    img[:] = (160, 125, 158)                                  # pink sand
+    img += rng.integers(-6, 7, img.shape).astype(np.int16)
+    img[40:60, 100:700] = (46, 37, 45)                        # dark track
+    if bar is not None:
+        img[40:60, 100 + bar[0]:100 + bar[1] + 1] = (241, 241, 241)
+    if fish is not None:
+        img[36:64, 100 + fish - 3:100 + fish + 3] = (67, 75, 91)
+    if markers:
+        for i in range(12):
+            half = 6.5 * (1 - i / 12)
+            ys = [y for y in range(44, 57) if abs(y - 50) <= half]
+            img[ys, 86 + i] = marker_color                    # left, pointing right
+            img[ys, 713 - i] = marker_color                   # right, pointing left
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+
+REGION = [100, 42, 600, 6]
+MARKERS = [86, 97, 702, 713, 44, 56]
+
+
+class TestReadReel(ControlBase):
+    def build(self, screen, markers=MARKERS, origin=(30, 20), auto_detect=True):
+        m = self.make(reel_region=list(REGION), auto_detect=auto_detect)
+        m.cfg.reel_markers = list(markers) if markers else None
+        m.client = (origin[0], origin[1], 800, 100)
+        m.grabber = RecordingGrabber(screen, origin)
+        return m
+
+    def test_one_grab_covers_strip_and_markers(self):
+        import vision
+        m = self.build(reel_scene())
+        st = m.read_reel()
+        self.assertEqual(len(m.grabber.rects), 1, "one grab per frame")
+        # strip x 100..699 y 42..47, markers (2 px pad) x 84..715 y 42..58
+        self.assertEqual(m.grabber.rects[0], (30 + 84, 20 + 42, 632, 17))
+        # the crops are exactly the strip and the padded marker boxes
+        rect, strip, left, right = m._reel_layout(REGION, MARKERS)
+        img = m.grabber.grab(m.abs_rect(rect))
+        screen = reel_scene()
+        np.testing.assert_array_equal(img[strip], screen[42:48, 100:700])
+        np.testing.assert_array_equal(img[left], screen[42:59, 84:100])
+        np.testing.assert_array_equal(img[right], screen[42:59, 700:716])
+        # full-width bar believed because the markers are on screen
+        self.assertIsNotNone(st)
+        self.assertEqual((st.bar_left, st.bar_right), (0, 599))
+        self.assertAlmostEqual(st.fish_x, 299.5)
+        self.assertIsNotNone(m.marker_watch.shapes)
+        self.assertEqual(st, vision.analyze_reel(screen[42:48, 100:700], m.cfg, ui_present=True))
+
+    def test_full_bar_without_markers_is_reel_over(self):
+        m = self.build(reel_scene(markers=False))
+        self.assertIsNone(m.read_reel())
+        self.assertEqual(len(m.grabber.rects), 1)
+
+    def test_recoloured_markers_still_count(self):
+        m = self.build(reel_scene())
+        self.assertIsNotNone(m.read_reel())                       # learns the brown markers
+        m.grabber.screen = reel_scene(marker_color=(90, 124, 87))   # turned green mid-reel
+        self.assertIsNotNone(m.read_reel())
+        m.grabber.screen = reel_scene(markers=False)                # UI gone
+        self.assertIsNone(m.read_reel())
+
+    def test_normal_bar_same_with_or_without_markers(self):
+        screen = reel_scene(bar=(150, 330), fish=240)
+        a = self.build(screen).read_reel()
+        b = self.build(screen, markers=None).read_reel()
+        self.assertIsNotNone(a)
+        self.assertEqual(a, b)
+
+    def test_manual_calibration_ignores_saved_markers(self):
+        # After a manual calibration (auto-detect off) the saved marker boxes may be stale.
+        m = self.build(reel_scene(bar=(150, 330)), auto_detect=False)
+        st = m.read_reel()
+        self.assertEqual(m.grabber.rects, [(30 + 100, 20 + 42, 600, 6)])
+        self.assertIsNotNone(st)
+
+    def test_no_markers_path_unchanged(self):
+        import vision
+        m = self.build(reel_scene(bar=(150, 330)), markers=None)
+        calls = []
+        real = vision.analyze_reel
+        try:
+            vision.analyze_reel = lambda *a, **k: (calls.append((a, k)), real(*a, **k))[1]
+            st = m.read_reel()
+        finally:
+            vision.analyze_reel = real
+        self.assertEqual(m.grabber.rects, [(30 + 100, 20 + 42, 600, 6)])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], {})                         # no ui_present argument
+        self.assertEqual(calls[0][0][0].shape, (6, 600, 3))
+        self.assertIsNotNone(st)
+        # a full-width bar is still taken for the UI having gone
+        m = self.build(reel_scene(), markers=None)
+        self.assertIsNone(m.read_reel())
+
+    def test_layout_cache_follows_config(self):
+        m = self.build(reel_scene())
+        m.read_reel()
+        m.cfg.reel_markers = [86, 97, 702, 713, 43, 55]            # moved up 1 px
+        m.read_reel()
+        self.assertEqual(m.grabber.rects[1], (30 + 84, 20 + 41, 632, 17))
+
+    def test_reel_timing(self):
+        m = self.build(reel_scene(bar=(150, 330), fish=240))
+        m.read_reel()
+        rect, strip, left, right = m._reel_layout(REGION, MARKERS)
+        img = m.grabber.grab(m.abs_rect(rect))
+        import vision
+        n = 500
+        t0 = time.perf_counter()
+        for _ in range(n):
+            ui = m.marker_watch.update(img[left], img[right])
+            vision.analyze_reel(img[strip], m.cfg, ui_present=ui)
+        ms = (time.perf_counter() - t0) * 1000 / n
+        print("\nanalyze + markers on the combined crop: %.3f ms/frame" % ms)
+        self.assertLess(ms, 2.0)
+
+
+class TestAutoFindShift(ControlBase):
+    def test_markers_shifted_with_region(self):
+        import dataclasses
+        import autodetect
+        if "markers" not in {f.name for f in dataclasses.fields(autodetect.ReelGeometry)}:
+            self.skipTest("autodetect.ReelGeometry has no markers field yet")
+        m = self.make(auto_detect=True)
+        m.client = (0, 0, 1000, 800)
+        y_off = int(800 * autodetect.SEARCH_FROM)
+        real = autodetect.detect_reel_ui
+        autodetect.detect_reel_ui = lambda img, **kw: autodetect.ReelGeometry(
+            region=[300, 50, 400, 6], bar_color=[241, 241, 241], fish_color=[67, 75, 91],
+            track=(300, 699), bar_rows=(45, 80), markers=[288, 297, 703, 712, 60, 70])
+        try:
+            m.marker_watch.shapes = "stale"
+            frame = np.zeros((800, 1000, 3), np.uint8)
+            found = [m.auto_find_reel(frame) for _ in range(3)]
+        finally:
+            autodetect.detect_reel_ui = real
+        self.assertEqual(found[-1], True)
+        self.assertEqual(m.cfg.reel_region, [300, 50 + y_off, 400, 6])
+        self.assertEqual(m.cfg.reel_markers, [288, 297, 703, 712, 60 + y_off, 70 + y_off])
+        self.assertIsNone(m.marker_watch.shapes)                 # relearnt at the new place
+
+    def test_geometry_without_markers(self):
+        import autodetect
+        m = self.make(auto_detect=True)
+        m.client = (0, 0, 1000, 800)
+        y_off = int(800 * autodetect.SEARCH_FROM)
+        real = autodetect.detect_reel_ui
+        autodetect.detect_reel_ui = lambda img, **kw: autodetect.ReelGeometry(
+            region=[300, 50, 400, 6], bar_color=[241, 241, 241], fish_color=[67, 75, 91],
+            track=(300, 699), bar_rows=(45, 80))
+        try:
+            frame = np.zeros((800, 1000, 3), np.uint8)
+            for _ in range(3):
+                m.auto_find_reel(frame)
+        finally:
+            autodetect.detect_reel_ui = real
+        self.assertEqual(m.cfg.reel_region, [300, 50 + y_off, 400, 6])
+        self.assertFalse(getattr(m.cfg, "reel_markers", None))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

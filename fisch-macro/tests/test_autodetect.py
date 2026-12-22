@@ -22,8 +22,14 @@ BAR = (241, 241, 241)
 
 
 def make_frame(W=1200, H=900, bar_frac=(0.35, 0.65), fish_frac=0.5, bar_color=BAR,
-               track_y=700, ui=True, seed=0, clutter=False):
-    """A fake Roblox client area. Returns (img, info) with the true geometry."""
+               track_y=700, ui=True, seed=0, clutter=False, bar_px=None, fish_px=None,
+               gap=2, gap_color=None):
+    """A fake Roblox client area. Returns (img, info) with the true geometry.
+
+    bar_px=(offset, width) / fish_px=offset place the bar / fish line in px from the track's left
+    end instead of by fraction (bar width 0 = no bar); a bar that narrow gets no arrow icons.
+    gap: px between each marker and the track (9 of 712 in the real game); gap_color paints the
+    world showing through there."""
     rng = np.random.default_rng(seed)
     img = rng.integers(120, 200, size=(H, W, 3), dtype=np.int64)
     img[..., 1] -= 30                                   # pinkish textured ground
@@ -37,20 +43,31 @@ def make_frame(W=1200, H=900, bar_frac=(0.35, 0.65), fish_frac=0.5, bar_color=BA
         # translucent textured track
         img[y0:y1, tl:tr + 1] = (img[y0:y1, tl:tr + 1] * 0.3).astype(np.int64)
         # mirrored end markers, just outside the track
-        for x in (tl - 10, tr + 3):
+        for x in (tl - gap - 8, tr + gap + 1):
             img[y0 + 10:y0 + 20, x:x + 8] = MARKER
+        if gap_color is not None:
+            img[y0 - 10:y1 + 10, tl - gap:tl] = gap_color
+            img[y0 - 10:y1 + 10, tr + 1:tr + 1 + gap] = gap_color
         # flat player bar, slightly taller than the track
         tw = tr - tl + 1
-        bl, br = tl + int(bar_frac[0] * tw), tl + int(bar_frac[1] * tw)
+        if bar_px is None:
+            bl, br = tl + int(bar_frac[0] * tw), tl + int(bar_frac[1] * tw)
+        else:
+            bl, br = tl + bar_px[0], tl + bar_px[0] + bar_px[1]
         img[y0 - 2:y1 + 2, bl:br] = bar_color
         # grey arrow icons in the bar's middle rows
-        img[y0 + 8:y0 + 22, bl + 15:bl + 35] = (133, 134, 136)
+        if br - bl >= 60:
+            img[y0 + 8:y0 + 22, bl + 15:bl + 35] = (133, 134, 136)
         # fish line crossing the whole bar height
-        fx = tl + int(fish_frac * tw)
+        fx = tl + (int(fish_frac * tw) if fish_px is None else fish_px)
         img[y0 - 8:y1 + 8, fx - 3:fx + 3] = FISH
         # progress bar below
         img[y1 + 30:y1 + 38, tl + 40:tl + 200] = (255, 255, 255)
-        info = dict(tl=tl, tr=tr, bl=bl, br=br - 1, fx=fx - 0.5, bar_top=y0 - 2, bar_bot=y1 + 1)
+        info = dict(tl=tl, tr=tr, bl=bl, br=br - 1, fx=fx - 0.5, bar_top=y0 - 2, bar_bot=y1 + 1,
+                    markers=[tl - gap - 8, tl - gap - 1, tr + gap + 1, tr + gap + 8,
+                             y0 + 10, y0 + 19],
+                    inner=(tl - gap, tr + gap),
+                    y0=y0, y1=y1)
     if clutter:
         # marker-coloured junk in the world that is not a mirrored pair
         img[500:520, 100:140] = MARKER
@@ -125,6 +142,131 @@ class TestAutodetect(unittest.TestCase):
         geom.region[1] += y_off
         self.check(img, info, geom)
 
+    def check_region(self, info, geom):
+        """Region and bar rows only (vision's bar finding is tested in test_vision.py)."""
+        self.assertIsNotNone(geom)
+        x, y, w, h = geom.region
+        self.assertEqual((x, x + w - 1), info["inner"])     # marker to marker
+        self.assertGreaterEqual(y, info["bar_top"])
+        self.assertLessEqual(y + h - 1, info["bar_bot"])
+        self.assertEqual(geom.bar_rows, (info["bar_top"], info["bar_bot"]))
+
+    # Tiny bars (strongly negative Control, e.g. Tryhard Rod: ~1% of the track). With W=1920 the
+    # track is 768 px, so 1% is 8 px and 2% is 15 px. The fish line is 6 px wide.
+    def test_tiny_bar_with_fish_line_inside(self):
+        for bar_px, fish_px in (((300, 8), 304),    # 1%: one bright px left either side
+                                ((300, 15), 307),   # 2%: fish line in the middle
+                                ((300, 15), 303),   # 2%: fish line near the left edge
+                                ((500, 8), 200)):   # 1%: fish line elsewhere
+            img, info = make_frame(W=1920, H=1080, track_y=850, bar_px=bar_px, fish_px=fish_px)
+            with self.subTest(bar_px=bar_px, fish_px=fish_px):
+                geom = autodetect.detect_reel_ui(img)
+                self.check_region(info, geom)
+                self.assertEqual(geom.bar_color, list(BAR))
+
+    def test_tiny_bar_other_sizes(self):
+        # 1% of the track at a smaller window (track 480 px -> 5 px bar), recoloured too.
+        for color in (BAR, (90, 200, 120)):
+            img, info = make_frame(bar_px=(150, 5), fish_px=400, bar_color=color)
+            with self.subTest(color=color):
+                geom = autodetect.detect_reel_ui(img)
+                self.check_region(info, geom)
+                self.assertEqual(geom.bar_color, list(color))
+
+    def test_tiny_bar_at_track_ends(self):
+        # Real layout: a 9 px gap between marker and track (712 px) where the world shows
+        # through, here bright pink-white, right next to a 1% bar pushed to either end.
+        for off in (0, 712 - 7):
+            for gc in (None, (200, 185, 200), (245, 245, 245)):
+                img, info = make_frame(W=1780, H=1400, track_y=1200, bar_px=(off, 7),
+                                       fish_px=356, gap=9, gap_color=gc)
+                with self.subTest(off=off, gap_color=gc):
+                    geom = autodetect.detect_reel_ui(img)
+                    self.check_region(info, geom)
+                    self.assertEqual(geom.bar_color, list(BAR))
+
+    def test_bright_gap_is_not_a_bar(self):
+        # Same layout with a 1% bar in the middle of the track, or no bar at all: bright world
+        # in the end gaps must not be taken for the bar.
+        for gc in ((200, 185, 200), (245, 245, 245)):
+            img, info = make_frame(W=1780, H=1400, track_y=1200, bar_px=(400, 7), fish_px=200,
+                                   gap=9, gap_color=gc)
+            with self.subTest(gap_color=gc):
+                geom = autodetect.detect_reel_ui(img)
+                self.check_region(info, geom)
+                self.assertEqual(geom.bar_color, list(BAR))
+            img, info = make_frame(W=1780, H=1400, track_y=1200, bar_px=(400, 0), fish_px=200,
+                                   gap=9, gap_color=gc)
+            with self.subTest(gap_color=gc, bar=False):
+                self.assertIsNone(autodetect.detect_reel_ui(img))
+
+    def test_full_width_bar_real_gap(self):
+        img, info = make_frame(W=1780, H=1400, track_y=1200, bar_frac=(0.0, 1.0),
+                               fish_frac=0.7, gap=9, gap_color=(200, 185, 200))
+        geom = autodetect.detect_reel_ui(img)
+        self.check_region(info, geom)
+        self.assertEqual(geom.bar_color, list(BAR))
+
+    def test_full_width_bar(self):
+        # Control >= 0.7: the bar fills the track from end to end.
+        for W, H, ty in ((1200, 900, 700), (1920, 1080, 850)):
+            img, info = make_frame(W=W, H=H, track_y=ty, bar_frac=(0.0, 1.0), fish_frac=0.3)
+            with self.subTest(W=W):
+                geom = autodetect.detect_reel_ui(img)
+                self.check_region(info, geom)
+                self.assertEqual(geom.bar_color, list(BAR))
+                self.assertTrue(geom.fish_found)
+
+    def test_speck_is_not_a_bar(self):
+        # Markers present but no bar: a few bright px on the dark track must not count.
+        for w, h in ((3, 3), (3, 5), (5, 4)):
+            img, info = make_frame(bar_px=(200, 0), fish_px=300)
+            yc = (info["markers"][4] + info["markers"][5]) // 2
+            img[yc - h // 2:yc - h // 2 + h, info["tl"] + 100:info["tl"] + 100 + w] = 255
+            with self.subTest(w=w, h=h):
+                self.assertIsNone(autodetect.detect_reel_ui(img))
+        img, _ = make_frame(bar_px=(200, 0), fish_px=300)      # just the fish line
+        self.assertIsNone(autodetect.detect_reel_ui(img))
+
+    def test_markers(self):
+        for kw in (dict(), dict(W=1920, H=1080, track_y=850), dict(bar_px=(100, 5))):
+            img, info = make_frame(**kw)
+            with self.subTest(**{k: str(v) for k, v in kw.items()}):
+                geom = autodetect.detect_reel_ui(img)
+                self.assertIsNotNone(geom)
+                self.assertEqual(geom.markers, info["markers"])
+                # the track lies between the markers' inner columns
+                self.assertEqual(geom.markers[1] < geom.region[0], True)
+                self.assertEqual(geom.markers[2] > geom.region[0] + geom.region[2] - 1, True)
+        # find_markers keeps its 4-tuple for existing callers
+        img, info = make_frame()
+        self.assertEqual(len(autodetect.find_markers(img)), 4)
+        mk = autodetect.find_markers(img, 400, with_boxes=True)
+        self.assertEqual(mk[4], info["markers"])
+
+    def test_markers_with_offset(self):
+        img, info = make_frame()
+        y_off = int(img.shape[0] * autodetect.SEARCH_FROM)
+        geom = autodetect.detect_reel_ui(img[y_off:], y0=0)
+        exp = list(info["markers"])
+        exp[4] -= y_off
+        exp[5] -= y_off
+        self.assertEqual(geom.markers, exp)
+
+    def test_apply_sets_markers(self):
+        img, info = make_frame()
+        geom = autodetect.detect_reel_ui(img)
+        cfg = Config()
+        self.assertIsNone(cfg.reel_markers)
+        self.assertTrue(autodetect.apply(cfg, geom))
+        self.assertEqual(cfg.reel_markers, info["markers"])
+        self.assertEqual(cfg.reel_region, geom.region)
+        self.assertFalse(autodetect.apply(cfg, geom))       # nothing new the second time
+        geom.markers = [m + 1 for m in geom.markers]
+        self.assertTrue(autodetect.apply(cfg, geom))       # markers alone count as a change
+        self.assertEqual(cfg.reel_markers, geom.markers)
+        self.assertIsNot(cfg.reel_markers, geom.markers)
+
     def test_speed(self):
         img, _ = make_frame(W=1920, H=1080, track_y=850)
         t = time.perf_counter()
@@ -141,12 +283,18 @@ class TestAutodetect(unittest.TestCase):
         img = np.asarray(Image.open(os.path.join(HERE, "calib_screenshot.png")).convert("RGB"))
         geom = autodetect.detect_reel_ui(img)
         self.assertIsNotNone(geom)
+        self.assertEqual(geom.region, [503, 1200, 711, 7])
+        self.assertEqual(geom.markers, [492, 502, 1214, 1226, 1209, 1221])
+        lx0, lx1, rx0, rx1, my0, my1 = geom.markers
+        self.assertTrue(lx0 <= lx1 < geom.region[0])
+        self.assertTrue(geom.region[0] + geom.region[2] - 1 < rx0 <= rx1)
+        self.assertTrue(geom.bar_rows[0] <= my0 <= my1 <= geom.bar_rows[1])
         st = analyze(img, geom)
         self.assertIsNotNone(st)
         self.assertIsNotNone(st.fish_x)
         self.assertIsNotNone(st.bar_left)
-        print("real screenshot: region=%s fish=%.0f bar=%.0f..%.0f"
-              % (geom.region, st.fish_x, st.bar_left, st.bar_right))
+        print("real screenshot: region=%s markers=%s fish=%.0f bar=%.0f..%.0f"
+              % (geom.region, geom.markers, st.fish_x, st.bar_left, st.bar_right))
 
 
 if __name__ == "__main__":

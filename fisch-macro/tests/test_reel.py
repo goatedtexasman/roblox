@@ -137,6 +137,67 @@ class ReelControllerTests(unittest.TestCase):
         self.assertLessEqual(abs(c.v_fish), 4.0)
 
 
+class ExtremeBarTests(unittest.TestCase):
+    """Control sets the bar size: the whole track from Control 0.7, ~1% at very negative Control."""
+
+    def setUp(self):
+        self.c = ReelController(Config())
+
+    def test_full_width_bar(self):
+        c = self.c
+        for i, fish in enumerate((10, 150, 300, 450, 590)):
+            hold = c.update(st(fish, 0, W - 1), i * DT)
+            self.assertIsInstance(hold, bool)
+            self.assertEqual(c.v_bar, 0.0)
+            self.assertAlmostEqual(c.bar, (W - 1) / 2 / W)
+        self.assertTrue(c.update(st(590, 0, W - 1), 10 * DT))      # right edge: hold
+        self.assertFalse(c.update(st(10, 0, W - 1), 11 * DT))      # left edge: release
+
+    def test_one_percent_bar_chases_fish(self):
+        c = self.c
+        self.assertTrue(c.update(st(320, 297, 303), 0.0))          # fish right of the bar
+        c.reset()
+        self.assertFalse(c.update(st(280, 297, 303), 0.0))         # fish left of the bar
+        c.reset()
+        self.assertTrue(c.update(st(301, 297, 303), 0.0))          # just right of centre
+        c.reset()
+        self.assertFalse(c.update(st(299, 297, 303), 0.0))         # just left of centre
+
+    def test_tiny_bar_pinned_left_still_chases_fish_near_wall(self):
+        # 6 px bar pinned at the left wall, fish 18 px (3%) from it: inside the usual edge
+        # margin, but releasing would leave the fish outside the pinned bar.
+        self.assertTrue(self.c.update(st(18, 0, 6), 0.0))
+        self.c.reset()
+        self.assertFalse(self.c.update(st(W - 18, W - 7, W - 1), 0.0))
+
+    def test_tiny_bar_edge_rule_still_applies_at_the_wall(self):
+        self.assertFalse(self.c.update(st(1, 2, 8), 0.0))          # fish against the left wall
+        self.c.reset()
+        self.assertTrue(self.c.update(st(W - 1, W - 9, W - 3), 0.0))
+
+    def test_normal_bar_edge_margin_unchanged(self):
+        # 30% bar: the margin stays cfg.edge_margin (6%).
+        self.assertFalse(self.c.update(st(30, 0, 180), 0.0))
+        self.c.reset()
+        self.assertTrue(self.c.update(st(W - 30, W - 180, W), 0.0))
+
+    def test_zero_width_bar_no_division(self):
+        c = self.c
+        for i in range(5):
+            self.assertIsInstance(c.update(st(300 + i, 300, 300), i * DT), bool)
+        self.assertEqual(c.bar_w, 0.0)
+
+    def test_tiny_bar_sim_does_not_crash(self):
+        import sim_reel
+        for bw in (0.01, 1.0):
+            r = sim_reel.run_episode(ReelController(Config()).update, sim_reel.PROFILES["easy"],
+                                     1, bar_w=bw)
+            self.assertGreaterEqual(r.in_bar, 0.0)
+        r = sim_reel.run_episode(ReelController(Config()).update, sim_reel.PROFILES["hard"], 1,
+                                 bar_w=1.0)
+        self.assertTrue(r.caught)
+
+
 class SimRegressionTest(unittest.TestCase):
     def test_medium_profile(self):
         import sim_reel

@@ -18,9 +18,13 @@ MAX_FISH_FRAC = 0.35
 BAR_GAP_FRAC = 0.08
 # Extra px allowed on top of the fish run width when bridging a gap the fish hides.
 FISH_GAP_PAD = 4
-# Smallest plausible bar width: max(MIN_BAR_PX, MIN_BAR_FRAC * width).
+# Smallest plausible bar width: max(MIN_BAR_PX, MIN_BAR_FRAC * width). Very negative Control
+# (Tryhard Rod) shrinks the bar to about 1% of the track, ~7 px on a 711 px strip.
 MIN_BAR_PX = 3
-MIN_BAR_FRAC = 0.015
+MIN_BAR_FRAC = 0.006
+# A bar at least this fraction of the strip is only believed when the reel UI's end markers are
+# on screen (analyze_reel's ui_present): bright ground showing through after a catch looks the same.
+FULL_BAR_FRAC = 0.95
 # Smallest plausible fish width in px.
 MIN_FISH_PX = 2
 
@@ -141,7 +145,13 @@ def _find_bar(bar_cols: np.ndarray, width: int,
         else:
             merged.append([int(s), int(e)])
     best = max(merged, key=lambda r: r[1] - r[0])
-    if best[1] - best[0] + 1 < max(MIN_BAR_PX, MIN_BAR_FRAC * width):
+    min_w = max(MIN_BAR_PX, MIN_BAR_FRAC * width)
+    if best[1] - best[0] + 1 < min_w and fish_run is not None:
+        # A tiny bar (very negative Control) can be almost hidden by the fish line drawn over it,
+        # leaving a sliver on one side only: the bar continues under the fish.
+        if best[0] - 2 <= fe and best[1] + 2 >= fs:
+            best = [min(best[0], fs), max(best[1], fe)]
+    if best[1] - best[0] + 1 < min_w:
         return None, None
     return float(best[0]), float(best[1])
 
@@ -169,8 +179,15 @@ def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None) -> n
     return (img[:, :, 0] >= lim) | (img[:, :, 1] >= lim) | (img[:, :, 2] >= lim)
 
 
-def analyze_reel(img: np.ndarray, cfg: Config) -> ReelState | None:
-    """Detect fish and player bar in a reel_region capture. None if neither is visible."""
+def analyze_reel(img: np.ndarray, cfg: Config,
+                 ui_present: bool | None = None) -> ReelState | None:
+    """Detect fish and player bar in a reel_region capture. None if neither is visible.
+
+    ui_present: whether the reel UI's end markers are on screen (markers_present), or None when
+    that is unknown. With True, a bar spanning (nearly) the whole strip is a real bar (Control
+    0.65 and up: Cinder Block Rod, Dave Rod, Control enchantments); otherwise such a bar is taken
+    for bright ground showing through after the UI has gone.
+    """
     h, w = img.shape[:2]
     if h == 0 or w == 0:
         return None
@@ -196,7 +213,9 @@ def analyze_reel(img: np.ndarray, cfg: Config) -> ReelState | None:
         # the strip and would otherwise look like a bar spanning the whole track.
         if bar_left is None:
             return None
-        if bar_right - bar_left + 1 >= 0.95 * w:
+        if bar_right - bar_left + 1 >= FULL_BAR_FRAC * w:
+            if ui_present:
+                return ReelState(width=w, fish_x=fish_x, bar_left=bar_left, bar_right=bar_right)
             return None          # bright ground right across the strip: the UI has gone
         # Typical brightness of each column (median over the rows, so the track's light top
         # edge or a passing effect in one row doesn't count).
@@ -218,3 +237,175 @@ def find_color_blob(img: np.ndarray, rgb, tol: int, min_pixels: int) -> tuple[in
         return None
     ys, xs = np.nonzero(mask)
     return int(round(float(xs.mean()))), int(round(float(ys.mean())))
+
+
+# --------------------------------------------------------------------------- reel UI end markers
+#
+# Two small triangles sit just outside the ends of the reel track, mirror images of each other.
+# They are the most reliable sign that the reel UI is still on screen: the bar itself can cover
+# the whole track (high Control), and once the UI has gone, bright ground looks just like that.
+# Their colour is not reliable (Luminescent Oath turns them green mid-reel) and neither is the
+# ground behind them, so markers_present() checks their shape instead: a flat-coloured blob of
+# the shape seen while they were brown, standing out from the background above and below it, the
+# same colour on both sides.
+
+MARKER_COLOR = (97, 59, 51)   # as autodetect.MARKER_COLOR (autodetect imports this module)
+MARKER_TOL = 30               # looser than autodetect's: scaling and compression soften edges
+MARKER_PAD = 2                # px of background kept around each marker box
+MARKER_MIN_PX = 6             # a usable reference shape has at least this many marker pixels
+MARKER_MIN_CONTRAST = 30      # marker vs. background above and below it (max channel difference)
+MARKER_SAME_TOL = 28          # marker pixels within this of their mean colour ...
+MARKER_MIN_SAME = 0.75        # ... at least this fraction of them: one flat colour
+MARKER_MAX_SIDE_DIFF = 45     # left and right markers are always the same colour
+MARKER_MIN_MIRROR = 0.6       # overlap of the left marker with the mirrored right one
+
+
+@dataclass
+class MarkerShape:
+    """Where a marker is within its crop: flat pixel indices into a crop of `size`."""
+    size: tuple[int, int]     # (h, w) of the crop
+    inside: np.ndarray        # marker pixels, edges trimmed
+    above: np.ndarray         # background pixels above the marker's middle row
+    below: np.ndarray         # ... and below it
+
+    def __post_init__(self) -> None:
+        # All three in one index array: one gather per frame.
+        self.all = np.concatenate((self.inside, self.above, self.below))
+
+
+def marker_boxes(markers: Sequence[int], pad: int = MARKER_PAD
+                 ) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]]:
+    """cfg.reel_markers [lx0, lx1, rx0, rx1, y0, y1] (inclusive) -> the (x, y, w, h) rects of the
+    left and right marker crops, each grown by pad px of background."""
+    lx0, lx1, rx0, rx1, y0, y1 = (int(v) for v in markers)
+    h = y1 - y0 + 1 + 2 * pad
+    return ((lx0 - pad, y0 - pad, lx1 - lx0 + 1 + 2 * pad, h),
+            (rx0 - pad, y0 - pad, rx1 - rx0 + 1 + 2 * pad, h))
+
+
+def _erode(m: np.ndarray) -> np.ndarray:
+    """4-neighbourhood erosion (beyond the edge counts as set)."""
+    out = m.copy()
+    out[1:] &= m[:-1]
+    out[:-1] &= m[1:]
+    out[:, 1:] &= m[:, :-1]
+    out[:, :-1] &= m[:, 1:]
+    return out
+
+
+def _dilate(m: np.ndarray) -> np.ndarray:
+    out = m.copy()
+    out[1:] |= m[:-1]
+    out[:-1] |= m[1:]
+    out[:, 1:] |= m[:, :-1]
+    out[:, :-1] |= m[:, 1:]
+    return out
+
+
+def _marker_mask(crop: np.ndarray) -> np.ndarray:
+    return color_mask(crop, MARKER_COLOR, MARKER_TOL)
+
+
+def _marker_shape(m: np.ndarray) -> MarkerShape | None:
+    """m: marker-coloured pixels of a crop."""
+    if int(np.count_nonzero(m)) < MARKER_MIN_PX:
+        return None
+    inside = _erode(m)
+    if int(np.count_nonzero(inside)) < 4:
+        inside = m                                   # thin marker (small window): keep it all
+    bg = ~_dilate(m)                                 # background, one px clear of the marker
+    counts = np.count_nonzero(m, axis=1)
+    rows = np.arange(m.shape[0])
+    mid = float((rows * counts).sum()) / float(counts.sum())
+    above, below = bg & (rows < mid)[:, None], bg & (rows > mid)[:, None]
+    if np.count_nonzero(above) < 3 or np.count_nonzero(below) < 3:
+        return None                                  # no room to compare with the background
+    return MarkerShape(m.shape, np.flatnonzero(inside), np.flatnonzero(above),
+                       np.flatnonzero(below))
+
+
+def marker_shapes(left: np.ndarray, right: np.ndarray
+                  ) -> tuple[MarkerShape, MarkerShape] | None:
+    """Learn the markers' shapes from crops (see marker_boxes) taken while they are their usual
+    brown, as when the reel starts. None unless both are visible and mirror images of each other."""
+    lm = _marker_mask(left)
+    sl = _marker_shape(lm)
+    if sl is None:
+        return None
+    rm = _marker_mask(right)
+    sr = _marker_shape(rm)
+    if sr is None:
+        return None
+    rf = rm[:, ::-1]                                 # mirrored: outer edge at column 0 on both
+    h, w = min(lm.shape[0], rf.shape[0]), min(lm.shape[1], rf.shape[1])
+    a, b = lm[:h, :w], rf[:h, :w]
+    na, nb = int(np.count_nonzero(a)), int(np.count_nonzero(b))
+    if not na or not nb:
+        return None
+    if (np.count_nonzero(a & _dilate(b)) < MARKER_MIN_MIRROR * na
+            or np.count_nonzero(b & _dilate(a)) < MARKER_MIN_MIRROR * nb):
+        return None
+    return sl, sr
+
+
+def _marker_colour(crop: np.ndarray, shape: MarkerShape) -> np.ndarray | None:
+    """Mean colour of the marker if it is there: flat, and unlike the background around it."""
+    if crop.shape[:2] != shape.size:
+        return None
+    px = crop.reshape(-1, 3).take(shape.all, axis=0).astype(np.float32)
+    n_in, n_up = shape.inside.size, shape.above.size
+    inner = px[:n_in]
+    c = inner.mean(axis=0)
+    if (np.abs(inner - c).max(axis=1) <= MARKER_SAME_TOL).mean() < MARKER_MIN_SAME:
+        return None
+    if (np.abs(px[n_in:n_in + n_up].mean(axis=0) - c).max() < MARKER_MIN_CONTRAST
+            or np.abs(px[n_in + n_up:].mean(axis=0) - c).max() < MARKER_MIN_CONTRAST):
+        return None
+    return c
+
+
+def markers_present(left: np.ndarray, right: np.ndarray,
+                    shapes: tuple[MarkerShape, MarkerShape] | None = None) -> bool:
+    """Are the reel UI's end markers on screen? left/right: crops of the marker boxes (see
+    marker_boxes). shapes: from marker_shapes() on earlier crops; None learns them from these
+    crops, so the markers must then be brown."""
+    if shapes is None:
+        shapes = marker_shapes(left, right)
+        if shapes is None:
+            return False
+    cl = _marker_colour(left, shapes[0])
+    if cl is None:
+        return False
+    cr = _marker_colour(right, shapes[1])
+    return cr is not None and float(np.abs(cl - cr).max()) <= MARKER_MAX_SIDE_DIFF
+
+
+class MarkerWatch:
+    """markers_present() frame after frame, remembering the markers' shapes from frames where
+    they are brown (the reel's start), so they are still recognised after a rod recolours them
+    (Luminescent Oath turns them green).
+
+    The shapes are learnt again every `relearn` frames while the markers are brown (the UI may
+    still have been sliding into place the first time) and whenever the check fails."""
+
+    def __init__(self, relearn: int = 15) -> None:
+        self.relearn = relearn
+        self.shapes: tuple[MarkerShape, MarkerShape] | None = None
+        self._age = 0
+
+    def reset(self) -> None:
+        self.shapes = None
+        self._age = 0
+
+    def update(self, left: np.ndarray, right: np.ndarray) -> bool:
+        sh = self.shapes
+        if sh is not None and (sh[0].size != left.shape[:2] or sh[1].size != right.shape[:2]):
+            sh = self.shapes = None                  # the boxes changed size: start again
+        self._age += 1
+        if sh is not None and self._age < self.relearn and markers_present(left, right, sh):
+            return True
+        fresh = marker_shapes(left, right)
+        if fresh is not None:
+            self.shapes, self._age = fresh, 0
+            return markers_present(left, right, fresh)
+        return sh is not None and markers_present(left, right, sh)
