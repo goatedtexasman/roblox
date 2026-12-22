@@ -55,11 +55,13 @@ class ReelRecorder:
                 and 100.0 * in_bar / frames < BAD_REEL_PCT)
 
     def save(self, folder: Path, stamp: str | None = None) -> list[Path]:
-        """Write the pictures; returns the files written. Never raises for a disk problem."""
-        from PIL import Image
+        """Write the pictures; returns the files written. Never raises: a picture that can't be
+        made must not stop the macro."""
         stamp = stamp or time.strftime("%Y%m%d-%H%M%S")
         written: list[Path] = []
         try:
+            # OpenCV, not PIL: FischMacro.exe leaves PIL out (build_exe.ps1).
+            import cv2
             folder.mkdir(parents=True, exist_ok=True)
             if self.rows:
                 w = max(r.shape[1] for r in self.rows)
@@ -69,17 +71,27 @@ class ReelRecorder:
                         r = np.pad(r, ((0, 0), (0, w - r.shape[1]), (0, 0)))
                     parts += [r, np.full((GAP_PX, w, 3), 255, np.uint8)]
                 p = folder / (stamp + "_strip.png")
-                Image.fromarray(np.concatenate(parts)).save(p)
+                _write(cv2, p, np.concatenate(parts), ".png", [])
                 written.append(p)
             if self.screen is not None:
                 p = folder / (stamp + "_screen.jpg")
-                im = Image.fromarray(self.screen)
-                im.resize((max(1, im.width // 2), max(1, im.height // 2))).save(p, quality=85)
+                h, w = self.screen.shape[:2]
+                small = cv2.resize(self.screen, (max(1, w // 2), max(1, h // 2)),
+                                   interpolation=cv2.INTER_AREA)
+                _write(cv2, p, small, ".jpg", [cv2.IMWRITE_JPEG_QUALITY, 85])
                 written.append(p)
             prune(folder, KEEP_REELS)
-        except OSError:
+        except Exception:  # noqa: BLE001 - disk full, no OpenCV, odd frame...
             pass
         return written
+
+
+def _write(cv2, path: Path, rgb: np.ndarray, ext: str, params: list) -> None:
+    # imencode + write_bytes: cv2.imwrite can't open paths with non-ASCII characters.
+    ok, buf = cv2.imencode(ext, np.ascontiguousarray(rgb[:, :, ::-1]), params)
+    if not ok:
+        raise OSError("could not encode " + path.name)
+    path.write_bytes(buf.tobytes())
 
 
 def prune(folder: Path, keep: int) -> None:

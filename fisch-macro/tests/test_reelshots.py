@@ -50,13 +50,17 @@ class TestRecorder(unittest.TestCase):
             folder = Path(d) / "bad_reels"
             r = reelshots.ReelRecorder(every_s=0.0)
             r.add(0.0, strip(10))
-            r.add(0.1, np.full((20, 280, 3), 200, np.uint8))     # narrower: padded
+            red = np.zeros((20, 280, 3), np.uint8)
+            red[:, :, 0] = 200
+            r.add(0.1, red)                                      # narrower: padded
             r.screen = np.zeros((100, 160, 3), np.uint8)
             files = r.save(folder, stamp="20260101-000000")
             self.assertEqual(sorted(p.name for p in files),
                              ["20260101-000000_screen.jpg", "20260101-000000_strip.png"])
             with Image.open(folder / "20260101-000000_strip.png") as im:
                 self.assertEqual(im.size, (300, 2 * (20 + reelshots.GAP_PX)))
+                self.assertEqual(im.convert("RGB").getpixel((5, 20 + reelshots.GAP_PX + 5)),
+                                 (200, 0, 0))                    # colours not swapped
             with Image.open(folder / "20260101-000000_screen.jpg") as im:
                 self.assertEqual(im.size, (80, 50))
             for i in range(1, reelshots.KEEP_REELS + 3):
@@ -64,6 +68,12 @@ class TestRecorder(unittest.TestCase):
             stamps = {p.name.split("_")[0] for p in folder.iterdir()}
             self.assertEqual(len(stamps), reelshots.KEEP_REELS)
             self.assertNotIn("20260101-000000", stamps)          # the oldest went first
+
+    def test_no_pil(self):
+        # FischMacro.exe is built without PIL (build_exe.ps1 EXCLUDE)
+        src = Path(reelshots.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("import PIL", src)
+        self.assertNotIn("from PIL", src)
 
     def test_save_into_unwritable_place_does_not_raise(self):
         with tempfile.TemporaryDirectory() as d:
