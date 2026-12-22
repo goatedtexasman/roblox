@@ -87,7 +87,9 @@ The macro pauses by itself when Roblox isn't the active window.
 `FischMacro.exe` is the whole app in one file. Your friend doesn't need Python or any other file.
 
 **What your friend does:**
-1. Download `FischMacro.exe` (from the GitHub release, or however you send it).
+1. Download `FischMacro.exe` (from the GitHub release, or however you send it). On the release
+   page it is under **Assets**. Don't download **Source code (zip)**: that is the code, not the
+   program.
 2. Put it in its own folder, for example `Documents\Fisch Macro`. Its settings (`config.json`)
    and log (`macro.log`) are created next to it.
 3. Double-click it. It takes a few seconds to open the first time.

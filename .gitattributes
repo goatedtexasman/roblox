@@ -1,0 +1,4 @@
+# Download zips (GitHub "Source code" on a release, "Download ZIP") hold only the Fisch macro.
+"/Fragile Express" export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
