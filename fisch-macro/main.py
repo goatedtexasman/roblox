@@ -22,6 +22,13 @@ from config import Config
 from reel import ReelController
 
 
+# While reeling, a frame with a bar but no fish line keeps the last hold/release decision. After
+# this long without the fish, release instead: what is being read is probably not the reel any
+# more (e.g. catch text after the UI has gone), and holding the mouse then charges a cast that
+# gets thrown, at a random power, as soon as the reel loop lets go.
+NO_FISH_RELEASE_S = 0.5
+
+
 class Stop(Exception):
     """Raised inside a cycle when the user paused, quit, or Roblox lost focus."""
 
@@ -62,6 +69,7 @@ class Macro:
         self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0}
         self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
         self.focus_on_start = False
+        self._shake_seen: list[tuple[int, int, int]] = []   # buttons found in the last look
 
     # ----- hotkeys -----------------------------------------------------------------
     def toggle(self) -> None:
@@ -203,7 +211,8 @@ class Macro:
     # ----- one fishing cycle --------------------------------------------------------
     def cycle(self) -> None:
         self.state = "casting"
-        self.cast()
+        if not self.already_shaking():
+            self.cast()
         self.state = "shaking"
         if self.shake():
             self.state = "reeling"
@@ -217,6 +226,16 @@ class Macro:
             self.sleep(0.3)
             winput.click()
             self.sleep(1.0)
+
+    def already_shaking(self) -> bool:
+        """True if SHAKE buttons are already up, e.g. because a mouse hold at the end of the last
+        reel cast the line. Casting again would hold the mouse over the shake phase and waste it."""
+        if self.cfg.shake_mode != "click" or not (self.client[2] and self.client[3]):
+            return False
+        if not shake.find_shake_buttons(self.grabber.grab(self.client)):
+            return False
+        log("shake buttons already up, not casting again")
+        return True
 
     def cast(self) -> None:
         cl, ct, cw, ch = self.client
@@ -237,6 +256,7 @@ class Macro:
         nav = cfg.shake_mode == "navigation"
         self.finder.reset()
         clicked: list[tuple[int, int, int, float]] = []   # recent clicks: x, y, r, time
+        self._shake_seen = []
         if nav:
             winput.press_key(cfg.nav_key)
             self.sleep(0.05)
@@ -269,7 +289,15 @@ class Macro:
             frame, ox, oy = frame[y:y + h, x:x + w], x, y
         now = time.perf_counter()
         clicked[:] = [c for c in clicked if now - c[3] < cfg.shake_click_cooldown_s]
-        for bx, by, r in shake.find_shake_buttons(frame):
+        found = shake.find_shake_buttons(frame)
+        seen, self._shake_seen = self._shake_seen, found
+        for bx, by, r in found:
+            # A new button flies in from the last one, growing as it comes; a click on it then
+            # lands where it was a moment ago. Click only a button that has stopped: same place
+            # and size as in the previous look.
+            if not any(abs(bx - sx) <= 0.15 * r and abs(by - sy) <= 0.15 * r
+                       and abs(r - sr) <= 0.1 * r for sx, sy, sr in seen):
+                continue
             bx, by = bx + ox, by + oy
             if any((bx - cx) ** 2 + (by - cy) ** 2 < max(r, cr) ** 2 for cx, cy, cr, _ in clicked):
                 continue
@@ -288,6 +316,7 @@ class Macro:
         start = last_dbg = time.perf_counter()
         lost = frames = in_bar = 0
         lost_since: float | None = None
+        fish_seen = start
         log("reeling")
         try:
             while True:
@@ -297,7 +326,12 @@ class Macro:
                     log("reel timeout")
                     break
                 st = self.read_reel()
-                if st is None:
+                # The end markers were seen in this reel and are gone now: the reel UI has slid
+                # away even if something on the strip still looks like a bar. In full screen the
+                # "You just caught ..." text and the caught fish's model sit right on the strip
+                # and kept the reel (and the mouse held down) going for up to 8 s after a catch.
+                ui_gone = self.ui_present is False and self.marker_watch.shapes is not None
+                if st is None or ui_gone:
                     lost += 1
                     if lost_since is None:
                         lost_since = t
@@ -306,12 +340,19 @@ class Macro:
                         # screen the reel isn't over: wait a little before giving up.
                         if not (self.ui_present and t - lost_since < cfg.reel_lost_ui_s):
                             break
+                if st is None:
                     self.hold(False)
                 else:
-                    lost = 0
-                    lost_since = None
+                    if not ui_gone:      # a marker hidden for a moment (glow) is not the end
+                        lost = 0
+                        lost_since = None
                     frames += 1
-                    self.hold(self.ctrl.update(st, t))
+                    want = self.ctrl.update(st, t)
+                    if st.fish_x is not None:
+                        fish_seen = t
+                    elif t - fish_seen > NO_FISH_RELEASE_S:
+                        want = False
+                    self.hold(want)
                     if (st.fish_x is not None and st.bar_left is not None
                             and st.bar_left <= st.fish_x <= st.bar_right):
                         in_bar += 1

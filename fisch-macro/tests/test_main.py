@@ -192,6 +192,36 @@ class TestMacroCycle(unittest.TestCase):
         self.assertTrue(game.done, "fish not caught after shaking")
         self.assertFalse(game.mouse)
 
+    def test_flying_button_not_clicked_until_it_stops(self):
+        """A new button flies in and grows; it is clicked only once two looks agree."""
+        from test_shake import background, draw_button
+        m, game = self.make(shake_mode="click")
+        m.client = (0, 0, 1000, 760)
+        clicks = []
+        winput.click = lambda x=None, y=None, hold_s=0.03: clicks.append((x, y))
+        clicked: list = []
+        for (x, y, r) in [(300, 200, 30), (380, 260, 36), (450, 320, 40)]:   # flying in
+            frame = draw_button(background(W=1000, H=760), x, y, r)
+            m.click_shake(frame, clicked)
+        self.assertEqual(clicks, [])
+        frame = draw_button(background(W=1000, H=760), 450, 320, 40)       # stopped
+        m.click_shake(frame, clicked)
+        self.assertEqual(len(clicks), 1)
+        self.assertLessEqual(abs(clicks[0][0] - 450), 6)
+        self.assertLessEqual(abs(clicks[0][1] - 320), 6)
+
+    def test_no_second_cast_when_shake_already_up(self):
+        """A mouse hold at the end of the last reel already cast the line: don't cast again."""
+        from test_shake import background, draw_button
+        m, game = self.make(shake_mode="click", shake_timeout_s=0.3)
+        m.client = (0, 0, 1000, 760)
+        game.reel_after_s = 999
+        game.grab = lambda rect: draw_button(background(W=1000, H=760), 500, 380, 40)
+        winput.click = lambda x=None, y=None, hold_s=0.03: game.events.append("click")
+        m.cycle()
+        self.assertEqual(m.stats["casts"], 0)
+        self.assertGreaterEqual(m.stats["shakes"], 1)
+
     def test_pause_releases_mouse(self):
         m, game = self.make()
         game.reel_after_s = 0.0
@@ -720,8 +750,10 @@ class TestReelLostWithMarkers(ControlBase):
     """No bar for a moment while the track's end markers are on screen must not end the reel
     (the macro would cast again in the middle of it)."""
 
-    def run_reel(self, script, **over):
+    def run_reel(self, script, shapes=False, **over):
         m = self.make(reel_fps=200, reel_lost_frames=3, reel_lost_ui_s=0.3, reel_timeout_s=5, **over)
+        if shapes:
+            m.marker_watch.shapes = object()        # markers were seen earlier in this reel
         m.check = lambda: None
         m.release = lambda: None
         holds = []
@@ -753,6 +785,48 @@ class TestReelLostWithMarkers(ControlBase):
         dur, holds = self.run_reel([(None, True)] * 100000)
         self.assertGreater(dur, 0.25)
         self.assertLess(dur, 2.0)
+
+    def test_bar_read_after_markers_gone_ends_reel(self):
+        # Full screen: after a catch the "You just caught ..." text and the fish's model sit on
+        # the strip and read as a bar; the markers (learnt earlier in the reel) are gone.
+        import vision
+        junk = vision.ReelState(width=600, fish_x=None, bar_left=250.0, bar_right=330.0)
+        dur, holds = self.run_reel([(junk, False)] * 400, shapes=True)
+        self.assertLess(len(holds), 10)
+
+    def test_marker_glow_for_a_moment_keeps_reeling(self):
+        import vision
+        good = vision.ReelState(width=600, fish_x=300.0, bar_left=200.0, bar_right=400.0)
+        script = ([(good, True)] * 5 + [(good, False)] * 2 + [(good, True)] * 5) * 3
+        dur, holds = self.run_reel(script, shapes=True)
+        self.assertGreaterEqual(len(holds), 36)
+
+    def test_bar_read_without_learnt_markers_unchanged(self):
+        import vision
+        good = vision.ReelState(width=600, fish_x=300.0, bar_left=200.0, bar_right=400.0)
+        dur, holds = self.run_reel([(good, False)] * 30)
+        self.assertGreaterEqual(len(holds), 30)
+
+    def test_bar_without_fish_releases_mouse(self):
+        import vision
+        # fish far right: the controller holds; then only a "bar" (catch text) for 1 s
+        good = vision.ReelState(width=600, fish_x=590.0, bar_left=200.0, bar_right=400.0)
+        nofish = vision.ReelState(width=600, fish_x=None, bar_left=200.0, bar_right=400.0)
+        it = iter([(good, True)] * 5 + [(nofish, True)] * 100000)
+        m = self.make(reel_fps=200, reel_lost_frames=3, reel_lost_ui_s=0.3, reel_timeout_s=1.0)
+        m.check = lambda: None
+        m.release = lambda: None
+        holds = []
+        m.hold = holds.append
+
+        def fake_read():
+            st, ui = next(it)
+            m.ui_present = ui
+            return st
+        m.read_reel = fake_read
+        m.reel()
+        self.assertTrue(holds[4])
+        self.assertFalse(holds[-1])
 
     def test_without_markers_unchanged(self):
         dur, holds = self.run_reel([(None, None)] * 50)

@@ -25,6 +25,11 @@ MIN_BAR_FRAC = 0.006
 # A bar at least this fraction of the strip is only believed when the reel UI's end markers are
 # on screen (analyze_reel's ui_present): bright ground showing through after a catch looks the same.
 FULL_BAR_FRAC = 0.95
+# The player bar is one solid block: at least this fraction of the columns between its ends must
+# be bar (or fish line). Text drawn across the strip after a catch ("You just caught a ...",
+# "Keep your catch streak going!") gets merged into a "bar" by the gap bridging but is mostly gaps
+# (measured: real bars 0.74-1.0, median 0.99; catch text 0.03-0.22).
+MIN_BAR_FILL = 0.5
 # Smallest plausible fish width in px.
 MIN_FISH_PX = 2
 
@@ -221,6 +226,11 @@ def analyze_reel(img: np.ndarray, cfg: Config,
         s, e = fish_run
         bar_cols[s:e + 1] |= bar_count[s:e + 1] > 0
     bar_left, bar_right = _find_bar(bar_cols, w, fish_run)
+    if bar_left is not None:
+        span = slice(int(bar_left), int(bar_right) + 1)
+        filled = bar_cols[span] | fish_cols[span]
+        if filled.mean() < MIN_BAR_FILL:
+            bar_left = bar_right = None          # scattered bright bits (text), not a bar
     if fish_x is None and bar_left is None:
         return None
     if getattr(cfg, "bar_mode", "bright") != "color":
@@ -274,6 +284,7 @@ MARKER_SAME_TOL = 28          # marker pixels within this of their mean colour .
 MARKER_MIN_SAME = 0.75        # ... at least this fraction of them: one flat colour
 MARKER_MAX_SIDE_DIFF = 45     # left and right markers are always the same colour
 MARKER_MIN_MIRROR = 0.6       # overlap of the left marker with the mirrored right one
+MARKER_MIN_RELEARN = 0.8      # MarkerWatch: a fresh shape needs this much of the old one's pixels
 
 
 @dataclass
@@ -402,7 +413,11 @@ class MarkerWatch:
     (Luminescent Oath turns them green).
 
     The shapes are learnt again every `relearn` frames while the markers are brown (the UI may
-    still have been sliding into place the first time) and whenever the check fails."""
+    still have been sliding into place the first time) and whenever the check fails, but a fresh
+    shape only replaces a working one if it is about as big: while Luminescent Oath fades the
+    markers from brown to green, only part of each marker is still within MARKER_TOL of brown for
+    a few seconds, and a shape learnt from that part (whose "background" is the rest of the
+    marker) never matches again, so the reel UI looked gone half-way through every reel."""
 
     def __init__(self, relearn: int = 15) -> None:
         self.relearn = relearn
@@ -418,10 +433,15 @@ class MarkerWatch:
         if sh is not None and (sh[0].size != left.shape[:2] or sh[1].size != right.shape[:2]):
             sh = self.shapes = None                  # the boxes changed size: start again
         self._age += 1
-        if sh is not None and self._age < self.relearn and markers_present(left, right, sh):
+        ok = sh is not None and markers_present(left, right, sh)
+        if ok and self._age < self.relearn:
             return True
         fresh = marker_shapes(left, right)
-        if fresh is not None:
+        if fresh is not None and markers_present(left, right, fresh) and (
+                not ok or (fresh[0].inside.size >= MARKER_MIN_RELEARN * sh[0].inside.size
+                           and fresh[1].inside.size >= MARKER_MIN_RELEARN * sh[1].inside.size)):
             self.shapes, self._age = fresh, 0
-            return markers_present(left, right, fresh)
-        return sh is not None and markers_present(left, right, sh)
+            return True
+        if ok:
+            self._age = 0                            # keep the shapes; look again later
+        return ok

@@ -710,6 +710,27 @@ def test_marker_watch_relearns_after_ui_moved():
     assert w.update(*marker_crops(marker_scene(color=GREEN)))
 
 
+def test_marker_watch_keeps_shape_while_markers_fade():
+    # Real Luminescent Oath marker crops (3440x1440 full screen), left | right (30 and 28 px
+    # wide), one row per frame: brown at the reel's start, half-way to green (only part of each
+    # marker still within MARKER_TOL of brown), green, and gone after the catch. A shape relearnt
+    # from the half-faded frame is a fragment that never matches again.
+    from PIL import Image
+    from vision import MarkerWatch
+    img = np.asarray(Image.open(Path(__file__).with_name("data") / "oath_markers.png")
+                     .convert("RGB"))
+    h = img.shape[0] // 4
+    brown, fading, green, gone = ((img[k * h:(k + 1) * h, :30], img[k * h:(k + 1) * h, 30:])
+                                  for k in range(4))
+    w = MarkerWatch()
+    assert w.update(*brown)
+    for i in range(3 * w.relearn):              # past several relearn points
+        assert w.update(*fading), i
+    for i in range(5):
+        assert w.update(*green), i
+    assert not w.update(*gone)
+
+
 def test_marker_watch_resets_on_new_box_size():
     from vision import MarkerWatch
     w = MarkerWatch()
@@ -839,6 +860,29 @@ def test_red_ignored_once_markers_gone():
     assert analyze_reel(img, white_cfg(), ui_present=True) is not None
     assert analyze_reel(img, white_cfg(), ui_present=None) is not None
     assert analyze_reel(img, white_cfg(), ui_present=False) is None
+
+
+def test_catch_text_across_strip_is_not_a_bar():
+    """After a catch, "You just caught a ..." / "Keep your catch streak going!" can cross the
+    strip: bright glyph strokes with gaps between them, over dark ground. The gap bridging joins
+    them into one wide run, but it is mostly empty, so it is not a bar (the reel is over)."""
+    w, h = 1422, 14
+    img = blank(w, h, (60, 12, 12))                       # dark red rock
+    for x in range(520, 950, 11):                         # glyph strokes, 3 px wide
+        img[4:h, x:x + 3] = (250, 210, 160)
+    for mode in ("bright", "white"):
+        cfg = Config(bar_mode=mode)
+        for ui in (None, False):
+            assert analyze_reel(img, cfg, ui_present=ui) is None, (mode, ui)
+
+
+def test_solid_bar_with_fish_still_found_after_fill_check():
+    w, h = 1422, 14
+    img = blank(w, h, DARK_TRACK)
+    img[:, 500:900] = (241, 241, 241)
+    img[:, 700:704] = (67, 75, 91)
+    st = analyze_reel(img, Config(bar_mode="bright"), ui_present=None)
+    assert st is not None and st.bar_left == 500 and st.bar_right == 899 and st.fish_x is not None
 
 
 def test_old_saved_red_tolerance_is_ignored():
