@@ -25,7 +25,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | `src/server/Services` | One file per system (below) |
 | `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects |
 | `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `Layout` (phone or desktop) |
-| `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of everything) |
+| `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of every effect; music has its own in `Controllers/MusicController.luau`) |
 | `tests` | Scripts that play the game inside a running playtest |
 | `tools/simulate.js` | Pretend players that show how long each purchase takes. Run it after changing prices. |
 | `tools/studio.js` | Pushes code into an open Studio, plays, stops, reads the log |
