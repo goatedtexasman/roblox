@@ -31,4 +31,7 @@ Triangle savers: `segments=1` on small bevelled boxes (44 triangles instead of 1
 - A mesh named `<Id>` is the body and uses the shared `palette.png` as its texture, with Color white and Material SmoothPlastic.
 - `<Id>_glow_<colour>`: Material Neon, Color from the json. `<Id>_glass_<colour>`: Material Glass, Transparency about 0.7, Color from the json.
 - `offset` is where the middle of a mesh sits relative to the item's origin.
-- Uploading creates permanent assets on the owner's Roblox account, so ask them first. One upload of `AllLoot.glb` covers everything.
+- Uploaded on 2026-12-22 with the owner's OK. `roblox.json` holds the asset id.
+- `node import.js build` puts the uploaded models in the open Studio as `ReplicatedStorage.LootModels.<Id>`, which `Models.Loot` uses. It sets sizes, positions, materials and colours, and is safe to repeat. Then save or publish the place, since `rojo build` does not include them.
+- After changing a model: rebuild, run `lineup.py`, move `roblox.json` aside, then `node import.js upload` and `build`. Every upload is a permanent asset on the owner's account, so ask first. Studio must allow the `models` folder under MCP Permissions > Local file access.
+- Neon washes light green out to yellow, so `import.js` uses a deeper green for slime.
