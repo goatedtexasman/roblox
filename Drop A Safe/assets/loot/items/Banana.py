@@ -38,6 +38,37 @@ def blob(rx, ry, n=12, wob=0.0, seed=1):
             for a in (2 * math.pi * k / n for k in range(n))]
 
 
+def cull(i):
+    """Throw away triangles buried inside other solid pieces, so the budget goes to what shows."""
+    from kit import Matrix
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get(); solid = []
+    new = [bpy.data.meshes.new_from_object(o.evaluated_get(dg)) for o in i.pieces]
+    for o, me in zip(i.pieces, new):
+        o.modifiers.clear(); o.data = me
+        bm = bmesh.new(); bm.from_mesh(me)
+        closed = all(e.is_manifold for e in bm.edges); bm.free()
+        solid.append(BVHTree.FromPolygons([o.matrix_basis @ v.co for v in me.vertices], [p.vertices[:] for p in me.polygons]) if closed else None)
+
+    def inside(t, p):
+        d = Vector((0.31, 0.22, 0.92)).normalized(); q, n = p, 0
+        while True:
+            hit = t.ray_cast(q, d)
+            if hit[0] is None: break
+            n += 1; q = hit[0] + d * 1e-4
+        return n % 2 == 1 and t.find_nearest(p)[3] > 0.012
+
+    for a, o in enumerate(i.pieces):
+        bm = bmesh.new(); bm.from_mesh(o.data); gone = set()
+        for b, t in enumerate(solid):
+            if a == b or t is None: continue
+            deep = {v for v in bm.verts if inside(t, o.matrix_basis @ v.co)}
+            gone |= {f for f in bm.faces if all(v in deep for v in f.verts) and inside(t, o.matrix_basis @ f.calc_center_median())}
+        if gone and len(gone) < len(bm.faces):
+            bmesh.ops.delete(bm, geom=list(gone), context="FACES"); bm.to_mesh(o.data)
+        bm.free()
+
+
 i = Item("Banana", size=3.8)
 
 # Upright C, like it is holding its ribs
@@ -52,11 +83,11 @@ for x, z, a, b, sd, dy in ((-0.78, -0.3, .2, .26, 1, 1), (0.42, -1.05, .15, .19,
 decal(i, ban, blob(.3, .2, 11, 0.14, 9), (0, 0, 0.15), "crust", d=(1, 0, 0))
 
 # The shiner
-decal(i, ban, blob(0.42, 0.44, 14, 0.06, 7), (0.03, -0.1, 0.5), "purple", d=(-0.4, 1, 0), lift=0.05)
+decal(i, ban, blob(0.38, 0.45, 14, 0.06, 7), (-0.06, -0.8, 0.48), "purple", d=(-0.22, 1, 0), lift=0.05)
 i.eyes(0.35, -0.76, 0.5, 0.54, look=(-0.2, -0.2))
-for o in i.pieces[-6:]: o.location.x -= 0.35
-i.ball((0.6, 0.4, 0.42), (0.01, -0.77, 0.68), "darkpurple", rot=(0, 14, 0), detail=2)   # swollen lid
-i.box((0.52, 0.18, 0.16), (-0.72, -0.76, 0.96), "brown", rot=(0, -22, 0), bevel=0.05)
+for o in i.pieces[-6:]: o.location.x -= 0.42
+i.ball((0.6, 0.4, 0.42), (-0.07, -0.79, 0.68), "darkpurple", rot=(0, 14, 0), detail=2)   # swollen lid
+i.box((0.52, 0.18, 0.16), (-0.78, -0.74, 0.96), "brown", rot=(0, -22, 0), bevel=0.05)
 i.tube([(-0.62, -0.8, -0.06), (-0.42, -0.86, 0.02), (-0.2, -0.86, -0.06), (0.02, -0.76, 0.0)], 0.065, color="darkbrown", sides=6, steps=3)
 
 # Crossed plasters
@@ -71,4 +102,5 @@ i.lathe([(0.60, -0.2), (0.70, -0.16), (0.71, 0), (0.70, 0.13), (0.56, 0.17)], (0
 for s in (-1, 1):
     i.tube([(0.3 + s * 0.2, 0, -1.2), (0.36 + s * 0.36, 0, -1.8)], 0.17, color="yellow", sides=8, steps=1)
     i.ball((0.6, 0.95, 0.45), (0.36 + s * 0.4, -0.16, -1.9), "brown", detail=2)
+cull(i)
 i.finish()

@@ -2,31 +2,29 @@
  "id": "Saucer",
  "size": [
   4.0,
-  4.0,
-  3.11
+  3.97,
+  3.24
  ],
  "meshes": [
   {
    "name": "Saucer",
    "kind": "body",
    "color": null,
-   "triangles": 2560
+   "triangles": 1636
   },
   {
    "name": "Saucer_glass_sky",
    "kind": "glass",
    "color": "8AD3FF",
-   "triangles": 198
+   "triangles": 142
   },
   {
    "name": "Saucer_glow_slime",
    "kind": "glow",
    "color": "8CFF3C",
-   "triangles": 240
+   "triangles": 216
   }
  ],
- "triangles": 2998,
- "problems": [
-  "2998 triangles, limit 2000"
- ]
+ "triangles": 1994,
+ "problems": []
 }

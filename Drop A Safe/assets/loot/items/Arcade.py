@@ -24,7 +24,7 @@ def grow(k):
 T = (0, 0, 90)
 for s in (-1, 1):
     i.plate(side, .34, (s * 1.12, 0, 0), "indigo", rot=T, bevel=0.07, segments=1)
-    i.plate(grow(.06), .12, (s * 1.12, 0, 0), "hotpink", rot=T, bevel=0.03, segments=1)
+    i.plate(grow(.06), .12, (s * 1.12, 0, 0), "hotpink", rot=T, bevel=0)
 i.plate(grow(-.09), 2.1, (0, 0, 0), "plum", rot=T, bevel=0)
 
 # Screen, tilted back. Everything on it is placed in a local frame: x right, z up, y towards the back.
@@ -51,16 +51,16 @@ def pixels(rows, px, frame, y, colors, depth=.1):
 
 
 # The scene: a pixel safe about to land on a pixel somebody
-pixels(["....y....y......",
-        "....y....y....w.",
-        ".w.pppppppp.....",
-        "...pyypp..p.....",
-        "...pyypp..p...w.",
-        "...pppppppp.....",
-        "................",
-        "....c.cc.c......",
-        "....ccwwcc..ccc.",
-        "......cc....ccc.",
+pixels(["........y....y..",
+        ".w......y....y..",
+        "......pppppppp..",
+        "...w..pyypp..p..",
+        "......pyypp..p..",
+        "......pppppppp..",
+        ".cc.............",
+        ".cc.....c.cc.c..",
+        "ccccc...ccwwcc..",
+        "ccccc.....cc....",
         "cccccccccccccccc"], .112, F, -.08,
        {"p": ("hotpink", True), "c": ("cyan", True), "w": ("white", False), "y": ("yellow", False)})
 
@@ -75,8 +75,8 @@ pixels(["yy..yyy.yyy.yyy",
 # Control deck: joystick and fat buttons
 D = Matrix.Translation((0, -1.05, -.13)) @ Matrix.Rotation(math.radians(13.4), 4, "X")
 i.box((1.98, .74, .14), color="charcoal", bevel=0.04, segments=1).matrix_basis = D
-i.cyl(.09, .42, color="lightgrey", sides=8, bevel=0).matrix_basis = D @ Matrix.Translation((-.52, 0, .24)) @ Matrix.Rotation(.25, 4, "Y")
-i.ball(.4, color="red", detail=2).matrix_basis = D @ Matrix.Translation((-.45, 0, .52))
+i.cyl(.09, .36, color="lightgrey", sides=8, bevel=0).matrix_basis = D @ Matrix.Translation((-.6, 0, .2)) @ Matrix.Rotation(.25, 4, "Y")
+i.ball(.38, color="red", detail=2).matrix_basis = D @ Matrix.Translation((-.54, 0, .42))
 for x, y, c in ((.12, -.1, "yellow"), (.46, .08, "cyan"), (.8, -.04, "lime")):
     i.cyl(.15, .16, color=c, sides=12, bevel=0.04, segments=1).matrix_basis = D @ Matrix.Translation((x, y, .12))
 
@@ -87,16 +87,16 @@ for x in (-.58, -.12):
     i.box((.09, .1, .26), (x, -.94, -1.08), "black", bevel=0, shade=False)
 
 # A coin that will clearly never fit in it
-C = Matrix.Translation((1.28, -1.42, -1.0)) @ Matrix.Rotation(math.radians(-14), 4, "X") @ Matrix.Rotation(math.radians(-18), 4, "Z")
+C = Matrix.Translation((1.12, -1.72, -1.0)) @ Matrix.Rotation(math.radians(-14), 4, "X") @ Matrix.Rotation(math.radians(-18), 4, "Z")
 i.cyl(.78, .24, color="gold", sides=22, bevel=0.06, segments=1).matrix_basis = C @ Matrix.Rotation(math.pi / 2, 4, "X")
 i.cyl(.6, .3, color="darkgold", sides=20, bevel=0.0).matrix_basis = C @ Matrix.Rotation(math.pi / 2, 4, "X")
 star = [(math.sin(a * math.pi / 5) * (.44 if a % 2 == 0 else .21), math.cos(a * math.pi / 5) * (.44 if a % 2 == 0 else .21)) for a in range(10)]
-i.plate(star, .4, color="lemon", bevel=0.03, segments=1).matrix_basis = C
+i.plate(star, .4, color="lemon", bevel=0).matrix_basis = C
 
 # Side art and back vent so it is not a slab from behind
 bolt = [(-.1, .62), (.34, .62), (.12, .14), (.4, .14), (-.26, -.66), (-.06, -.08), (-.36, -.08)]
 for s in (-1, 1):
-    i.plate([(x * 1.15, z * 1.15) for x, z in bolt], .12, (s * 1.29, .3, .2), "yellow", rot=T, bevel=0.02, segments=1)
+    i.plate([(x * 1.15, z * 1.15) for x, z in bolt], .12, (s * 1.29, .3, .2), "yellow", rot=T, bevel=0)
 i.box((1.5, .16, 2.3), (0, .9, .2), "indigo", bevel=0.05, segments=1)
 for z in (.75, .45, .15):
     i.box((1.0, .12, .13), (0, .98, z), "black", bevel=0, shade=False)

@@ -66,8 +66,8 @@ for x, z in ((-0.5, 0.52), (-0.3, 0.3), (0, 0.2), (0.3, 0.3), (0.5, 0.52)):
 # Straw hat, tipped back at a holiday angle
 hat = dict(rot=(-10, 9, 0), at=(0.05, 0.08, 1.38))
 i.lathe([(0, 0.0), (0.85, -0.02), (1.38, -0.1), (1.5, 0.02), (1.38, 0.08), (0.8, 0.14), (0.74, 0.55), (0.5, 0.74), (0, 0.76)],
-        color="amber", sides=20, smooth=45, **hat)
-i.lathe([(0.7, 0.1), (0.87, 0.1), (0.84, 0.36), (0.7, 0.38)], color="coral", sides=20, **hat)
+        color="amber", sides=18, smooth=45, **hat)
+i.lathe([(0.7, 0.1), (0.87, 0.1), (0.84, 0.36), (0.7, 0.38)], color="coral", sides=18, **hat)
 
 # Stick arms. The left one carries a coconut drink.
 i.tube([(0.85, 0, -0.05), (1.4, -0.1, 0.15), (1.65, -0.2, 0.75)], [0.11, 0.1, 0.09], color="brown", sides=6, steps=2)
@@ -76,7 +76,7 @@ i.tube([(1.55, -0.16, 0.5), (1.4, -0.25, 0.85)], [0.08, 0.06], color="brown", si
 i.tube([(-0.85, 0, -0.05), (-1.35, -0.25, -0.15), (-1.5, -0.6, 0.1)], [0.11, 0.1, 0.09], color="brown", sides=6, steps=2)
 c = Vector((-1.5, -0.7, 0.35))
 i.ball((0.8, 0.8, 0.7), c, "brown", detail=2)
-i.cyl(0.32, 0.12, c + Vector((0, 0, 0.3)), "cream", sides=12, bevel=0.03, segments=1)
+i.cyl(0.32, 0.12, c + Vector((0, 0, 0.3)), "cream", sides=12, bevel=0)
 i.tube([c + Vector((0.1, 0, 0.2)), c + Vector((0.16, -0.02, 0.75)), c + Vector((0.38, -0.05, 0.85))], 0.065, color="hotpink", sides=6, steps=2)
 i.cyl(0.42, 0.25, c + Vector((-0.24, 0.05, 0.8)), "teal", top=0, sides=8, rot=(0, -22, 0), bevel=0, smooth=0)
 i.tube([c + Vector((-0.1, 0.03, 0.2)), c + Vector((-0.24, 0.05, 0.8))], 0.06, color="cream", sides=5, steps=1)

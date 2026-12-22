@@ -1,8 +1,8 @@
 {
  "id": "Arcade",
  "size": [
-  3.49,
-  2.94,
+  3.32,
+  3.25,
   3.9
  ],
  "meshes": [
@@ -10,13 +10,13 @@
    "name": "Arcade",
    "kind": "body",
    "color": null,
-   "triangles": 2040
+   "triangles": 1660
   },
   {
    "name": "Arcade_glow_cyan",
    "kind": "glow",
    "color": "43DDF5",
-   "triangles": 120
+   "triangles": 132
   },
   {
    "name": "Arcade_glow_hotpink",
@@ -25,8 +25,6 @@
    "triangles": 116
   }
  ],
- "triangles": 2276,
- "problems": [
-  "2276 triangles, limit 2000"
- ]
+ "triangles": 1908,
+ "problems": []
 }

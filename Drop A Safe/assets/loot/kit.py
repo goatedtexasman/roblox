@@ -1,10 +1,10 @@
 """
-Shared modelling kit for the loot items. See STYLE.md first, then README.md.
+Shared modelling kit for the loot items. See STYLE.md and README.md.
 
 Author space: Blender axes, 1 unit = 1 stud. Z is up, the FRONT of the item faces -Y,
 the item's left hand (as you look at it) is -X. Do not worry about exact scale or centring:
-finish() scales the item to `size` studs on its longest side, centres it, and turns it so
-the front is -Z in Roblox.
+finish() scales the item to `size` studs on its longest side, centres it, puts its lowest
+point 1.8 studs under the origin, and turns it so the front is -Z in Roblox.
 
 Colours are names from PALETTE. Every opaque piece shares one palette texture, so an item is
 one mesh. Pieces with glow=True become a separate Neon mesh per colour, glass=True a
@@ -38,6 +38,7 @@ PALETTE = {
 }
 NAMES = list(PALETTE)
 CELL, GRID = 64, 8
+BOTTOM = 1.8   # studs from the item's origin down to its lowest point
 
 
 def rgb(name):
@@ -275,6 +276,7 @@ class Item:
             groups.setdefault((kind, color if kind != "body" else ""), []).append(me)
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)
         turn = Matrix.Rotation(math.pi, 4, "Z")
+        stand = Matrix.Translation((0, 0, half - BOTTOM))   # every item stands at the same height
         out, report = [], {"id": self.id, "size": [round(float(d), 2) for d in dims], "meshes": []}
         for (kind, color), meshes in sorted(groups.items()):
             parts = [bpy.data.objects.new("p", me) for me in meshes]
@@ -299,12 +301,13 @@ class Item:
         if len(out) > 3: problems.append(f"{len(out)} meshes, limit 3 (too many glow/glass colours)")
         report["problems"] = problems
         self._render(half)
-        for o in out: o.data.transform(turn)
+        for o in out: o.data.transform(turn @ stand)
         bpy.ops.object.select_all(action="DESELECT")
         for o in out: o.select_set(True)
         bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, "models", self.id + ".glb"), export_format="GLB",
                                   use_selection=True, export_apply=True, export_yup=True)
         for o in out: o.data.transform(turn)
+        bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "blend", self.id + ".blend"), compress=True)
         with open(os.path.join(HERE, "models", self.id + ".json"), "w") as f: json.dump(report, f, indent=1)
         print("REPORT", json.dumps(report))

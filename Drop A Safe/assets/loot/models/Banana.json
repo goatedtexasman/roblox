@@ -2,7 +2,7 @@
  "id": "Banana",
  "size": [
   2.03,
-  1.47,
+  1.49,
   3.8
  ],
  "meshes": [
@@ -10,9 +10,9 @@
    "name": "Banana",
    "kind": "body",
    "color": null,
-   "triangles": 1999
+   "triangles": 1775
   }
  ],
- "triangles": 1999,
+ "triangles": 1775,
  "problems": []
 }

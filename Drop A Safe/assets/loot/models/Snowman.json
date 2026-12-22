@@ -10,11 +10,9 @@
    "name": "Snowman",
    "kind": "body",
    "color": null,
-   "triangles": 2067
+   "triangles": 1983
   }
  ],
- "triangles": 2067,
- "problems": [
-  "2067 triangles, limit 2000"
- ]
+ "triangles": 1983,
+ "problems": []
 }

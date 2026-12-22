@@ -10,11 +10,9 @@
    "name": "Fish",
    "kind": "body",
    "color": null,
-   "triangles": 2033
+   "triangles": 1987
   }
  ],
- "triangles": 2033,
- "problems": [
-  "2033 triangles, limit 2000"
- ]
+ "triangles": 1987,
+ "problems": []
 }

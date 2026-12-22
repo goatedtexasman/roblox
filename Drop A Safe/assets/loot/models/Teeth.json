@@ -2,7 +2,7 @@
  "id": "Teeth",
  "size": [
   3.8,
-  3.08,
+  3.06,
   3.44
  ],
  "meshes": [
@@ -10,7 +10,7 @@
    "name": "Teeth",
    "kind": "body",
    "color": null,
-   "triangles": 2164
+   "triangles": 1968
   },
   {
    "name": "Teeth_glow_cyan",
@@ -19,8 +19,6 @@
    "triangles": 32
   }
  ],
- "triangles": 2196,
- "problems": [
-  "2196 triangles, limit 2000"
- ]
+ "triangles": 2000,
+ "problems": []
 }

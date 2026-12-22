@@ -10,7 +10,7 @@
    "name": "Toilet",
    "kind": "body",
    "color": null,
-   "triangles": 2222
+   "triangles": 1934
   },
   {
    "name": "Toilet_glow_cyan",
@@ -19,8 +19,6 @@
    "triangles": 60
   }
  ],
- "triangles": 2282,
- "problems": [
-  "2282 triangles, limit 2000"
- ]
+ "triangles": 1994,
+ "problems": []
 }
