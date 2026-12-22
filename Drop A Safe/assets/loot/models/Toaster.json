@@ -10,7 +10,7 @@
    "name": "Toaster",
    "kind": "body",
    "color": null,
-   "triangles": 3010
+   "triangles": 1836
   },
   {
    "name": "Toaster_glow_red",
@@ -19,8 +19,6 @@
    "triangles": 128
   }
  ],
- "triangles": 3138,
- "problems": [
-  "3138 triangles, limit 2000"
- ]
+ "triangles": 1964,
+ "problems": []
 }

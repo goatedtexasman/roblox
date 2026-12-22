@@ -18,7 +18,7 @@ def jaw(up):
     """up = 1 upper, -1 lower. Built closed; the upper one is then swung open on the hinge."""
     gum = [(*arch(t)[:2], up * 0.95) for t in (-1, -0.72, -0.4, 0, 0.4, 0.72, 1)]
     gum = [(gum[0][0], 1.1, up * 0.92)] + gum + [(gum[-1][0], 1.1, up * 0.92)]
-    out = [i.tube(gum, [0.2, 0.4, 0.44, 0.45, 0.46, 0.45, 0.44, 0.4, 0.2], color="gum", sides=8, steps=2, smooth=70)]
+    out = [i.tube(gum, [0.2, 0.4, 0.44, 0.45, 0.46, 0.45, 0.44, 0.4, 0.2], color="gum", sides=7, steps=2, smooth=70)]
     out.append(i.ball((2.7, 3.0, 0.95 if up > 0 else 0.6), (0, 0.05, up * (1.02 if up > 0 else 0.95)), "gum" if up > 0 else "rose", detail=2))
     n = 8
     for k in range(n):
@@ -30,6 +30,8 @@ def jaw(up):
         gold = up > 0 and k == 2
         o = i.box((wide, 0.46, h), (x, y, up * (1.0 - h / 2)), "gold" if gold else "white", rot=(0, 0, a),
                   bevel=0.12, segments=1, shade=gold, smooth=50)
+        for v in o.data.vertices:      # narrow roots, so the gum line is a clean scallop
+            if v.co.z * up > 0: v.co.x *= 0.72; v.co.y *= 0.6
         out.append(o)
         if gold:      # a diamond set in the gold one
             n2 = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
@@ -48,11 +50,11 @@ for o in jaw(1):
     o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0)
 
 for s in (-1, 1):
-    i.cyl(0.34, 0.46, (s * 1.56, 1.05, 0), "darkgold", rot=(0, 90, 0), sides=12, bevel=0.06, segments=1)
+    i.cyl(0.34, 0.46, (s * 1.56, 1.05, 0), "darkgold", rot=(0, 90, 0), sides=11, bevel=0)
 # Wind-up key
-i.tube([(-1.6, 1.05, 0), (-2.35, 1.05, 0)], 0.12, color="darkgold", sides=7, steps=1)
+i.tube([(-1.6, 1.05, 0), (-2.35, 1.05, 0)], 0.12, color="darkgold", sides=6, steps=1)
 for s in (-1, 1):
-    i.torus(0.33, 0.13, (-2.42, 1.05, s * 0.36), "gold", rot=(90, 0, 0), sides=11, ring=5)
+    i.torus(0.33, 0.13, (-2.42, 1.05, s * 0.36), "gold", rot=(90, 0, 0), sides=10, ring=5)
 # Big gold clockwork feet
 for s in (-1, 1):
     i.ball((0.95, 1.5, 0.7), (s * 0.66, -0.6, -1.5), "gold", rot=(0, 0, s * 10), detail=2)

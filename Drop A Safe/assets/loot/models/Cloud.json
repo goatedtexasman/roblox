@@ -2,25 +2,23 @@
  "id": "Cloud",
  "size": [
   3.8,
-  2.14,
-  3.54
+  2.36,
+  3.7
  ],
  "meshes": [
   {
    "name": "Cloud",
    "kind": "body",
    "color": null,
-   "triangles": 1924
+   "triangles": 1718
   },
   {
    "name": "Cloud_glow_yellow",
    "kind": "glow",
    "color": "FFDC3C",
-   "triangles": 128
+   "triangles": 264
   }
  ],
- "triangles": 2052,
- "problems": [
-  "2052 triangles, limit 2000"
- ]
+ "triangles": 1982,
+ "problems": []
 }

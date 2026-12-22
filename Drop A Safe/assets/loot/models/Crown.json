@@ -10,11 +10,9 @@
    "name": "Crown",
    "kind": "body",
    "color": null,
-   "triangles": 2130
+   "triangles": 1986
   }
  ],
- "triangles": 2130,
- "problems": [
-  "2130 triangles, limit 2000"
- ]
+ "triangles": 1986,
+ "problems": []
 }

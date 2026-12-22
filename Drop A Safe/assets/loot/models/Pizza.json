@@ -1,8 +1,8 @@
 {
  "id": "Pizza",
  "size": [
-  3.3,
-  2.13,
+  3.79,
+  2.44,
   4.0
  ],
  "meshes": [
@@ -10,17 +10,15 @@
    "name": "Pizza",
    "kind": "body",
    "color": null,
-   "triangles": 1612
+   "triangles": 1244
   },
   {
    "name": "Pizza_glow_slime",
    "kind": "glow",
    "color": "8CFF3C",
-   "triangles": 1008
+   "triangles": 600
   }
  ],
- "triangles": 2620,
- "problems": [
-  "2620 triangles, limit 2000"
- ]
+ "triangles": 1844,
+ "problems": []
 }

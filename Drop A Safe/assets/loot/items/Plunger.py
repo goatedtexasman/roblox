@@ -5,9 +5,9 @@ from kit import Item
 i = Item("Plunger", size=3.9)
 
 # Rubber cup, fat and squashy, hollow underneath
-i.lathe([(0, 0.35), (1.12, 0.0), (1.36, 0.0), (1.44, 0.12), (1.38, 0.28), (1.24, 0.36), (1.26, 0.62), (1.16, 0.95),
-         (0.9, 1.24), (0.55, 1.42), (0.3, 1.5)], color="red", sides=22, smooth=50)
-i.torus(1.27, 0.09, (0, 0, 0.4), "gold", sides=22, ring=5)
+i.lathe([(0, 0.35), (1.2, 0.0), (1.52, 0.0), (1.6, 0.11), (1.46, 0.25), (1.18, 0.4), (1.2, 0.72), (1.1, 1.0),
+         (0.9, 1.24), (0.55, 1.42), (0.3, 1.5)], color="red", sides=20, smooth=50)
+i.torus(1.2, 0.1, (0, 0, 0.48), "gold", sides=20, ring=5)
 
 # Everything above the cup leans a little, like it has been bowed to
 n = len(i.pieces)
@@ -16,7 +16,7 @@ n = len(i.pieces)
 i.torus(0.52, 0.25, (0, 0, 1.52), "white", sides=14, ring=6)
 for k in range(8):
     a = math.radians(k * 45 + 22)
-    i.ball((0.13, 0.13, 0.24), (0.7 * math.sin(a), -0.7 * math.cos(a), 1.5 + 0.06 * (-1) ** k), "black", detail=1, shade=False)
+    i.lathe([(0, -0.17), (0.13, -0.04), (0, 0.16)], (0.7 * math.sin(a), -0.7 * math.cos(a), 1.5 + 0.06 * (-1) ** k), "black", rot=(0, 0, math.degrees(a) + 45), sides=4, smooth=0, shade=False)
 
 # Turned gold handle
 i.lathe([(0.3, 1.4), (0.3, 1.9), (0.27, 2.08), (0.34, 2.25), (0.38, 2.38), (0.34, 2.5), (0.27, 2.66), (0.31, 3.5),

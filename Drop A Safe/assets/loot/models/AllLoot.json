@@ -1,17 +1,782 @@
 {
+ "Sock": {
+  "item": "Sock",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.1,
+   0.0
+  ],
+  "size": [
+   3.0665,
+   3.8,
+   1.6834
+  ]
+ },
+ "Banana": {
+  "item": "Banana",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.1,
+   0.0
+  ],
+  "size": [
+   2.0297,
+   3.8,
+   1.4855
+  ]
+ },
+ "Rock": {
+  "item": "Rock",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   -0.392,
+   0.0
+  ],
+  "size": [
+   3.3,
+   2.816,
+   2.282
+  ]
+ },
  "Duck": {
   "item": "Duck",
   "kind": "body",
   "color": null,
   "offset": [
    0.0,
-   0.0,
+   -0.1712,
    -0.0
   ],
   "size": [
    2.5338,
    3.2575,
    3.6
+  ]
+ },
+ "Sandwich": {
+  "item": "Sandwich",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   -0.2004,
+   -0.0
+  ],
+  "size": [
+   3.9,
+   3.1993,
+   3.8407
+  ]
+ },
+ "Cone": {
+  "item": "Cone",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.05,
+   -0.0
+  ],
+  "size": [
+   2.8668,
+   3.7,
+   2.8668
+  ]
+ },
+ "Cactus": {
+  "item": "Cactus",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   -0.2491,
+   0.0
+  ],
+  "size": [
+   3.8,
+   3.1017,
+   2.0108
+  ]
+ },
+ "Toaster_glow_red": {
+  "item": "Toaster",
+  "kind": "glow",
+  "color": "E8383D",
+  "offset": [
+   0.2806,
+   -0.6345,
+   -1.0323
+  ],
+  "size": [
+   1.732,
+   0.5465,
+   0.1732
+  ]
+ },
+ "Toaster": {
+  "item": "Toaster",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   -0.0417,
+   0.0087
+  ],
+  "size": [
+   3.8,
+   3.5166,
+   2.2206
+  ]
+ },
+ "Plunger": {
+  "item": "Plunger",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.15,
+   -0.0
+  ],
+  "size": [
+   2.463,
+   3.9,
+   2.463
+  ]
+ },
+ "Gnome": {
+  "item": "Gnome",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.15,
+   -0.0
+  ],
+  "size": [
+   2.8304,
+   3.9,
+   2.0752
+  ]
+ },
+ "Fish": {
+  "item": "Fish",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.1,
+   0.0
+  ],
+  "size": [
+   3.605,
+   3.8,
+   3.3546
+  ]
+ },
+ "Snowman": {
+  "item": "Snowman",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.15,
+   0.0
+  ],
+  "size": [
+   3.7635,
+   3.9,
+   3.1577
+  ]
+ },
+ "Arcade_glow_hotpink": {
+  "item": "Arcade",
+  "kind": "glow",
+  "color": "FF3D8B",
+  "offset": [
+   0.2697,
+   1.2875,
+   -0.2088
+  ],
+  "size": [
+   2.0013,
+   1.4289,
+   0.5854
+  ]
+ },
+ "Arcade_glow_cyan": {
+  "item": "Arcade",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   0.2697,
+   0.3108,
+   -0.1787
+  ],
+  "size": [
+   1.8486,
+   0.5832,
+   0.2629
+  ]
+ },
+ "Arcade": {
+  "item": "Arcade",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.15,
+   -0.0
+  ],
+  "size": [
+   3.3246,
+   3.9,
+   3.2471
+  ]
+ },
+ "Cheese": {
+  "item": "Cheese",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   -0.5127,
+   0.0
+  ],
+  "size": [
+   3.9,
+   2.5746,
+   2.9572
+  ]
+ },
+ "Trophy": {
+  "item": "Trophy",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   -0.0689,
+   -0.0
+  ],
+  "size": [
+   3.8,
+   3.4623,
+   2.3651
+  ]
+ },
+ "Piano_glow_yellow": {
+  "item": "Piano",
+  "kind": "glow",
+  "color": "FFDC3C",
+  "offset": [
+   0.0,
+   1.1219,
+   0.3019
+  ],
+  "size": [
+   2.1412,
+   0.8205,
+   0.5003
+  ]
+ },
+ "Piano": {
+  "item": "Piano",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.15,
+   0.0
+  ],
+  "size": [
+   3.5015,
+   3.9,
+   3.2856
+  ]
+ },
+ "Potato_glow_hotpink": {
+  "item": "Potato",
+  "kind": "glow",
+  "color": "FF3D8B",
+  "offset": [
+   0.0721,
+   -0.3779,
+   -0.1582
+  ],
+  "size": [
+   2.2355,
+   2.4412,
+   1.924
+  ]
+ },
+ "Potato_glow_cyan": {
+  "item": "Potato",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   0.0721,
+   -0.3779,
+   -0.1582
+  ],
+  "size": [
+   2.2355,
+   2.4412,
+   1.924
+  ]
+ },
+ "Potato": {
+  "item": "Potato",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.2,
+   -0.0
+  ],
+  "size": [
+   3.1682,
+   4.0,
+   2.3502
+  ]
+ },
+ "Pizza_glow_slime": {
+  "item": "Pizza",
+  "kind": "glow",
+  "color": "8CFF3C",
+  "offset": [
+   0.1865,
+   0.0416,
+   -0.0
+  ],
+  "size": [
+   2.4784,
+   3.665,
+   2.4407
+  ]
+ },
+ "Pizza": {
+  "item": "Pizza",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.2,
+   0.0317
+  ],
+  "size": [
+   3.79,
+   4.0,
+   1.8739
+  ]
+ },
+ "Volcano_glow_lava": {
+  "item": "Volcano",
+  "kind": "glow",
+  "color": "FF5A1C",
+  "offset": [
+   -0.1636,
+   0.3335,
+   0.0173
+  ],
+  "size": [
+   2.167,
+   2.423,
+   2.2346
+  ]
+ },
+ "Volcano_glow_amber": {
+  "item": "Volcano",
+  "kind": "glow",
+  "color": "FFB02E",
+  "offset": [
+   -0.0567,
+   1.1869,
+   0.1856
+  ],
+  "size": [
+   1.1675,
+   1.2372,
+   0.9077
+  ]
+ },
+ "Volcano": {
+  "item": "Volcano",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   -0.5394,
+   -0.0
+  ],
+  "size": [
+   3.5338,
+   2.5211,
+   3.8
+  ]
+ },
+ "Robot_glow_cyan": {
+  "item": "Robot",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -0.6019,
+   1.5223,
+   -0.2544
+  ],
+  "size": [
+   0.9253,
+   1.1554,
+   0.9167
+  ]
+ },
+ "Robot": {
+  "item": "Robot",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.0496,
+   0.0
+  ],
+  "size": [
+   3.8375,
+   3.6991,
+   2.1837
+  ]
+ },
+ "Saucer_glow_slime": {
+  "item": "Saucer",
+  "kind": "glow",
+  "color": "8CFF3C",
+  "offset": [
+   0.0467,
+   -0.3501,
+   -0.0677
+  ],
+  "size": [
+   3.0829,
+   1.1086,
+   2.995
+  ]
+ },
+ "Saucer_glass_sky": {
+  "item": "Saucer",
+  "kind": "glass",
+  "color": "8AD3FF",
+  "offset": [
+   0.0,
+   0.8468,
+   0.0061
+  ],
+  "size": [
+   1.9531,
+   1.1925,
+   1.9234
+  ]
+ },
+ "Saucer": {
+  "item": "Saucer",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   -0.2372,
+   -0.0
+  ],
+  "size": [
+   4.0,
+   3.1256,
+   3.9715
+  ]
+ },
+ "Cloud_glow_yellow": {
+  "item": "Cloud",
+  "kind": "glow",
+  "color": "FFDC3C",
+  "offset": [
+   0.0557,
+   -0.9998,
+   -0.0901
+  ],
+  "size": [
+   2.6081,
+   1.6003,
+   2.1752
+  ]
+ },
+ "Cloud": {
+  "item": "Cloud",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.4034,
+   0.0214
+  ],
+  "size": [
+   3.8,
+   2.9921,
+   2.3125
+  ]
+ },
+ "Toilet_glow_cyan": {
+  "item": "Toilet",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -0.1822,
+   -0.374,
+   -0.2799
+  ],
+  "size": [
+   1.4432,
+   0.1031,
+   1.7029
+  ]
+ },
+ "Toilet": {
+  "item": "Toilet",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.15,
+   0.0
+  ],
+  "size": [
+   3.2525,
+   3.9,
+   3.2286
+  ]
+ },
+ "Crown": {
+  "item": "Crown",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   -0.3799,
+   -0.0
+  ],
+  "size": [
+   3.8,
+   2.8403,
+   3.4225
+  ]
+ },
+ "Dino_glow_lemon": {
+  "item": "Dino",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0246,
+   -1.0403,
+   -0.0299
+  ],
+  "size": [
+   2.2695,
+   0.7965,
+   2.3462
+  ]
+ },
+ "Dino": {
+  "item": "Dino",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.1,
+   -0.0
+  ],
+  "size": [
+   2.662,
+   3.8,
+   3.0681
+  ]
+ },
+ "Fridge_glow_purple": {
+  "item": "Fridge",
+  "kind": "glow",
+  "color": "9B4DF0",
+  "offset": [
+   0.024,
+   0.2,
+   0.4499
+  ],
+  "size": [
+   2.1123,
+   4.0,
+   1.6965
+  ]
+ },
+ "Fridge_glow_cyan": {
+  "item": "Fridge",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   0.024,
+   0.0889,
+   0.0361
+  ],
+  "size": [
+   1.58,
+   2.231,
+   1.1933
+  ]
+ },
+ "Fridge": {
+  "item": "Fridge",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.1562,
+   -0.0
+  ],
+  "size": [
+   3.3971,
+   3.846,
+   3.8331
+  ]
+ },
+ "Moon_glow_cyan": {
+  "item": "Moon",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -0.2354,
+   -0.1753,
+   -0.469
+  ],
+  "size": [
+   2.4263,
+   2.4535,
+   1.9772
+  ]
+ },
+ "Moon": {
+  "item": "Moon",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.1,
+   0.0697
+  ],
+  "size": [
+   3.1004,
+   3.8,
+   2.7758
+  ]
+ },
+ "Safe_glow_hotpink": {
+  "item": "Safe",
+  "kind": "glow",
+  "color": "FF3D8B",
+  "offset": [
+   0.0,
+   0.0146,
+   -0.1271
+  ],
+  "size": [
+   2.8475,
+   0.6878,
+   2.8225
+  ]
+ },
+ "Safe": {
+  "item": "Safe",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.15,
+   -0.0
+  ],
+  "size": [
+   3.7368,
+   3.9,
+   3.7966
+  ]
+ },
+ "Teeth_glow_cyan": {
+  "item": "Teeth",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   0.3069,
+   0.7795,
+   -0.844
+  ],
+  "size": [
+   0.2465,
+   0.2751,
+   0.2373
+  ]
+ },
+ "Teeth": {
+  "item": "Teeth",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   -0.0787,
+   0.0
+  ],
+  "size": [
+   3.8,
+   3.4425,
+   3.0621
+  ]
+ },
+ "Universe_glow_magenta": {
+  "item": "Universe",
+  "kind": "glow",
+  "color": "F03CC8",
+  "offset": [
+   -0.0017,
+   -0.0938,
+   -0.7074
+  ],
+  "size": [
+   1.6258,
+   1.481,
+   0.3766
+  ]
+ },
+ "Universe_glow_cyan": {
+  "item": "Universe",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   0.0168,
+   -0.1608,
+   0.0204
+  ],
+  "size": [
+   3.2538,
+   2.0708,
+   3.1425
+  ]
+ },
+ "Universe": {
+  "item": "Universe",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   0.175,
+   -0.3644
+  ],
+  "size": [
+   3.3552,
+   3.95,
+   2.4545
   ]
  }
 }

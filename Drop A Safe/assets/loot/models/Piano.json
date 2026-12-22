@@ -10,7 +10,7 @@
    "name": "Piano",
    "kind": "body",
    "color": null,
-   "triangles": 2036
+   "triangles": 1814
   },
   {
    "name": "Piano_glow_yellow",
@@ -19,8 +19,6 @@
    "triangles": 160
   }
  ],
- "triangles": 2196,
- "problems": [
-  "2196 triangles, limit 2000"
- ]
+ "triangles": 1974,
+ "problems": []
 }

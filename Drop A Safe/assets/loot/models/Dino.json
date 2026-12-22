@@ -1,7 +1,7 @@
 {
  "id": "Dino",
  "size": [
-  2.33,
+  2.66,
   3.07,
   3.8
  ],
@@ -10,17 +10,15 @@
    "name": "Dino",
    "kind": "body",
    "color": null,
-   "triangles": 2244
+   "triangles": 1876
   },
   {
    "name": "Dino_glow_lemon",
    "kind": "glow",
    "color": "FFF08A",
-   "triangles": 130
+   "triangles": 119
   }
  ],
- "triangles": 2374,
- "problems": [
-  "2374 triangles, limit 2000"
- ]
+ "triangles": 1995,
+ "problems": []
 }

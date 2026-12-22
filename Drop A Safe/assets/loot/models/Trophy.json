@@ -2,19 +2,17 @@
  "id": "Trophy",
  "size": [
   3.8,
-  2.38,
-  3.47
+  2.37,
+  3.46
  ],
  "meshes": [
   {
    "name": "Trophy",
    "kind": "body",
    "color": null,
-   "triangles": 2300
+   "triangles": 1992
   }
  ],
- "triangles": 2300,
- "problems": [
-  "2300 triangles, limit 2000"
- ]
+ "triangles": 1992,
+ "problems": []
 }

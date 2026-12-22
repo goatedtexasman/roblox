@@ -57,12 +57,12 @@ for r, group in enumerate(lines):
     ids = [(i, n, q) for q in group for i, n, q2 in rows if q2 == q]
     for k, (id, name, rarity) in enumerate(ids):
         x, z = (k - (len(ids) - 1) / 2) * gapx, -r * gapy
-        for o in items.get(id, []): o.matrix_world = Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.radians(-24), 4, "Z")
-        bpy.ops.mesh.primitive_cylinder_add(radius=2.45, depth=0.35, location=(x, 0, z - 2.25), vertices=48)
+        for o in items.get(id, []): o.matrix_world = Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.radians(24), 4, "Z")
+        bpy.ops.mesh.primitive_cylinder_add(radius=2.45, depth=0.35, location=(x, 0, z - 1.8 - 0.175), vertices=48)
         bpy.context.object.data.materials.append(flat("p" + id, tint[rarity]))
         cu = bpy.data.curves.new(id, "FONT"); cu.body = name; cu.size = 0.52; cu.align_x = "CENTER"; cu.materials.append(font_mat)
-        t = bpy.data.objects.new("t" + id, cu); sc.collection.objects.link(t)
-        t.location = (x, -2.7, z - 3.15); t.rotation_euler = (math.pi / 2, 0, 0)
+        t = bpy.data.objects.new("t" + id, cu); sc.collection.objects.link(t); t.visible_shadow = False
+        t.location = (x, -2.7, z - 2.95); t.rotation_euler = (math.pi / 2, 0, 0)
 world = bpy.data.worlds.new("w"); sc.world = world; world.use_nodes = True
 bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs["Color"].default_value = (0.045, 0.055, 0.12, 1)
 bg.inputs["Strength"].default_value = 1
