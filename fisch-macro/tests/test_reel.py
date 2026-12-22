@@ -1,0 +1,157 @@
+"""Tests for reel.ReelController. Run with pytest or `python tests/test_reel.py`."""
+from __future__ import annotations
+
+import sys
+import unittest
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from config import Config  # noqa: E402
+from reel import ReelController  # noqa: E402
+
+W = 600
+DT = 1 / 90
+
+
+@dataclass
+class S:
+    width: int
+    fish_x: float | None
+    bar_left: float | None
+    bar_right: float | None
+
+
+def st(fish, left, right, width=W):
+    return S(width, fish, left, right)
+
+
+class ReelControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg = Config()
+        self.c = ReelController(self.cfg)
+
+    def test_fish_right_of_bar_holds(self):
+        self.assertTrue(self.c.update(st(450, 100, 260), 0.0))
+
+    def test_fish_left_of_bar_releases(self):
+        self.assertFalse(self.c.update(st(120, 300, 460), 0.0))
+
+    def test_fish_centered_follows_sign(self):
+        self.assertTrue(self.c.update(st(305, 220, 380), 0.0))   # center 300, fish 305
+        self.c.reset()
+        self.assertFalse(self.c.update(st(295, 220, 380), 0.0))
+
+    def test_left_edge_releases_even_if_bar_is_left_of_fish(self):
+        # bar pinned left, fish slightly right of its center but within edge margin
+        self.assertFalse(self.c.update(st(20, 0, 30), 0.0))
+
+    def test_right_edge_holds_even_if_bar_is_right_of_fish(self):
+        self.assertTrue(self.c.update(st(W - 20, W - 30, W), 0.0))
+
+    def test_none_fish_reuses_last_known(self):
+        c = self.c
+        self.assertTrue(c.update(st(450, 100, 260), 0.0))
+        # fish lost: still chase the last known position
+        self.assertTrue(c.update(st(None, 102, 262), DT))
+        self.assertTrue(c.update(st(None, 104, 264), 2 * DT))
+
+    def test_none_bar_reuses_last_known(self):
+        c = self.c
+        self.assertFalse(c.update(st(100, 300, 460), 0.0))
+        self.assertFalse(c.update(st(101, None, None), DT))
+
+    def test_one_bar_edge_missing_uses_last_width(self):
+        c = self.c
+        c.update(st(300, 220, 380), 0.0)                 # width 160
+        c.update(st(300, None, 380), DT)                 # left hidden -> center 300
+        self.assertAlmostEqual(c.bar, 300 / W, places=6)
+        c.update(st(300, 200, None), 2 * DT)             # right hidden -> center 280
+        self.assertAlmostEqual(c.bar, 280 / W, places=6)
+
+    def test_first_frame_without_bar(self):
+        self.assertTrue(self.c.update(st(500, None, None), 0.0))
+        self.c.reset()
+        self.assertFalse(self.c.update(st(100, None, None), 0.0))
+
+    def test_nothing_known_is_safe(self):
+        self.assertFalse(self.c.update(st(None, None, None), 0.0))
+        self.assertFalse(self.c.update(None, 0.1))
+        self.assertFalse(self.c.update(st(300, 200, 400, width=0), 0.2))
+
+    def test_reset_forgets_history(self):
+        self.c.update(st(450, 100, 260), 0.0)
+        self.c.reset()
+        self.assertIsNone(self.c.fish)
+        self.assertIsNone(self.c.bar)
+        self.assertFalse(self.c.hold)
+        self.assertEqual(self.c.v_bar, 0.0)
+
+    def test_velocity_damping_releases_before_reaching_fish(self):
+        # Bar is rushing right toward a still fish: it should brake (release)
+        # while still short of the fish, instead of holding until it overshoots.
+        c = self.c
+        fish = 400
+        left = 60.0
+        t = 0.0
+        decisions = []
+        for _ in range(12):                  # bar moving at ~1.2 widths/s
+            decisions.append(c.update(st(fish, left, left + 160), t))
+            left += 1.2 * W * DT
+            t += DT
+        center = left + 80 - 1.2 * W * DT
+        self.assertLess(center, fish, "test setup: bar should still be left of the fish")
+        self.assertFalse(decisions[-1], "controller should brake before reaching the fish")
+        # and the same position with zero velocity would hold
+        c2 = ReelController(self.cfg)
+        self.assertTrue(c2.update(st(fish, center - 80, center + 80), 0.0))
+
+    def test_fish_lead_anticipates_motion(self):
+        # bar centered just right of the fish, but the fish is moving right fast
+        c = self.c
+        t = 0.0
+        x = 250.0
+        for _ in range(13):
+            hold = c.update(st(x, 225, 385), t)      # bar center 305, still
+            x += 0.6 * W * DT
+            t += DT
+        self.assertLess(x - 0.6 * W * DT, 305)
+        self.assertTrue(hold, "should start chasing where the fish is going")
+
+    def test_deadzone_keeps_previous_decision(self):
+        c = ReelController(replace(self.cfg, deadzone=0.05))
+        self.assertTrue(c.update(st(450, 100, 260), 0.0))
+        # small error to the left (inside deadzone): keep holding
+        self.assertTrue(c.update(st(295, 220, 380), 1.0))
+        # large error to the left: release
+        self.assertFalse(c.update(st(100, 220, 380), 2.0))
+
+    def test_glitch_does_not_explode_velocity(self):
+        c = self.c
+        c.update(st(300, 220, 380), 0.0)
+        c.update(st(300, 220, 380), 1e-6)            # near-duplicate timestamp
+        c.update(st(300, 220, 380), DT)
+        self.assertLess(abs(c.v_fish), 1e-9)
+        c.update(st(590, 220, 380), 2 * DT)          # one-frame detection glitch
+        self.assertLessEqual(abs(c.v_fish), 4.0)
+
+
+class SimRegressionTest(unittest.TestCase):
+    def test_medium_profile(self):
+        import sim_reel
+        catch, in_bar = sim_reel.evaluate(Config(), sim_reel.PROFILES["medium"], seeds=30)
+        naive_catch, naive_in_bar = sim_reel.evaluate(None, sim_reel.PROFILES["medium"], seeds=30)
+        self.assertGreaterEqual(in_bar, 0.85, f"in-bar {in_bar:.3f}")
+        self.assertGreaterEqual(catch, 0.95, f"catch {catch:.3f}")
+        self.assertGreater(in_bar, naive_in_bar + 0.10)
+
+    def test_hard_profile(self):
+        import sim_reel
+        catch, in_bar = sim_reel.evaluate(Config(), sim_reel.PROFILES["hard"], seeds=30)
+        self.assertGreaterEqual(in_bar, 0.70, f"in-bar {in_bar:.3f}")
+        self.assertGreaterEqual(catch, 0.85, f"catch {catch:.3f}")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,149 @@
+"""Hold/release controller for the Fisch reel minigame (pure logic, no I/O).
+
+The player bar behaves like a mass on a rail: holding the mouse accelerates it
+to the right, releasing lets it accelerate back to the left, and it stops at
+the edges. Because we can only choose "push right" or "push left", this is a
+bang-bang controller on a double integrator:
+
+    signal = kp * (predicted_fish - bar_center) - kd * bar_velocity
+    hold   = signal > 0
+
+The kd term brakes early so the bar does not overshoot the fish, and
+fish_lead_s aims at where the fish is about to be rather than where it was
+(the capture is always a frame or two old). Everything is normalised by the
+region width, so tuning does not depend on screen resolution.
+
+The controller takes any object with ``width``, ``fish_x``, ``bar_left`` and
+``bar_right`` attributes (vision.ReelState); it does not import vision.py.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+# Smoothing time constants for the velocity estimates (seconds). Short enough
+# to follow a fish that changes direction, long enough to average out 1 px
+# jitter at 60-90 captures per second.
+FISH_VEL_TAU_S = 0.05
+BAR_VEL_TAU_S = 0.04
+# Instantaneous velocity readings are clamped to this (region widths per
+# second); a detection glitch should not fling the prediction across the bar.
+MAX_SPEED = 4.0
+# If a value has been missing for longer than this, its velocity estimate is
+# stale: restart it instead of differencing across the gap.
+MAX_GAP_S = 0.25
+# dt below this is treated as a duplicate frame (no new information).
+MIN_DT_S = 1e-4
+
+
+def _norm(value: Any, width: float) -> float | None:
+    if value is None:
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(v):
+        return None
+    return v / width
+
+
+class ReelController:
+    def __init__(self, cfg: Any):
+        self.cfg = cfg
+        self.reset()
+
+    def reset(self) -> None:
+        """Forget all history. Call at the start of each reel."""
+        self.hold = False
+        self.fish: float | None = None      # last known fish position (0..1)
+        self.bar: float | None = None       # last known bar center (0..1)
+        self.bar_w: float | None = None     # last known bar width (0..1)
+        self.v_fish = 0.0                   # smoothed, widths / s
+        self.v_bar = 0.0
+        self.signal = 0.0                   # last control signal (for debugging)
+        self._t_fish: float | None = None   # time of last fish observation
+        self._t_bar: float | None = None
+
+    # -- estimation ---------------------------------------------------------
+    @staticmethod
+    def _smooth(v_old: float, prev: float | None, new: float, t_prev: float | None,
+                t: float, tau: float) -> tuple[float, bool]:
+        """Return (new velocity estimate, whether history was usable)."""
+        if prev is None or t_prev is None:
+            return 0.0, False
+        dt = t - t_prev
+        if dt > MAX_GAP_S or dt < 0:
+            return 0.0, False                # stale or clock went backwards: restart
+        if dt < MIN_DT_S:
+            return v_old, True               # duplicate frame
+        inst = (new - prev) / dt
+        if inst > MAX_SPEED:
+            inst = MAX_SPEED
+        elif inst < -MAX_SPEED:
+            inst = -MAX_SPEED
+        a = 1.0 - math.exp(-dt / tau)
+        return v_old + a * (inst - v_old), True
+
+    def _bar_center(self, left: float | None, right: float | None) -> float | None:
+        if left is not None and right is not None:
+            if right < left:
+                left, right = right, left
+            self.bar_w = right - left
+            return (left + right) * 0.5
+        # One edge hidden (e.g. behind the fish icon): use the last known width.
+        if self.bar_w is not None:
+            if left is not None:
+                return left + self.bar_w * 0.5
+            if right is not None:
+                return right - self.bar_w * 0.5
+        return None
+
+    # -- control ------------------------------------------------------------
+    def update(self, state: Any, t: float) -> bool:
+        """Feed one ReelState captured at time t. Returns True to hold the mouse."""
+        if state is None:
+            return self.hold
+        try:
+            width = float(state.width)
+        except (TypeError, ValueError, AttributeError):
+            return self.hold
+        if not width > 0:
+            return self.hold
+        cfg = self.cfg
+
+        fish = _norm(getattr(state, "fish_x", None), width)
+        bar = self._bar_center(_norm(getattr(state, "bar_left", None), width),
+                               _norm(getattr(state, "bar_right", None), width))
+
+        if fish is not None:
+            self.v_fish, _ = self._smooth(self.v_fish, self.fish, fish, self._t_fish, t,
+                                          FISH_VEL_TAU_S)
+            self.fish, self._t_fish = fish, t
+        if bar is not None:
+            self.v_bar, _ = self._smooth(self.v_bar, self.bar, bar, self._t_bar, t,
+                                         BAR_VEL_TAU_S)
+            self.bar, self._t_bar = bar, t
+
+        fish, bar = self.fish, self.bar
+        if fish is None:
+            return self.hold                 # nothing to chase yet
+        if bar is None:
+            bar = 0.5                        # never seen the bar: assume the middle
+
+        # Edge rules: let the wall do the work.
+        margin = cfg.edge_margin
+        if fish <= margin:
+            self.signal = -1.0
+            self.hold = False
+            return False
+        if fish >= 1.0 - margin:
+            self.signal = 1.0
+            self.hold = True
+            return True
+
+        pred = fish + self.v_fish * cfg.fish_lead_s
+        self.signal = cfg.kp * (pred - bar) - cfg.kd * self.v_bar
+        if abs(self.signal) > cfg.deadzone:
+            self.hold = self.signal > 0
+        return self.hold
