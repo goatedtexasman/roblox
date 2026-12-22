@@ -6,7 +6,7 @@ end
 
 local Controllers = script.Parent.Controllers
 for _, name in {
-	"HudController", "ShopController", "DropController", "GuideController", "PromptController", -- screens
+	"HudController", "ShopController", "DropController", "GuideController", "PromptController", "PromptSignController", -- screens
 	"RevealController", "SmashController", "FallingController", "BonkController", -- safes landing
 	"SoundController", "LootController", "AlertController", "LuckyController",
 } do

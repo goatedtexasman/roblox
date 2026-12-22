@@ -1,51 +1,76 @@
--- Cash, income, the event timer and toasts.
+-- The cash plate, the Lucky Minute ticket and toasts.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Game = require(Shared.Config.Game)
 local Format = require(Shared.Util.Format)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Layout = require(script.Parent.Parent.UI.Layout)
-local Sounds = require(script.Parent.Parent.Effects.Sounds)
+local Sign = require(script.Parent.Parent.UI.Sign)
 
 local HudController = {}
 local player = Players.LocalPlayer
+local TOAST_SECONDS = 3
 
 function HudController.Start()
 	local screen = Theme.Screen("Hud", 1)
-	local cash = Theme.Label({ Name = "Cash", Parent = screen, TextColor3 = Theme.Green, TextXAlignment = Enum.TextXAlignment.Left })
-	local cashScale = Theme.New("UIScale", { Parent = cash })
-	local income = Theme.Label({ Name = "Income", Parent = screen, TextXAlignment = Enum.TextXAlignment.Left })
-	local event = Theme.Label({ Name = "Event", Parent = screen, TextColor3 = Theme.Gold, TextXAlignment = Enum.TextXAlignment.Right })
-	local toasts = Theme.New("Frame", { Name = "Toasts", Parent = screen, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0) }, {
-		Theme.New("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
+
+	-- Looks like the front of a safe: steel, a bolt in each corner and the dial
+	local plate = Theme.New("Frame", { Name = "CashPlate", Parent = screen, BackgroundColor3 = Theme.Steel, BorderSizePixel = 0 }, { Theme.Corner(), Theme.Stroke(3, Theme.Ink, true) })
+	Theme.New("Frame", { Parent = plate, BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8) }, { Theme.Corner(2), Theme.Stroke(1.5, Theme.SteelLight, true) })
+	local bolts = {}
+	for _, corner in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+		table.insert(bolts, Theme.New("Frame", {
+			Name = "Bolt", Parent = plate, BorderSizePixel = 0, BackgroundColor3 = Theme.SteelLight, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(corner.X, 10 - corner.X * 20, corner.Y, 10 - corner.Y * 20), Size = UDim2.fromOffset(5, 5),
+		}, { Theme.Corner(3) }))
+	end
+	local dial, wheel = Sign.Dial({ Name = "Dial", Parent = plate, AnchorPoint = Vector2.new(0, 0.5) })
+	local cash = Theme.Text({ Name = "Cash", Parent = plate, FontFace = Theme.Font, TextColor3 = Theme.Green })
+	local income = Theme.Text({ Name = "Income", Parent = plate, TextColor3 = Theme.White })
+
+	-- Fills up as Lucky Minute gets close, then drains while it lasts
+	local ticket = Theme.New("Frame", { Name = "Event", Parent = screen, BackgroundColor3 = Theme.Board, BorderSizePixel = 0 }, { Theme.Corner(), Theme.Stroke(2, Theme.Ink, true) })
+	local event = Theme.Text({ Name = "Text", Parent = ticket, FontFace = Theme.Font, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, -6) })
+	local clock = Theme.Text({ Name = "Clock", Parent = ticket, FontFace = Theme.Font, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -20, 1, -6) })
+	local track = Theme.New("Frame", { Parent = ticket, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 6) })
+	local fill = Theme.New("Frame", { Name = "Fill", Parent = track, BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1) })
+
+	local toasts = Theme.New("Frame", { Name = "Toasts", Parent = screen, BackgroundTransparency = 1 })
+	local stack = Theme.New("UIListLayout", { Parent = toasts, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
 
 	local popStart, popRise, popHeight, toastHeight, maxToasts
 	Layout.Bind(function()
-		if Layout.Small then
+		local small = Layout.Small
+		plate.Size = if small then UDim2.fromOffset(158, 46) else UDim2.fromOffset(250, 78)
+		dial.Position, dial.Size = UDim2.new(0, if small then 9 else 18, 0.5, 0), if small then UDim2.fromOffset(28, 28) else UDim2.fromOffset(48, 48)
+		cash.Position, cash.Size, cash.TextSize = UDim2.fromOffset(if small then 45 else 80, if small then 4 else 9), UDim2.new(1, -60, 0, if small then 24 else 38), if small then 26 else 46
+		income.Position, income.Size, income.TextSize = UDim2.fromOffset(if small then 45 else 80, if small then 27 else 47), UDim2.new(1, -60, 0, if small then 13 else 20), if small then 12 else 17
+		for _, bolt in bolts do
+			bolt.Visible = not small
+		end
+		event.TextSize, clock.TextSize = if small then 14 else 21, if small then 14 else 21
+		toastHeight, maxToasts = if small then 22 else 32, if small then 3 else 4
+		-- Toasts pile up from the cash plate: downwards on phones and tablets, upwards on desktop
+		stack.VerticalAlignment = if small or Layout.Touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+		if small then
 			-- Phones: everything along the top, the thumbs keep both bottom corners
-			cash.AnchorPoint, cash.Position, cash.Size = Vector2.zero, UDim2.fromOffset(12, 4), UDim2.fromOffset(150, 30)
-			income.AnchorPoint, income.Position, income.Size = Vector2.zero, UDim2.fromOffset(12, 34), UDim2.fromOffset(150, 18)
-			event.AnchorPoint, event.Position, event.Size = Vector2.new(1, 0), UDim2.new(1, -12, 0, 48), UDim2.fromOffset(170, 18)
-			toasts.Position, toasts.Size = UDim2.new(0.5, 0, 0, 32), UDim2.new(1, -350, 0, 80)
-			popStart, popRise, popHeight = UDim2.fromOffset(12, 54), 16, 20
-			toastHeight, maxToasts = 21, 3
+			plate.AnchorPoint, plate.Position = Vector2.zero, UDim2.fromOffset(12, 4)
+			ticket.AnchorPoint, ticket.Position, ticket.Size = Vector2.new(1, 0), UDim2.new(1, -12, 0, 50), UDim2.fromOffset(126, 24)
+			toasts.AnchorPoint, toasts.Position, toasts.Size = Vector2.zero, UDim2.fromOffset(12, 58), UDim2.fromOffset(320, 84)
+			popStart, popRise, popHeight = UDim2.fromOffset(176, 14), -10, 24
 		elseif Layout.Touch then
 			-- Tablets: chat is top left, the thumbstick bottom left
-			cash.AnchorPoint, cash.Position, cash.Size = Vector2.zero, UDim2.new(0, 18, 0.45, 0), UDim2.fromOffset(240, 44)
-			income.AnchorPoint, income.Position, income.Size = Vector2.zero, UDim2.new(0, 18, 0.45, 44), UDim2.fromOffset(240, 24)
-			event.AnchorPoint, event.Position, event.Size = Vector2.new(1, 0), UDim2.new(1, -16, 0.45, 60), UDim2.fromOffset(240, 24)
-			toasts.Position, toasts.Size = UDim2.new(0.5, 0, 0, 110), UDim2.new(0.8, 0, 0, 200)
-			popStart, popRise, popHeight = UDim2.new(0, 18, 0.45, -32), -26, 30
-			toastHeight, maxToasts = 30, 4
+			plate.AnchorPoint, plate.Position = Vector2.zero, UDim2.new(0, 18, 0.36, 0)
+			ticket.AnchorPoint, ticket.Position, ticket.Size = Vector2.new(1, 0), UDim2.new(1, -16, 0.45, 64), UDim2.fromOffset(190, 36)
+			toasts.AnchorPoint, toasts.Position, toasts.Size = Vector2.zero, UDim2.new(0, 18, 0.36, 90), UDim2.fromOffset(500, 150)
+			popStart, popRise, popHeight = UDim2.new(0, 24, 0.36, -40), -26, 34
 		else
-			cash.AnchorPoint, cash.Position, cash.Size = Vector2.new(0, 1), UDim2.new(0, 18, 1, -44), UDim2.fromOffset(260, 48)
-			income.AnchorPoint, income.Position, income.Size = Vector2.new(0, 1), UDim2.new(0, 18, 1, -18), UDim2.fromOffset(260, 24)
-			event.AnchorPoint, event.Position, event.Size = Vector2.new(1, 1), UDim2.new(1, -18, 1, -18), UDim2.fromOffset(300, 28)
-			toasts.Position, toasts.Size = UDim2.new(0.5, 0, 0, 110), UDim2.new(0.8, 0, 0, 200)
-			popStart, popRise, popHeight = UDim2.new(0, 18, 1, -126), -30, 32
-			toastHeight, maxToasts = 30, 5
+			plate.AnchorPoint, plate.Position = Vector2.new(0, 1), UDim2.new(0, 18, 1, -18)
+			ticket.AnchorPoint, ticket.Position, ticket.Size = Vector2.new(1, 1), UDim2.new(1, -18, 1, -18), UDim2.fromOffset(200, 40)
+			toasts.AnchorPoint, toasts.Position, toasts.Size = Vector2.new(0, 1), UDim2.new(0, 18, 1, -108), UDim2.fromOffset(600, 150)
+			popStart, popRise, popHeight = UDim2.new(0, 280, 1, -74), -30, 38
 		end
 	end)
 
@@ -56,20 +81,20 @@ function HudController.Start()
 	end)
 	cash.Text = Format.Cash(0)
 
+	-- Sales and bonuses spin the dial and show the amount. Income just ticks up.
 	local lastPop
-	local function pop(amount, big)
+	local function pop(amount)
 		if lastPop then
 			lastPop:Destroy()
 		end
 		local label = Theme.Label({
-			Name = "Pop", Parent = screen, Text = "+" .. Format.Cash(amount), TextColor3 = if big then Theme.Gold else Theme.Green,
-			TextXAlignment = Enum.TextXAlignment.Left, Position = popStart, Size = UDim2.fromOffset(200, if big then popHeight * 1.2 else popHeight * 0.75),
+			Name = "Pop", Parent = screen, Text = "+" .. Format.Cash(amount), TextColor3 = Theme.Gold,
+			TextXAlignment = Enum.TextXAlignment.Left, Position = popStart, Size = UDim2.fromOffset(200, popHeight),
 		})
 		lastPop = label
 		TweenService:Create(label, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = popStart + UDim2.fromOffset(0, popRise) }):Play()
-		cashScale.Scale = if big then 1.3 else 1.06
-		TweenService:Create(cashScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		task.delay(if big then 0.8 else 0.45, function()
+		TweenService:Create(wheel, TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Rotation = wheel.Rotation + 210 }):Play()
+		task.delay(0.8, function()
 			if label.Parent then
 				Theme.FadeAway(label, 0.35)
 			end
@@ -90,9 +115,9 @@ function HudController.Start()
 		end
 		TweenService:Create(shown, TweenInfo.new(0.35), { Value = now }):Play()
 		local gained = now - before
-		if gained > 0 then
-			-- Anything clearly more than one second of income is a sale or a bonus
-			pop(gained, gained > (player:GetAttribute("Income") or 0) * 1.5 + 1)
+		-- Anything clearly more than one second of income is a sale or a bonus
+		if gained > (player:GetAttribute("Income") or 0) * 1.5 + 1 then
+			pop(gained)
 		end
 	end
 	local function incomeChanged()
@@ -111,16 +136,29 @@ function HudController.Start()
 			return
 		end
 		count += 1
-		local label = Theme.Label({ Parent = toasts, LayoutOrder = count, Size = UDim2.new(1, 0, 0, toastHeight), Text = text, TextColor3 = color or Theme.White })
-		table.insert(live, label)
+		-- The holder is what the list places, so the slip inside it can slide
+		local holder = Theme.New("Frame", { Name = "Toast", Parent = toasts, LayoutOrder = count, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, toastHeight) })
+		local slip = Theme.New("Frame", {
+			Name = "Slip", Parent = holder, BackgroundColor3 = Theme.Board, BorderSizePixel = 0, AutomaticSize = Enum.AutomaticSize.X,
+			Position = UDim2.fromOffset(-420, 0), Size = UDim2.fromScale(0, 1),
+		})
+		Theme.New("Frame", { Name = "Bar", Parent = slip, BackgroundColor3 = color or Theme.White, BorderSizePixel = 0, Size = UDim2.new(0, 6, 1, 0) })
+		Theme.Text({
+			Name = "Text", Parent = slip, Text = text, TextSize = if Layout.Small then 13 else 18, AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(6, 0), Size = UDim2.fromScale(0, 1),
+		})
+		Theme.New("UIPadding", { Parent = slip.Text, PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 12) })
+		TweenService:Create(slip, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new() }):Play()
+		table.insert(live, holder)
 		while #live > maxToasts do
 			table.remove(live, 1):Destroy()
 		end
-		task.wait(3)
-		local index = table.find(live, label)
+		task.wait(TOAST_SECONDS)
+		local index = table.find(live, holder)
 		if index then
 			table.remove(live, index)
-			Theme.FadeAway(label, 0.4)
+			TweenService:Create(slip, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(-620, 0) }):Play()
+			task.wait(0.2)
+			holder:Destroy()
 		end
 	end)
 
@@ -128,11 +166,17 @@ function HudController.Start()
 		local now = workspace:GetServerTimeNow()
 		local ends = workspace:GetAttribute("LuckyEndsAt")
 		local nextAt = workspace:GetAttribute("NextLuckyAt")
-		if ends and ends > now then
-			event.Text = string.format("LUCKY MINUTE! %gx luck: %ds", workspace:GetAttribute("LuckMultiplier") or 2, math.ceil(ends - now))
+		local lucky = ends ~= nil and ends > now
+		ticket.Visible = lucky or nextAt ~= nil
+		if lucky then
+			event.Text = string.format("%gx LUCK", workspace:GetAttribute("LuckMultiplier") or 2)
+			clock.Text = math.ceil(ends - now) .. "s"
+			fill.Size = UDim2.fromScale(math.clamp((ends - now) / Game.LuckySeconds, 0, 1), 1)
 		elseif nextAt then
 			local left = math.max(0, math.floor(nextAt - now))
-			event.Text = string.format("Lucky Minute in %d:%02d", left // 60, left % 60)
+			event.Text = "LUCKY MINUTE"
+			clock.Text = string.format("%d:%02d", left // 60, left % 60)
+			fill.Size = UDim2.fromScale(1 - math.clamp(left / Game.LuckyEvery, 0, 1), 1)
 		end
 		task.wait(0.5)
 	end

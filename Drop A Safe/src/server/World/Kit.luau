@@ -7,6 +7,7 @@
 	rays hit it, or a safe would bounce off it instead of smashing.
 ]]
 local World = require(game:GetService("ReplicatedStorage").Shared.Config.World)
+local Fonts = require(game:GetService("ReplicatedStorage").Shared.Util.Fonts)
 
 local Kit = {}
 local M = Enum.Material
@@ -90,7 +91,7 @@ function Kit.Text(part, face, text, color, pixelsPerStud)
 	label.Position = UDim2.fromScale(0.5, 0.5)
 	label.Size = UDim2.fromScale(0.94, 0.9)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = Fonts.Title
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = text

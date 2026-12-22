@@ -19,12 +19,12 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | Folder | What is in it |
 |---|---|
 | `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `World` (map layout), `Game` (everything else). Balance changes only touch this folder. |
-| `src/shared/Util` | Luck rolls, safe and loot models, number formatting |
+| `src/shared/Util` | Luck rolls, safe and loot models and their tags, the two fonts, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
 | `src/server/Services` | One file per system (below) |
 | `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects |
-| `src/client/UI` | Fonts, colours, buttons, phone and desktop layouts, banners |
+| `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `Layout` (phone or desktop) |
 | `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of everything) |
 | `tests` | Scripts that play the game inside a running playtest |
 | `tools/simulate.js` | Pretend players that show how long each purchase takes. Run it after changing prices. |
@@ -41,6 +41,19 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | TowerService, UpgradeService | Lifts; upgrades and rebirth |
 | PropService, EventService | Smashable cars and stalls; Lucky Minute and airdrops |
 | DebugService | Studio-only cheats, listed at the top of the file |
+
+## How the GUI should look
+
+Menus are built like the signs and safes on the map, not like a stock Roblox menu.
+
+- Navy boards with gold frames and 4px corners. Steel plates and a dial for money. Hazard tape means "do this".
+- Show the real model (`Showcase`) before you write a word about it.
+- Five words or fewer. "!" only for big moments.
+- Two fonts, both in `Util/Fonts`. Floating outlined text only in the 3D world, up close. On screen, words sit on something.
+- Only the DROP button looks like the DROP button. Confetti and screen glow start at Legendary.
+- Two pieces of code read toast text: `AlertController` ("... is stealing your ...!") and `HudController` ("LUCKY MINUTE!" at the start). Don't reword those starts.
+
+After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/agents`) to roast them.
 
 ## Change it
 

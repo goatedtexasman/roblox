@@ -60,12 +60,12 @@ function LootService.Spawn(item, position, owner, droppedBy)
 			return
 		end
 		if owner and owner.Parent and player ~= owner and workspace:GetServerTimeNow() < freeAt then
-			Remotes.Toast:FireClient(player, "That's " .. owner.DisplayName .. "'s for a few more seconds!", Color3.fromRGB(255, 120, 120))
+			Remotes.Toast:FireClient(player, "That's " .. owner.DisplayName .. "'s for a few seconds", Color3.fromRGB(255, 120, 120))
 			Remotes.Sound:FireClient(player, "Error")
 			return
 		end
 		if CarryService.Get(player) then
-			Remotes.Toast:FireClient(player, "Your hands are full!", Color3.fromRGB(255, 120, 120))
+			Remotes.Toast:FireClient(player, "Hands full", Color3.fromRGB(255, 120, 120))
 			Remotes.Sound:FireClient(player, "Error")
 			return
 		end

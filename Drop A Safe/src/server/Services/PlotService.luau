@@ -69,7 +69,7 @@ local function display(plot, n)
 	model.PrimaryPart.Anchored = true
 	model:PivotTo(plot.Model["Slot" .. n].CFrame * CFrame.new(0, 3.4, 0))
 	model:SetAttribute("OwnerId", if plot.Owner then plot.Owner.UserId else 0)
-	Models.LootLabel(model, slot.Item)
+	Models.PedestalLabel(model, slot.Item)
 	local function prompt(name, action, hold, offsetY, key, callback)
 		local p = Instance.new("ProximityPrompt")
 		p.Name = name
@@ -151,11 +151,11 @@ function steal(player, plot, n)
 		return
 	end
 	if isLocked(plot) then
-		toast(player, "This base is locked!", RED, "Error")
+		toast(player, "Locked", RED, "Error")
 		return
 	end
 	if CarryService.Get(player) then
-		toast(player, "Your hands are full!", RED, "Error")
+		toast(player, "Hands full", RED, "Error")
 		return
 	end
 	local slot = plot.Slots[n]
@@ -168,7 +168,7 @@ function steal(player, plot, n)
 				display(plot, n)
 				updateIncome(plot)
 				if plot.Owner then
-					toast(plot.Owner, "Your " .. slot.Item.Name .. " is back!", GREEN, "Returned")
+					toast(plot.Owner, "Your " .. slot.Item.Name .. " is back", GREEN, "Returned")
 				end
 			end
 		end,
@@ -176,7 +176,7 @@ function steal(player, plot, n)
 			if plot.Slots[n] == slot then
 				clear(plot, n)
 				if plot.Owner then
-					toast(plot.Owner, player.DisplayName .. " got away with your " .. slot.Item.Name .. "!", RED, "Lost")
+					toast(plot.Owner, player.DisplayName .. " got away with your " .. slot.Item.Name, RED, "Lost")
 				end
 			end
 		end,
@@ -189,7 +189,7 @@ function steal(player, plot, n)
 	slot.Model = nil
 	updateIncome(plot)
 	if plot.Owner then
-		toast(plot.Owner, player.DisplayName .. " is stealing your " .. slot.Item.Name .. "! Bonk them!", RED)
+		toast(plot.Owner, player.DisplayName .. " is stealing your " .. slot.Item.Name .. "!", RED)
 	end
 end
 
@@ -222,12 +222,12 @@ local function checkDelivery(plot)
 				item.OnDelivered()
 			end
 			DataService.AddCash(player, cash)
-			toast(player, "Base full, so you sold " .. item.Name .. " for " .. Format.Cash(cash), GREEN, "Sell")
+			toast(player, "Base full. Sold " .. item.Name .. " for " .. Format.Cash(cash), GREEN, "Sell")
 			return
 		end
 		if os.clock() - (fullWarned[player] or 0) > 4 then
 			fullWarned[player] = os.clock()
-			toast(player, "Base full! Sell something or buy a pedestal.", RED, "Error")
+			Remotes.Sound:FireClient(player, "Error") -- the guide sign already says why
 		end
 		return
 	end
@@ -237,7 +237,7 @@ local function checkDelivery(plot)
 		item.OnDelivered()
 	end
 	put(plot, n, item.Item)
-	toast(player, item.Name .. " earns you " .. Format.Cash(item.Item.Income * incomeMultiplier(player)) .. "/s!", GREEN, "Deliver")
+	toast(player, item.Name .. ": +" .. Format.Cash(item.Item.Income * incomeMultiplier(player)) .. "/s", GREEN, "Deliver")
 end
 
 function PlotService.CancelTheftsFrom(plot)
@@ -269,7 +269,7 @@ local function lock(plot)
 	plot.Model:SetAttribute("LockedUntil", now + Game.LockSeconds)
 	plot.Model:SetAttribute("LockReadyAt", plot.LockReadyAt)
 	plot.Model.Shield.Transparency = 0.2
-	toast(plot.Owner, "Base locked for " .. Game.LockSeconds .. " seconds", GREEN, "Lock")
+	toast(plot.Owner, "Base locked, " .. Game.LockSeconds .. "s", GREEN, "Lock")
 	task.delay(Game.LockSeconds + 0.1, function() -- just after, or the shield could stay up
 		if not isLocked(plot) then
 			plot.Model.Shield.Transparency = 1

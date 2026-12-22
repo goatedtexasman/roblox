@@ -9,6 +9,7 @@ local Luck = require(Shared.Util.Luck)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Layout = require(script.Parent.Parent.UI.Layout)
+local Sign = require(script.Parent.Parent.UI.Sign)
 local Burst = require(script.Parent.Parent.Effects.Burst)
 local CameraFx = require(script.Parent.Parent.Effects.CameraFx)
 local Sounds = require(script.Parent.Parent.Effects.Sounds)
@@ -49,19 +50,44 @@ end
 
 function DropController.Start()
 	local screen = Theme.Screen("Drop", 2)
-	local button = Theme.Button({ Name = "DropButton", Parent = screen, Text = "DROP!", BackgroundColor3 = Theme.Red, Visible = false, AnchorPoint = Vector2.new(0.5, 1) })
-	local pulse = Theme.New("UIScale", { Parent = button })
+	-- A demolition button: hazard tape around a big red plunger. Nothing else looks like it.
+	local holder = Theme.New("Frame", { Name = "Holder", Parent = screen, Visible = false, BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 1) }, { Theme.Stroke(3, Theme.Ink, true) })
+	Sign.Hazard({ Name = "Tape", Parent = holder, Size = UDim2.fromScale(1, 1) }, 6, 2)
+	local base = Theme.New("Frame", { Name = "Base", Parent = holder, BorderSizePixel = 0, ZIndex = 2 }, { Theme.Corner(), Theme.Stroke(3, Theme.Ink, true) })
+	local button = Theme.New("TextButton", {
+		Name = "DropButton", Parent = base, Text = "DROP", FontFace = Theme.Font, TextColor3 = Theme.White, AutoButtonColor = false, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1),
+	}, { Theme.Corner() })
+	local key = Theme.KeyCap({ Parent = button, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0) })
 	local info = Theme.Label({ Name = "Info", Parent = screen, Visible = false, AnchorPoint = Vector2.new(0.5, 1) })
+	local lift = 0 -- how far the plunger stands up from its base
 	Layout.Bind(function()
-		button.Text = "DROP!" .. Layout.Hint("F", "B")
-		if Layout.Small then
+		local small = Layout.Small
+		local cap = Layout.Key("F", "B")
+		key.Visible, key.Text = cap ~= nil, cap or ""
+		local inset = if small then 7 else 10
+		lift = if small then 5 else 8
+		base.Position, base.Size = UDim2.fromOffset(inset, inset + lift), UDim2.new(1, -inset * 2, 1, -inset * 2 - lift)
+		button.Position, button.TextSize = UDim2.fromOffset(0, -lift), if small then 36 else 60
+		key.Size, key.TextSize = if small then UDim2.fromOffset(22, 22) else UDim2.fromOffset(32, 32), if small then 15 else 22
+		if small then
 			-- Between the thumbs, just above the hotbar
-			button.Position, button.Size = UDim2.new(0.5, 0, 1, -70), UDim2.fromOffset(160, 50)
-			info.Position, info.Size = UDim2.new(0.5, 0, 1, -124), UDim2.fromOffset(290, 22)
+			holder.Position, holder.Size = UDim2.new(0.5, 0, 1, -70), UDim2.fromOffset(180, 60)
+			info.Position, info.Size = UDim2.new(0.5, 0, 1, -134), UDim2.fromOffset(290, 28)
 		else
-			button.Position, button.Size = UDim2.new(0.5, 0, 1, -90), UDim2.fromOffset(230, 72)
-			info.Position, info.Size = UDim2.new(0.5, 0, 1, -168), UDim2.fromOffset(420, 30)
+			holder.Position, holder.Size = UDim2.new(0.5, 0, 1, -86), UDim2.fromOffset(288, 96)
+			info.Position, info.Size = UDim2.new(0.5, 0, 1, -190), UDim2.fromOffset(420, 50)
 		end
+	end)
+	local function press(down)
+		button.Position = UDim2.fromOffset(0, if down then -1 else -lift)
+	end
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			press(true)
+		end
+	end)
+	button.InputEnded:Connect(function()
+		press(false)
 	end)
 
 	local marker = Burst.Part({ Name = "LandingMarker", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 10, 10), Material = Enum.Material.Neon, Transparency = 0.35 })
@@ -115,7 +141,7 @@ function DropController.Start()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local hauling = root ~= nil and player:GetAttribute("Carrying") == "Safe"
-		button.Visible = hauling
+		holder.Visible = hauling
 		info.Visible = hauling
 		if not hauling then
 			marker.Parent = nil
@@ -133,7 +159,9 @@ function DropController.Start()
 			predictAt = now + PREDICT_EVERY
 			position, fall = predict(root, params)
 			local good = position ~= nil and fall >= Tower.MinSmashFall
-			button.BackgroundColor3 = if good then Theme.Green else Theme.Grey
+			button.BackgroundColor3 = if good then Color3.fromRGB(232, 40, 45) else Color3.fromRGB(112, 72, 78)
+			base.BackgroundColor3 = if good then Color3.fromRGB(135, 16, 28) else Color3.fromRGB(66, 44, 50)
+			button.TextTransparency = if good then 0 else 0.45
 			marker.Parent = if position then workspace else nil
 			if position then
 				marker.CFrame = CFrame.new(position + Vector3.new(0, 0.2, 0)) * FLAT
@@ -144,15 +172,14 @@ function DropController.Start()
 				local best = Tower.Heights[player:GetAttribute("Lift") or 1]
 				local counted = if best then math.min(fall, best + 15 - position.Y) else fall
 				local luck = (luckOf[player:GetAttribute("CarryId")] or 1) * Luck.ForFall(counted) * (workspace:GetAttribute("LuckMultiplier") or 1)
-				info.Text = string.format("%.1fx luck from here", luck)
+				info.Text = string.format("%.1fx LUCK", luck)
 				info.TextColor3 = Theme.Gold
 			else
-				info.Text = if root.Position.Y > Tower.MinSmashFall then "Face over the edge" else "Too low to smash. Take the lift up!"
+				info.Text = if root.Position.Y > Tower.MinSmashFall then "FACE THE EDGE" else "TOO LOW"
 				info.TextColor3 = Theme.White
 			end
 		end
 		local ready = position ~= nil and fall >= Tower.MinSmashFall
-		pulse.Scale = if ready then 1 + 0.04 * math.sin(now * 8) else 1
 		local size = 10 + (if ready then math.sin(now * 6) else 0)
 		marker.Size = Vector3.new(0.4, size, size)
 	end)

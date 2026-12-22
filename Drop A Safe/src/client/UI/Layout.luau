@@ -64,12 +64,12 @@ function Layout.Bind(callback)
 	callback()
 end
 
--- " (F)" on a keyboard, " (B)" on a gamepad, nothing on touch
-function Layout.Hint(key, gamepadButton)
+-- What to print on a key cap: "F" on a keyboard, "B" on a gamepad, nil on touch
+function Layout.Key(key, gamepadButton)
 	if Layout.Touch then
-		return ""
+		return nil
 	end
-	return " (" .. (if Layout.Gamepad then gamepadButton else key) .. ")"
+	return if Layout.Gamepad then gamepadButton else key
 end
 
 pcall(function()

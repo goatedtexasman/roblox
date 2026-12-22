@@ -56,9 +56,9 @@ local function onBonked(velocity, seconds)
 		-- The server squashes the body only when a safe did it
 		local height = humanoid:FindFirstChild("BodyHeightScale")
 		if height and height.Value < 0.5 then
-			Banner.Show("FLATTENED!", Theme.Red, 1.6, "Look out for the red circles")
+			Banner.Stamp("FLATTENED!", Theme.Red, 1.4, "WATCH FOR RED CIRCLES")
 		else
-			Banner.Show("BONK!", Theme.Gold, 1.2)
+			Banner.Stamp("BONK!", Theme.Gold, 0.9)
 		end
 	end)
 

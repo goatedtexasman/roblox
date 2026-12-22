@@ -1,6 +1,8 @@
 -- Builds safe and loot models out of parts. Everything is welded to PrimaryPart.
 local Config = script.Parent.Parent.Config
 local LootConfig = require(Config.Loot)
+local Fonts = require(script.Parent.Fonts)
+local Format = require(script.Parent.Format)
 
 local Models = {}
 
@@ -82,46 +84,75 @@ function Models.Loot(item)
 	return model
 end
 
--- Floating name tag: { {text, color, size}, ... }
-function Models.Label(adornee, lines, height)
+-- Floating words over something: lines are { {text, color}, ... }.
+-- options (all optional): Name, Height above it in studs, Width in studs, MaxDistance, Plate (navy
+-- board behind the words, made to sit on top of a Tag)
+function Models.Label(adornee, lines, options)
+	options = options or {}
+	local width = options.Width or 9
 	local gui = Instance.new("BillboardGui")
-	gui.Name = "Label"
-	gui.Size = UDim2.fromScale(9, 1.2 * #lines)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, height or 3.5, 0)
-	gui.MaxDistance = 130
+	gui.Name = options.Name or "Label"
+	gui.Size = UDim2.fromScale(width, width * 0.133 * #lines)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, options.Height or 3.5, 0)
+	gui.MaxDistance = options.MaxDistance or 130
 	gui.LightInfluence = 0
 	gui.Adornee = adornee
+	if options.Plate then
+		local plate = Instance.new("Frame")
+		plate.Name = "Plate"
+		plate.Size = UDim2.fromScale(1, 1)
+		plate.BackgroundColor3 = Color3.fromRGB(40, 45, 75)
+		plate.BorderSizePixel = 0
+		plate.ZIndex = 0
+		plate.Parent = gui
+	end
 	for i, line in lines do
 		local text = Instance.new("TextLabel")
 		text.Name = "Line" .. i
 		text.BackgroundTransparency = 1
-		text.Size = UDim2.fromScale(1, 1 / #lines)
-		text.Position = UDim2.fromScale(0, (i - 1) / #lines)
-		text.Font = Enum.Font.FredokaOne
+		text.Size = UDim2.fromScale(0.94, 1 / #lines)
+		text.Position = UDim2.fromScale(0.03, (i - 1) / #lines)
+		text.FontFace = Fonts.Title
 		text.TextScaled = true
 		text.Text = line[1]
 		text.TextColor3 = line[2] or Color3.new(1, 1, 1)
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 2
-		stroke.Parent = text
+		if not options.Plate then
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 2
+			stroke.Parent = text
+		end
 		text.Parent = gui
 	end
 	gui.Parent = adornee
 	return gui
 end
 
-function Models.LootLabel(model, item, extra)
-	local Format = require(script.Parent.Format)
-	local rarity = LootConfig.RarityById[item.Rarity]
-	local lines = {
-		{ item.Rarity, rarity.Color },
+-- Loot on the ground: everything, readable from far away
+function Models.LootLabel(model, item)
+	return Models.Label(model.PrimaryPart, {
+		{ string.upper(item.Rarity), LootConfig.RarityById[item.Rarity].Color },
 		{ item.Name },
 		{ Format.Cash(item.Income) .. "/s", Color3.fromRGB(110, 255, 120) },
-	}
-	if extra then
-		table.insert(lines, { extra, Color3.fromRGB(255, 230, 120) })
-	end
-	return Models.Label(model.PrimaryPart, lines, 4)
+	}, { Height = 4 })
+end
+
+-- A solid tag with one short thing on it, readable from far away
+function Models.Tag(adornee, text, color, height, width, maxDistance)
+	local tag = Models.Label(adornee, { { text, Color3.fromRGB(24, 26, 42) } }, { Name = "Tag", Height = height, Width = width, MaxDistance = maxDistance })
+	tag.Size = UDim2.fromScale(width, width * 0.3)
+	local line = tag.Line1
+	line.BackgroundTransparency, line.BackgroundColor3, line.BorderSizePixel = 0, color, 0
+	line.UIStroke:Destroy()
+	line.Size, line.Position = UDim2.fromScale(1, 1), UDim2.new()
+	return tag
+end
+
+-- Loot on a pedestal: a price tag in the rarity's colour, and the name once you stand close.
+-- A full base has ten of these side by side.
+function Models.PedestalLabel(model, item)
+	local color = LootConfig.RarityById[item.Rarity].Color
+	Models.Tag(model.PrimaryPart, Format.Cash(item.Income) .. "/s", color, 3, 4.2, 110)
+	Models.Label(model.PrimaryPart, { { string.upper(item.Rarity), color }, { item.Name } }, { Height = 4.4, Width = 6, MaxDistance = 26, Plate = true })
 end
 
 return Models

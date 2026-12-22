@@ -169,7 +169,7 @@ local function load(player, session)
 			return "Locked"
 		elseif not told then
 			told = true
-			Remotes.Toast:FireClient(player, "Waiting for your last server to finish saving...")
+			Remotes.Toast:FireClient(player, "Waiting for your last server to save")
 		end
 		task.wait(if ok then 3 else 1)
 		if gone[player] or closing then

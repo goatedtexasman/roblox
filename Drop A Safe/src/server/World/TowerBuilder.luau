@@ -318,10 +318,10 @@ local function buildLifts(tower, decor)
 			local shaft = Kit.Cylinder(decor, "LiftBeam", height, 7.5, CFrame.new(x, y + 0.5 + height / 2, z), C(90, 235, 255), M.Neon)
 			shaft.Transparency = 0.86
 		end
-		Models.Label(pad, {
-			{ "LIFT TO FLOOR " .. (i + 1), C(120, 245, 255) },
-			{ if i == 0 then "Free" else "Unlock: " .. Format.Cash(Upgrades.Lift.Cost(i)) },
-		}, 7)
+		Models.Tag(pad, "FLOOR " .. (i + 1), C(120, 245, 255), 6.5, 6, 90)
+		if i > 0 then
+			Models.Label(pad, { { Format.Cash(Upgrades.Lift.Cost(i)) .. " UPGRADE" } }, { Height = 7.75, Width = 6, MaxDistance = 30, Plate = true })
+		end
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "LiftPrompt"
 		prompt.ActionText = "Go up"

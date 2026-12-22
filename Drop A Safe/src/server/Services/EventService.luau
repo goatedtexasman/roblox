@@ -14,7 +14,7 @@ function EventService.Airdrop()
 	local tier = Safes[if rng:NextNumber() < 0.2 then 3 else 2]
 	local angle = rng:NextNumber(0, math.pi * 2)
 	local radius = rng:NextNumber(50, 110)
-	Remotes.Toast:FireAllClients("AIRDROP! A " .. tier.Name .. " is falling. First one there keeps it!", GOLD)
+	Remotes.Toast:FireAllClients("AIRDROP: " .. tier.Name .. ", first one there keeps it", GOLD)
 	Remotes.Sound:FireAllClients("Airdrop")
 	SafeService.Release(tier, CFrame.new(math.sin(angle) * radius, 650, math.cos(angle) * radius), Vector3.zero, nil)
 end

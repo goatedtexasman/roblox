@@ -24,11 +24,12 @@ local function buildStand(yard, decor, tier, x)
 	model:PivotTo(CFrame.new(x, 4.9, z) * CFrame.Angles(0, math.pi, 0))
 	model.PrimaryPart.Anchored = true
 	model.Parent = stand
+	-- The price from across the map, the rest once you walk up
+	Models.Tag(stand, if tier.Cost == 0 then "FREE" else Format.Cash(tier.Cost), tier.Color:Lerp(WHITE, 0.35), 7.6, 6.5, 260)
 	Models.Label(stand, {
-		{ tier.Name, tier.Color:Lerp(Color3.new(1, 1, 1), 0.35) },
-		{ tier.Luck .. "x luck" },
-		{ if tier.Cost == 0 then "FREE" else Format.Cash(tier.Cost), C(110, 255, 120) },
-	}, 9)
+		{ tier.Name, tier.Color:Lerp(WHITE, 0.35) },
+		{ tier.Luck .. "x LUCK" },
+	}, { Height = 9.4, Width = 6.5, MaxDistance = 35, Plate = true })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "SafePrompt"
 	prompt.ActionText = if tier.Cost == 0 then "Grab (free)" else "Buy " .. Format.Cash(tier.Cost)

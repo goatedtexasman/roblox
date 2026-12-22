@@ -44,11 +44,11 @@ function PromptController.Start()
 		for _, plot in plots:GetChildren() do
 			local pad = plot:FindFirstChild("LockPad")
 			local label = pad and pad:FindFirstChild("Label")
-			local line = label and label:FindFirstChild("Line2")
+			local line = label and label:FindFirstChild("Line1")
 			if line then
 				local locked = (plot:GetAttribute("LockedUntil") or 0) - now
 				local ready = (plot:GetAttribute("LockReadyAt") or 0) - now
-				line.Text = if locked > 0 then string.format("Locked: %ds", math.ceil(locked)) elseif ready > 0 then string.format("Ready in %ds", math.ceil(ready)) else "Step here"
+				line.Text = if locked > 0 then string.format("LOCKED %ds", math.ceil(locked)) elseif ready > 0 then string.format("WAIT %ds", math.ceil(ready)) else ""
 			end
 		end
 		task.wait(0.5)

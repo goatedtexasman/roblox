@@ -73,7 +73,7 @@ local function update(state, params, me)
 	shadow.CFrame = CFrame.new(hit.Position + Vector3.new(0, 0.15, 0)) * FLAT
 	if not state.Warned and me and root.AssemblyLinearVelocity.Y < -20 and height > 25 and (me.Position - hit.Position).Magnitude < WARN_RADIUS then
 		state.Warned = true
-		Banner.Show("LOOK UP!", Theme.Red, 0.8)
+		Banner.Stamp("LOOK UP!", Theme.Red, 0.8)
 		Sounds.Cue("LookUp")
 	end
 end

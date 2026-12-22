@@ -21,7 +21,7 @@ function UpgradeService.Buy(player, id)
 	end
 	if DataService.Spend(player, upgrade.Cost(data[id])) then
 		DataService.Set(player, id, data[id] + 1)
-		Remotes.Toast:FireClient(player, upgrade.Name .. " upgraded!", Color3.fromRGB(120, 255, 130))
+		Remotes.Toast:FireClient(player, upgrade.Name .. " upgraded", Color3.fromRGB(120, 255, 130))
 	else
 		Remotes.Toast:FireClient(player, "Not enough cash", Color3.fromRGB(255, 110, 110))
 		Remotes.Sound:FireClient(player, "Error")
@@ -47,7 +47,7 @@ function UpgradeService.Rebirth(player)
 	DataService.Set(player, "Cash", 0)
 	DataService.Set(player, "Rebirths", data.Rebirths + 1)
 	PlotService.Reset(player)
-	Remotes.Toast:FireClient(player, "REBIRTH! Everything now earns more.", Color3.fromRGB(255, 220, 90))
+	Remotes.Toast:FireClient(player, "Everything earns more now", Color3.fromRGB(255, 220, 90))
 end
 
 function UpgradeService.Init()

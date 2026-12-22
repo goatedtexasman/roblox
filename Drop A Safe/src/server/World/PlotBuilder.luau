@@ -162,7 +162,9 @@ local function buildPlot(plots, i)
 	spawn.CanCollide = false
 	spawn.CastShadow = false
 	local lock = Kit.Solid(Kit.Block(plot, "LockPad", V(7, 0.5, 7), frame * CFrame.new(22, 0.7, -17), C(255, 70, 70), M.Neon))
-	Models.Label(lock, { { "LOCK BASE", C(255, 130, 130) }, { "Step here" } }, 5)
+	Kit.Text(lock, Enum.NormalId.Top, "LOCK", WHITE, 30).Rotation = -90 -- reads right as you walk in
+	-- PromptController writes the seconds here while the lock is on or recharging
+	Models.Label(lock, { { "" } }, { Height = 7, Width = 5, MaxDistance = 60 })
 
 	local dome = Kit.Block(plot, "Shield", V(size.X + 2, 16, size.Z + 2), frame * CFrame.new(0, 8, 0), C(80, 190, 255), M.ForceField)
 	dome.Transparency = 1

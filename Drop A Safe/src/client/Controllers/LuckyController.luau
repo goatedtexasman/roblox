@@ -39,7 +39,7 @@ function LuckyController.Start()
 			}):Play()
 			if lucky then
 				local times = workspace:GetAttribute("LuckMultiplier") or 2
-				Banner.Show("LUCKY MINUTE!", Theme.Gold, 2.6, string.format("Every safe is %gx luckier. Get dropping!", times))
+				Banner.Marquee("LUCKY MINUTE", 2.6, string.format("%gx luck on every safe", times))
 				CameraFx.Fov(8)
 				Sounds.Cue("Lucky")
 			else

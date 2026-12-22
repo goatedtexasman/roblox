@@ -120,7 +120,7 @@ local function smash(model, state, position)
 	if owner and #wrecked > 0 then
 		local cash = math.floor(#wrecked * Game.PropCash * luck)
 		DataService.AddCash(owner, cash)
-		Remotes.Toast:FireClient(owner, "Wreckage bonus: " .. Format.Cash(cash), Color3.fromRGB(120, 255, 130))
+		Remotes.Toast:FireClient(owner, "Wreckage: +" .. Format.Cash(cash), Color3.fromRGB(120, 255, 130))
 		Remotes.Sound:FireClient(owner, "Coins")
 	end
 	Remotes.Smashed:FireAllClients({
@@ -140,7 +140,7 @@ local function bonkAlong(model, state, from, to)
 				local away = (root.Position - from) * Vector3.new(1, 0, 1)
 				local push = if away.Magnitude > 0.1 then away.Unit * 45 else Vector3.zero
 				if StunService.Bonk(player, push + Vector3.new(0, 35, 0), true) and state.Owner and state.Owner.Parent then
-					Remotes.Toast:FireClient(state.Owner, "You flattened " .. player.DisplayName .. "!", Color3.fromRGB(255, 220, 90))
+					Remotes.Toast:FireClient(state.Owner, "Flattened " .. player.DisplayName, Color3.fromRGB(255, 220, 90))
 				end
 			end
 		end
@@ -178,7 +178,7 @@ local function step(dt)
 				model:Destroy()
 				SafeService.Rest(state.Tier, position, state.Owner)
 				if state.Owner and state.Owner.Parent then
-					Remotes.Toast:FireClient(state.Owner, "It bounced! Drop it off the edge.", RED)
+					Remotes.Toast:FireClient(state.Owner, "It bounced. Use the edge", RED)
 					Remotes.Sound:FireClient(state.Owner, "Bounce")
 				end
 			end
@@ -218,17 +218,17 @@ function SafeService.Init()
 				return
 			end
 			if not DataService.Get(player) then
-				Remotes.Toast:FireClient(player, "Your save is still loading...", RED)
+				Remotes.Toast:FireClient(player, "Save still loading", RED)
 				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
 			if CarryService.Get(player) then
-				Remotes.Toast:FireClient(player, "Your hands are full!", RED)
+				Remotes.Toast:FireClient(player, "Hands full", RED)
 				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
 			if not DataService.Spend(player, tier.Cost) then
-				Remotes.Toast:FireClient(player, "You need " .. Format.Cash(tier.Cost), RED)
+				Remotes.Toast:FireClient(player, "Need " .. Format.Cash(tier.Cost), RED)
 				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
