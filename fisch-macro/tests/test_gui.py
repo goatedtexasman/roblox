@@ -635,6 +635,102 @@ class TestUpdates(GuiTestBase):
             self.app.update_thread.join(5)
         self.assertEqual(len(n), 1)
 
+    # ----- FischMacro.exe (frozen): the new .exe is swapped in by a script on exit ---------
+    EXE_UPDATED = {"status": "updated", "changed": ["FischMacro.exe"], "restart_required": True,
+                   "message": "Downloaded the new version (v1.1.0)."}
+
+    @contextlib.contextmanager
+    def frozen(self, pending=True, frozen=True):
+        swaps = []
+
+        def fake_swap(relaunch):
+            swaps.append(relaunch)
+            return True
+        with mock.patch.object(gui.paths, "FROZEN", frozen), \
+                mock.patch.object(gui.fisch_update, "swap_on_exit", fake_swap), \
+                mock.patch.object(gui.fisch_update, "pending_update", lambda: pending):
+            yield swaps
+
+    def test_frozen_restart_yes_swaps_and_relaunches(self):
+        with self.frozen() as swaps:
+            calls = self.run_update(self.EXE_UPDATED, answer=True)
+        self.assertEqual(calls["ask"], 1)
+        self.assertEqual(swaps, [True])                 # once: close() doesn't swap again
+        self.assertEqual(calls["popen"], [])            # no python/script relaunch
+        self.assertTrue(self.app._closed)
+
+    def test_frozen_restart_no_swaps_on_close(self):
+        with self.frozen() as swaps:
+            calls = self.run_update(self.EXE_UPDATED, answer=False)
+            self.assertEqual(swaps, [])
+            self.assertFalse(self.app._closed)
+            self.assertIn("next time the app opens", self.log_text())
+            self.app.close()
+        self.assertEqual(swaps, [False])                # swapped in, not reopened
+        self.assertEqual(calls["popen"], [])
+
+    def test_frozen_running_swaps_on_close(self):
+        with self.frozen() as swaps:
+            calls = self.run_update(self.EXE_UPDATED, running=True)
+            self.assertIn("next time the app opens", self.log_text())
+            self.app.close()
+        self.assertEqual(calls["ask"], 0)
+        self.assertEqual(swaps, [False])
+
+    def test_frozen_close_without_pending_update(self):
+        with self.frozen(pending=False) as swaps:
+            self.app.close()
+        self.assertEqual(swaps, [])
+
+    def test_source_close_never_swaps(self):
+        with self.frozen(frozen=False) as swaps:
+            self.app.close()
+        self.assertEqual(swaps, [])
+
+    def test_frozen_swap_error_still_closes(self):
+        def boom(relaunch):
+            raise OSError("no temp folder")
+        with mock.patch.object(gui.paths, "FROZEN", True), \
+                mock.patch.object(gui.fisch_update, "swap_on_exit", boom), \
+                mock.patch.object(gui.fisch_update, "pending_update", lambda: True):
+            self.app.restart()
+        self.assertTrue(self.app._closed)
+
+    def startup_log(self, frozen):
+        """main_gui()'s first log lines, with the window, settings and update check faked."""
+        lines, updates = [], []
+
+        class FakeApp:
+            def __init__(self, root, macro):
+                pass
+
+            def start_update(self, auto=False):
+                updates.append(auto)
+        main.LOG_LISTENERS.append(lines.append)
+        try:
+            with mock.patch.object(gui.paths, "FROZEN", frozen), \
+                    mock.patch.object(gui.fisch_update, "installed_version", lambda: "b" * 40), \
+                    mock.patch.object(gui.Config, "load", lambda *a, **k: self.cfg), \
+                    mock.patch.object(gui, "App", FakeApp), \
+                    mock.patch.object(gui.winput, "init_dpi", lambda: None), \
+                    mock.patch.object(tk.Tk, "deiconify", lambda self: None), \
+                    mock.patch.object(tk.Tk, "mainloop", lambda self, n=0: self.destroy()):
+                self.assertEqual(gui.main_gui(), 0)
+        finally:
+            main.LOG_LISTENERS.remove(lines.append)
+        self.assertEqual(updates, [True])
+        return lines
+
+    def test_startup_logs_exe_version_when_frozen(self):
+        lines = self.startup_log(frozen=True)
+        self.assertTrue(any(ln.endswith("version %s" % gui.fisch_update.VERSION)
+                            for ln in lines), lines)
+        self.assertFalse(any("bbbbbbb" in ln for ln in lines))
+
+    def test_startup_logs_commit_from_source(self):
+        lines = self.startup_log(frozen=False)
+        self.assertTrue(any(ln.endswith("version bbbbbbb") for ln in lines), lines)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

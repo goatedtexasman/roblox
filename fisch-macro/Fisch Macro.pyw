@@ -9,9 +9,12 @@ import sys
 import time
 import traceback
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, "frozen", False):          # FischMacro.exe: settings and log sit next to it
+    HERE = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, HERE)
 LOG = os.path.join(HERE, "macro.log")
-sys.path.insert(0, HERE)
 os.chdir(HERE)
 
 
@@ -45,7 +48,7 @@ def _show_startup_error(msg):
     except OSError:
         pass
     hint = ""
-    if "ModuleNotFoundError" in msg or "ImportError" in msg:
+    if ("ModuleNotFoundError" in msg or "ImportError" in msg) and not getattr(sys, "frozen", False):
         exe = sys.executable  # pythonw.exe prints nothing, so suggest python.exe for pip
         if os.path.basename(exe).lower().startswith("pythonw"):
             exe = os.path.join(os.path.dirname(exe), "python.exe")

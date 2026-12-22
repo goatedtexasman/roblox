@@ -78,6 +78,38 @@ python main.py
 
 The macro pauses by itself when Roblox isn't the active window.
 
+## Share with a friend (FischMacro.exe)
+
+`FischMacro.exe` is the whole app in one file. Your friend doesn't need Python or any other file.
+
+**What your friend does:**
+1. Download `FischMacro.exe` (from the GitHub release, or however you send it).
+2. Put it in its own folder, for example `Documents\Fisch Macro`. Its settings (`config.json`)
+   and log (`macro.log`) are created next to it.
+3. Double-click it. It takes a few seconds to open the first time.
+   - Windows may show **"Windows protected your PC"**, because the file isn't signed. Click
+     **More info** → **Run anyway**. Some antivirus programs also flag one-file apps like this;
+     allow it if you trust where it came from.
+4. In Roblox, equip a rod, then press **F6** (or Start). **F8** stops.
+
+Ban risk: automation can break Roblox's or the game's rules; consider an alt account.
+
+**Building it (you):** once, `py -3.13 -m pip install --user pyinstaller -r requirements.txt`.
+Then in this folder:
+
+```powershell
+./build_exe.ps1
+```
+
+It makes `dist\FischMacro.exe` (about 53 MB) and prints the size. `build\` and `dist\` are not
+committed.
+
+**Publishing a release** (this is what the .exe's auto update looks for):
+1. Bump `VERSION` in `version.py` (for example `1.0.0` → `1.0.1`).
+2. Run `./build_exe.ps1`.
+3. On GitHub: **Releases** → **Draft a new release** → tag `fisch-macro-v<version>` (for example
+   `fisch-macro-v1.0.1`) → attach `dist\FischMacro.exe` → **Publish release**.
+
 ## Updates
 When the app opens it checks GitHub (the `fisch-macro` folder of the `goatedtexasman/roblox`
 repository, branch `feature/fisch-macro`) for a newer version, downloads it and offers to
@@ -86,6 +118,10 @@ automatically when it opens**, or check any time with **Check for updates**. Fro
 `python fisch_update.py` (update now) or `python fisch_update.py --check`.
 
 A folder that is part of a git clone is never overwritten: update it with `git pull`.
+
+**FischMacro.exe** updates from GitHub *releases* instead: it looks for the newest release tagged
+`fisch-macro-v<version>` with a `FischMacro.exe` attached, downloads it next to itself as
+`FischMacro.exe.new`, and swaps it in when the app closes (or right away if you pick Restart).
 
 ## Rods
 
@@ -130,4 +166,6 @@ offline.
 `Fisch Macro.pyw` opens the app · `gui.py` the window · `make_shortcut.ps1` Desktop shortcut ·
 `main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
 `vision.py` tracks fish and bar · `reel.py` hold/release controller · `winput.py` Win32
-input/window · `calibrate.py` manual setup (fallback) · `config.py` settings · `fisch_update.py` auto update.
+input/window · `calibrate.py` manual setup (fallback) · `config.py` settings · `fisch_update.py` auto update ·
+`paths.py` where settings and log go · `version.py` version number · `build_exe.ps1` builds
+`FischMacro.exe` · `assets/fisch.ico` its icon (`assets/make_icon.py` draws it).

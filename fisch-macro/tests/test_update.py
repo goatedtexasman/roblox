@@ -3,14 +3,19 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import fisch_update as fu  # noqa: E402
+import paths  # noqa: E402
 
 SHA = "a" * 40
 
@@ -129,6 +134,238 @@ class UpdaterTest(unittest.TestCase):
         self.assertFalse(real(sub))
         os.makedirs(os.path.join(self.dir, "repo", ".git"))
         self.assertTrue(real(sub))
+
+
+def release(tag, asset="FischMacro.exe", draft=False, prerelease=False, size=None):
+    assets = [{"name": "notes.txt", "browser_download_url": "https://example.invalid/notes"}]
+    if asset:
+        assets.append({"name": asset, "size": size,
+                       "browser_download_url": "https://example.invalid/%s/%s" % (tag, asset)})
+    return {"tag_name": tag, "draft": draft, "prerelease": prerelease, "assets": assets}
+
+
+FAKE_EXE = b"MZ" + b"\0" * 2_000_000
+
+
+class FrozenTest(unittest.TestCase):
+    """FischMacro.exe mode: GitHub releases, faked."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        for target, attr, value in ((paths, "FROZEN", True),
+                                    (paths, "APP_DIR", Path(self.dir)),
+                                    (fu, "VERSION", "1.0.0"),
+                                    (fu, "_get", self.fake_get),
+                                    (fu, "_download", self.fake_download),
+                                    (fu, "is_git_checkout", lambda path=None: True)):
+            p = mock.patch.object(target, attr, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.releases = []
+        self.requests = []
+        self.downloads = []
+        self.payload = FAKE_EXE
+
+    def fake_get(self, url, timeout):
+        self.requests.append(url)
+        if isinstance(self.releases, Exception):
+            raise self.releases
+        return json.dumps(self.releases).encode()
+
+    def fake_download(self, url, dest, timeout):
+        self.downloads.append((url, dest))
+        if isinstance(self.payload, Exception):
+            raise self.payload
+        with open(dest, "wb") as f:
+            f.write(self.payload)
+
+    def test_parse_version(self):
+        self.assertEqual(fu.parse_version("fisch-macro-v1.2.3"), (1, 2, 3))
+        self.assertEqual(fu.parse_version("1.0.0"), (1, 0, 0))
+        self.assertEqual(fu.parse_version("fisch-macro-v1.2"), (1, 2, 0))
+        self.assertEqual(fu.parse_version("fisch-macro-v1.10.0") > (1, 9, 9), True)
+        for bad in ("fisch-macro-vx", "v1.2.3", "fisch-macro-v1.2.3-beta", "", "1..2"):
+            self.assertIsNone(fu.parse_version(bad), bad)
+
+    def test_no_releases_is_current(self):
+        info = fu.check()
+        self.assertEqual(info["status"], "current")
+        self.assertIn("No releases yet", info["message"])
+        self.assertIn("/repos/goatedtexasman/roblox/releases", self.requests[0])
+        self.assertNotIn("/commits/", self.requests[0])    # the git-commit check isn't used
+
+    def test_git_checkout_check_skipped_when_frozen(self):
+        self.releases = [release("fisch-macro-v1.1.0")]
+        self.assertEqual(fu.check()["status"], "available")     # not "git"
+
+    def test_newer_release_available(self):
+        self.releases = [release("fisch-macro-v1.0.0"), release("fisch-macro-v1.1.0"),
+                         release("fisch-macro-v1.0.5")]
+        info = fu.check()
+        self.assertEqual(info["status"], "available")
+        self.assertEqual(info["message"], "Update available: v1.1.0")
+        self.assertEqual(info["url"], "https://example.invalid/fisch-macro-v1.1.0/FischMacro.exe")
+
+    def test_equal_or_older_is_current(self):
+        for tags in (["fisch-macro-v1.0.0"], ["fisch-macro-v0.9.0", "fisch-macro-v1.0"]):
+            self.releases = [release(t) for t in tags]
+            info = fu.check()
+            self.assertEqual(info["status"], "current", tags)
+            self.assertIn("Up to date (v1.0.0)", info["message"])
+
+    def test_other_projects_drafts_prereleases_and_missing_asset_ignored(self):
+        self.releases = [release("v9.0.0"), release("fragile-express-v5.0.0"),
+                         release("fisch-macro-v3.0.0", draft=True),
+                         release("fisch-macro-v2.5.0", prerelease=True),
+                         release("fisch-macro-v2.0.0", asset=None),
+                         release("fisch-macro-v1.9.0", asset="FischMacro.zip"),
+                         release("fisch-macro-vnext"),
+                         release("fisch-macro-v1.0.0")]
+        self.assertEqual(fu.check()["status"], "current")
+        self.releases.append(release("fisch-macro-v1.0.1"))
+        info = fu.check()
+        self.assertEqual(info["status"], "available")
+        self.assertIn("v1.0.1", info["message"])
+
+    def test_network_error_is_offline(self):
+        self.releases = OSError("no network")
+        info = fu.check()
+        self.assertEqual(info["status"], "offline")
+        self.assertEqual(fu.update()["status"], "offline")
+        self.assertEqual(self.downloads, [])
+
+    def test_bad_json_is_offline(self):
+        self.releases = {"message": "API rate limit exceeded"}   # not a list: no releases
+        self.assertEqual(fu.check()["status"], "current")
+
+    def test_update_downloads_pending_exe(self):
+        self.releases = [release("fisch-macro-v1.2.0", size=len(FAKE_EXE))]
+        res = fu.update()
+        self.assertEqual(res["status"], "updated", res)
+        self.assertEqual(res["changed"], ["FischMacro.exe"])
+        self.assertTrue(res["restart_required"])
+        self.assertIn("v1.2.0", res["message"])
+        pending = os.path.join(self.dir, "FischMacro.exe.new")
+        self.assertTrue(fu.pending_update())
+        self.assertEqual(fu.pending_path(), pending)
+        with open(pending, "rb") as f:
+            self.assertEqual(f.read(), FAKE_EXE)
+        self.assertEqual(self.downloads[0][0],
+                         "https://example.invalid/fisch-macro-v1.2.0/FischMacro.exe")
+        self.assertNotEqual(self.downloads[0][1], pending)          # written under a temp name
+        self.assertEqual(sorted(os.listdir(self.dir)), ["FischMacro.exe.new"])
+
+    def check_rejected(self, payload, size=None):
+        self.releases = [release("fisch-macro-v1.2.0", size=size)]
+        self.payload = payload
+        res = fu.update()
+        self.assertEqual(res["status"], "failed")
+        self.assertFalse(fu.pending_update())
+        self.assertEqual(os.listdir(self.dir), [])                  # nothing left behind
+        return res
+
+    def test_rejects_non_exe(self):
+        self.check_rejected(b"<html>" + b"x" * 2_000_000)
+
+    def test_rejects_tiny_download(self):
+        self.check_rejected(b"MZ" + b"\0" * 1000)
+
+    def test_rejects_cut_off_download(self):
+        res = self.check_rejected(FAKE_EXE, size=len(FAKE_EXE) + 10)
+        self.assertIn("cut off", res["message"])
+
+    def test_download_error_fails_cleanly(self):
+        self.check_rejected(OSError("connection reset"))
+
+    def test_failed_download_keeps_earlier_pending(self):
+        pending = os.path.join(self.dir, "FischMacro.exe.new")
+        with open(pending, "wb") as f:
+            f.write(FAKE_EXE)
+        self.releases = [release("fisch-macro-v1.2.0")]
+        self.payload = b"nope"
+        self.assertEqual(fu.update()["status"], "failed")
+        with open(pending, "rb") as f:
+            self.assertEqual(f.read(), FAKE_EXE)
+
+    # ----- swap_on_exit ---------------------------------------------------------------------
+    def test_swap_does_nothing_without_pending_or_when_not_frozen(self):
+        launched = []
+        with mock.patch.object(fu, "_launch_swap", lambda *a, **k: launched.append(a)):
+            self.assertFalse(fu.swap_on_exit(relaunch=True))
+            with open(fu.pending_path(), "wb") as f:
+                f.write(FAKE_EXE)
+            with mock.patch.object(paths, "FROZEN", False):
+                self.assertFalse(fu.swap_on_exit(relaunch=True))
+        self.assertEqual(launched, [])
+
+    def test_swap_launch_arguments(self):
+        with open(fu.pending_path(), "wb") as f:
+            f.write(FAKE_EXE)
+        exe = os.path.join(self.dir, "FischMacro.exe")
+        calls = []
+
+        def fake_popen(cmdline, **kw):
+            calls.append((cmdline, kw))
+        with mock.patch.object(fu.sys, "executable", exe), \
+                mock.patch.object(fu.subprocess, "Popen", fake_popen), \
+                mock.patch.dict(os.environ, {"_PYI_ARCHIVE_FILE": "x", "_MEIPASS2": "y"}):
+            for relaunch in (True, False):
+                self.assertTrue(fu.swap_on_exit(relaunch=relaunch))
+        self.assertEqual(len(calls), 2)
+        for (cmdline, kw), flag in zip(calls, ('"1"', '"0"')):
+            script = cmdline.split('/c ""', 1)[1].split('"', 1)[0]
+            self.assertTrue(script.endswith(".cmd"))
+            self.addCleanup(lambda s=script: os.path.exists(s) and os.remove(s))
+            with open(script, encoding="ascii") as f:
+                self.assertIn('move /y "%NEW%" "%EXE%"', f.read())
+            self.assertIn('"%s" "%s" "FischMacro.exe" %s "%d" "%d"'
+                          % (fu.pending_path(), exe, flag, os.getpid(), os.getppid()), cmdline)
+            self.assertTrue(kw["creationflags"] & subprocess.CREATE_NO_WINDOW)
+            self.assertTrue(kw["close_fds"])
+            self.assertEqual(kw["cwd"], self.dir)
+            env = kw["env"]
+            self.assertEqual(env["PYINSTALLER_RESET_ENVIRONMENT"], "1")
+            self.assertNotIn("_PYI_ARCHIVE_FILE", env)
+            self.assertNotIn("_MEIPASS2", env)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows only")
+    def test_swap_script_really_swaps_after_exit(self):
+        # A real run of the script against dummy files, in a folder with awkward characters,
+        # waiting on a short-lived dummy process (python sleeping 2 s) instead of the app.
+        folder = os.path.join(self.dir, "Fisch Macro (test) & co")
+        os.makedirs(folder)
+        exe = os.path.join(folder, "FischMacro.exe")
+        new = exe + ".new"
+        with open(exe, "w") as f:
+            f.write("old")
+        with open(new, "w") as f:
+            f.write("new")
+        dummy = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"],
+                                 creationflags=subprocess.CREATE_NO_WINDOW)
+        self.addCleanup(dummy.kill)
+        # its real image name (the Microsoft Store python.exe is an alias of python3.X.exe)
+        row = subprocess.run(["tasklist", "/NH", "/FO", "CSV", "/FI", "PID eq %d" % dummy.pid],
+                             capture_output=True, text=True,
+                             creationflags=subprocess.CREATE_NO_WINDOW).stdout
+        image = row.strip().split('","')[0].strip('"')
+        self.assertTrue(image.lower().endswith(".exe"), row)
+        script = fu._write_swap_script()
+        self.addCleanup(lambda: os.path.exists(script) and os.remove(script))
+        start = time.monotonic()
+        proc = fu._launch_swap(script, new, exe, image,
+                               relaunch=False, pids=[dummy.pid, 4], cwd=folder)
+        time.sleep(1.0)
+        self.assertIsNone(dummy.poll())                       # still running...
+        with open(exe) as f:
+            self.assertEqual(f.read(), "old")                 # ...so nothing swapped yet
+        dummy.wait(5)
+        proc.wait(8)
+        self.assertLess(time.monotonic() - start, 10)
+        with open(exe) as f:
+            self.assertEqual(f.read(), "new")
+        self.assertFalse(os.path.exists(new))
+        self.assertFalse(os.path.exists(script))              # the script deleted itself
 
 
 if __name__ == "__main__":

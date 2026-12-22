@@ -18,11 +18,12 @@ from tkinter import messagebox, ttk
 
 import fisch_update
 import main
+import paths
 import shake
 import winput
 from config import Config
 
-LOG_FILE = Path(__file__).with_name("macro.log")
+LOG_FILE = paths.LOG_FILE      # next to FischMacro.exe when built as an .exe
 MAX_LOG_LINES = 1000
 
 STATES = {
@@ -48,6 +49,7 @@ class App:
         self._log_lock = threading.Lock()     # log lines arrive from the macro/hotkey threads
         self._updates: queue.Queue[dict] = queue.Queue()   # results from the update thread
         self.update_thread: threading.Thread | None = None
+        self._swap_scheduled = False          # FischMacro.exe: new .exe swapped in on exit
 
         root.title("Fisch Macro")
         root.minsize(460, 520)
@@ -225,6 +227,15 @@ class App:
 
     def restart(self) -> None:
         """Open a fresh copy of the app (running the new files), then close this one."""
+        if paths.FROZEN:
+            # FischMacro.exe: a script swaps in FischMacro.exe.new once this has exited, then
+            # opens it.
+            try:
+                self._swap_scheduled = fisch_update.swap_on_exit(relaunch=True)
+            except Exception as e:  # noqa: BLE001
+                main.log("Couldn't restart: %s. Open the app again yourself." % e)
+            self.close()
+            return
         script = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else \
             os.path.join(os.path.dirname(os.path.abspath(__file__)), "Fisch Macro.pyw")
         subprocess.Popen([sys.executable, script], cwd=os.path.dirname(script))
@@ -310,6 +321,13 @@ class App:
         self.macro.quit()
         if self.thread is not None:
             self.thread.join(timeout=2.0)
+        if paths.FROZEN and not self._swap_scheduled and fisch_update.pending_update():
+            # A downloaded FischMacro.exe that wasn't restarted into: swap it in once this
+            # has exited, so the next start is the new version.
+            try:
+                self._swap_scheduled = fisch_update.swap_on_exit(relaunch=False)
+            except Exception as e:  # noqa: BLE001
+                main.log("Couldn't install the update: %s" % e)
         if self._on_log in main.LOG_LISTENERS:
             main.LOG_LISTENERS.remove(self._on_log)
         with self._log_lock:
@@ -352,9 +370,12 @@ def main_gui() -> int:
     if "vista" in style.theme_names():
         style.theme_use("vista")
     app = App(root, main.Macro(cfg))
-    ver = fisch_update.installed_version()
-    if ver:
-        main.log("version %s" % ver[:7])
+    if paths.FROZEN:
+        main.log("version %s" % fisch_update.VERSION)
+    else:
+        ver = fisch_update.installed_version()
+        if ver:
+            main.log("version %s" % ver[:7])
     if cfg.auto_update:
         app.start_update(auto=True)
     root.deiconify()

@@ -14,7 +14,7 @@ import json
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-CONFIG_PATH = Path(__file__).with_name("config.json")
+from paths import CONFIG_PATH  # noqa: E402  (next to FischMacro.exe when built as an .exe)
 
 
 @dataclass
