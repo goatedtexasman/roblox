@@ -90,9 +90,11 @@ class App:
         stats = ttk.Frame(self.root)
         stats.pack(fill="x", **pad)
         self.stat_vars = {}
-        for i, (key, label) in enumerate((("casts", "Casts"), ("reels", "Catches"),
-                                          ("shakes", "Shakes"), ("no_bite", "No bite"),
-                                          ("time", "Time"))):
+        # "Catches": reels where the fish stayed in the bar. "Got away": reels where it hardly
+        # ever was (main.py's bad_reels); the game's catch streak starts over at those.
+        for i, (key, label) in enumerate((("casts", "Casts"), ("caught", "Catches"),
+                                          ("bad_reels", "Got away"), ("shakes", "Shakes"),
+                                          ("no_bite", "No bite"), ("time", "Time"))):
             box = ttk.Frame(stats)
             box.grid(row=0, column=i, sticky="nsew", padx=4)
             stats.columnconfigure(i, weight=1)
@@ -304,8 +306,9 @@ class App:
         self.start_btn.configure(text=("Pause  (%s)" if running else "Start  (%s)")
                                  % self.cfg.toggle_key.upper())
         st = self.macro.stats
-        for key in ("casts", "reels", "shakes", "no_bite"):
+        for key in ("casts", "bad_reels", "shakes", "no_bite"):
             self.stat_vars[key].set(str(st.get(key, 0)))
+        self.stat_vars["caught"].set(str(st.get("reels", 0) - st.get("bad_reels", 0)))
         total = self.run_time + ((now - self.run_since) if self.run_since is not None else 0.0)
         self.stat_vars["time"].set("%d:%02d" % (total // 60, total % 60))
 

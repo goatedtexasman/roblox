@@ -210,10 +210,13 @@ class TestStatus(GuiTestBase):
         self.assertTrue(self.pump(1.0, until=lambda: self.app.status.cget("text") == "Reeling"))
 
     def test_stats(self):
-        self.macro.stats.update(casts=7, reels=3, shakes=12, no_bite=2)
+        self.macro.stats.update(casts=7, reels=3, bad_reels=1, shakes=12, no_bite=2)
         self.app._refresh()
-        got = {k: self.app.stat_vars[k].get() for k in ("casts", "reels", "shakes", "no_bite")}
-        self.assertEqual(got, {"casts": "7", "reels": "3", "shakes": "12", "no_bite": "2"})
+        got = {k: self.app.stat_vars[k].get()
+               for k in ("casts", "caught", "bad_reels", "shakes", "no_bite")}
+        # Catches leaves out the reels where the fish got away
+        self.assertEqual(got, {"casts": "7", "caught": "2", "bad_reels": "1", "shakes": "12",
+                               "no_bite": "2"})
 
     def test_timer_counts_only_while_running(self):
         self.app._refresh()

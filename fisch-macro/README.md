@@ -52,7 +52,11 @@ a "Fisch Macro" shortcut to your Desktop.
 The window shows:
 - **Status**: stopped, waiting for Roblox, casting, shaking, reeling.
 - **Start / Stop** buttons. Start switches to Roblox for you.
-- **Stats**: casts, catches, shakes, no bites and run time.
+- **Stats**: casts, catches, fish that got away, shakes, no bites and run time. A reel where
+  the fish was in your bar less than 20% of the time counts as **Got away** (that also
+  restarts the game's catch streak), every other reel as a catch. For each one that got away,
+  pictures of what the macro saw go in the `bad_reels` folder next to `macro.log` (the newest
+  20 are kept): send those if something keeps going wrong.
 - **Settings**: shake mode, reel bar ("White only" or "Any colour", see [Rods](#rods)), cast
   hold, pause after catch, detailed log, keep window on top.
   Changes are saved to `config.json`.
@@ -165,7 +169,7 @@ offline.
 ## Files
 `Fisch Macro.pyw` opens the app · `gui.py` the window · `make_shortcut.ps1` Desktop shortcut ·
 `main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
-`vision.py` tracks fish and bar · `reel.py` hold/release controller · `winput.py` Win32
+`vision.py` tracks fish and bar · `reelshots.py` pictures of reels that went wrong · `reel.py` hold/release controller · `winput.py` Win32
 input/window · `calibrate.py` manual setup (fallback) · `config.py` settings · `fisch_update.py` auto update ·
 `paths.py` where settings and log go · `version.py` version number · `build_exe.ps1` builds
 `FischMacro.exe` · `assets/fisch.ico` its icon (`assets/make_icon.py` draws it).

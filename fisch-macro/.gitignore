@@ -8,3 +8,4 @@ macro.log
 build/
 dist/
 *.spec
+bad_reels/

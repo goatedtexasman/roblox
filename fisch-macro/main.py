@@ -14,7 +14,11 @@ import threading
 import time
 import winsound
 
+import numpy as np
+
 import autodetect
+import paths
+import reelshots
 import shake
 import vision
 import winput
@@ -66,7 +70,9 @@ class Macro:
         self.marker_watch = vision.MarkerWatch()   # are the reel UI's end markers on screen?
         self.ui_present: bool | None = None          # last answer (None: markers unknown)
         self._reel_layout_cache: tuple | None = None
-        self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0}
+        self.last_capture = None                     # what read_reel grabbed last
+        self.recorder = reelshots.ReelRecorder()     # pictures of a reel that goes wrong
+        self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0, "bad_reels": 0}
         self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
         self.focus_on_start = False
         self._shake_seen: list[tuple[int, int, int]] = []   # buttons found in the last look
@@ -143,10 +149,12 @@ class Macro:
         if not markers:
             self.ui_present = None
             img = self.grabber.grab(self.abs_rect(cfg.reel_region))
+            self.last_capture = img
             return vision.analyze_reel(img, cfg)
         # One grab covering the strip and both end markers, then crop the three out of it.
         rect, strip, left, right = self._reel_layout(cfg.reel_region, markers)
         img = self.grabber.grab(self.abs_rect(rect))
+        self.last_capture = img
         ui = self.marker_watch.update(img[left], img[right])
         self.ui_present = ui
         return vision.analyze_reel(img[strip], cfg, ui_present=ui)
@@ -317,6 +325,8 @@ class Macro:
         lost = frames = in_bar = 0
         lost_since: float | None = None
         fish_seen = start
+        self.recorder.reset()
+        self.last_capture = None
         log("reeling")
         try:
             while True:
@@ -326,6 +336,9 @@ class Macro:
                     log("reel timeout")
                     break
                 st = self.read_reel()
+                self.recorder.add(t, self.last_capture)
+                if frames and self.recorder.wants_screen(frames, in_bar):
+                    self._grab_screen()
                 # The end markers were seen in this reel and are gone now: the reel UI has slid
                 # away even if something on the strip still looks like a bar. In full screen the
                 # "You just caught ..." text and the caught fish's model sit right on the strip
@@ -368,8 +381,27 @@ class Macro:
         self.stats["reels"] += 1
         dur = time.perf_counter() - start
         pct = 100.0 * in_bar / frames if frames else 0.0
-        log("reel done in %.1fs (fish in bar %.0f%% of %d frames) | casts=%d reels=%d no-bite=%d"
-            % (dur, pct, frames, self.stats["casts"], self.stats["reels"], self.stats["no_bite"]))
+        bad = reelshots.is_bad(pct, frames)
+        if bad:
+            self.stats["bad_reels"] += 1
+        # reels counts every reel, caught or not; bad = the fish was hardly ever in the bar
+        # (most likely it got away, which resets the game's catch streak).
+        log("reel done in %.1fs (fish in bar %.0f%% of %d frames) | casts=%d reels=%d bad=%d "
+            "no-bite=%d" % (dur, pct, frames, self.stats["casts"], self.stats["reels"],
+                            self.stats["bad_reels"], self.stats["no_bite"]))
+        if bad:
+            saved = self.recorder.save(paths.DATA_DIR / "bad_reels")
+            if saved:
+                log("  fish hardly in the bar: saved %s" % ", ".join(
+                    "bad_reels/" + p.name for p in saved))
+        self.recorder.reset()
+
+    def _grab_screen(self) -> None:
+        """One picture of the whole window for the bad-reel record (~30 ms, once a reel)."""
+        try:
+            self.recorder.screen = self.grabber.grab(self.client)
+        except Exception:  # noqa: BLE001 - a failed picture must not stop the reel
+            self.recorder.screen = np.zeros((1, 1, 3), np.uint8)
 
     # ----- main loop ----------------------------------------------------------------
     def run(self, quit_key_exits: bool = True) -> None:
@@ -421,8 +453,9 @@ class Macro:
             self.release()
             self.state = "stopped"    # quit() mid-cycle would otherwise leave e.g. "reeling"
             watcher.stop()
-            log("stopped | casts=%d reels=%d no-bite=%d"
-                % (self.stats["casts"], self.stats["reels"], self.stats["no_bite"]))
+            log("stopped | casts=%d reels=%d bad=%d no-bite=%d"
+                % (self.stats["casts"], self.stats["reels"], self.stats["bad_reels"],
+                   self.stats["no_bite"]))
 
 
 def _f(v) -> str:
