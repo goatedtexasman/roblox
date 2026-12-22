@@ -18,7 +18,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 
 | Folder | What is in it |
 |---|---|
-| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `World` (map layout), `Game` (everything else). Balance changes only touch this folder. |
+| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Game` (everything else). Balance changes only touch this folder. |
 | `src/shared/Util` | Luck rolls, safe and loot models and their tags, the two fonts, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
@@ -54,6 +54,14 @@ Menus are built like the signs and safes on the map, not like a stock Roblox men
 - Two pieces of code read toast text: `AlertController` ("... is stealing your ...!") and `HudController` ("LUCKY MINUTE!" at the start). Don't reword those starts.
 
 After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/agents`) to roast them.
+
+## How the light should look
+
+Soft, bright cartoon daylight: blue shadows that are never black, strong colours, very little bloom. All numbers are in `Config/Lighting`.
+
+- `World/LightingSetup` puts them on the map: sun and colour grading, a shadow for every solid decoration, a coloured bounce light on each tower floor, a little shine on gold.
+- `Controllers/LightingController` uses cheaper shadows on touch screens and turns the small ones off.
+- Roblox has no global illumination. The bounce lights and the ambient colours stand in for it. Its ambient occlusion only shows at high graphics settings.
 
 ## Change it
 

@@ -25,7 +25,7 @@ function MapBuilder.Build()
 	require(Modules.PlotBuilder).Build(map)
 	require(Modules.PropBuilder).Build(map)
 	require(Modules.SceneryBuilder).Build(map)
-	require(Modules.LightingSetup).Apply()
+	require(Modules.LightingSetup).Apply(map)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "FallbackSpawn"

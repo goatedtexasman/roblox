@@ -8,7 +8,7 @@ local Controllers = script.Parent.Controllers
 for _, name in {
 	"HudController", "ShopController", "DropController", "GuideController", "PromptController", "PromptSignController", -- screens
 	"RevealController", "SmashController", "FallingController", "BonkController", -- safes landing
-	"SoundController", "LootController", "AlertController", "LuckyController",
+	"SoundController", "LootController", "AlertController", "LuckyController", "LightingController",
 } do
 	task.spawn(function()
 		require(Controllers[name]).Start()

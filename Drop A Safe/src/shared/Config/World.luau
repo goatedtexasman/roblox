@@ -1,6 +1,6 @@
 -- Map layout. Raise Version after changing this or MapBuilder so a stale saved map gets rebuilt.
 return {
-	Version = 3,
+	Version = 4,
 	PlotCount = 7, -- the last one is Grandpa's, the NPC base anyone can rob
 	PlotRadius = 190,
 	PlotSize = Vector3.new(62, 1, 46),
