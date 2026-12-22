@@ -152,10 +152,19 @@ def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None) -> n
     "bright" mode (default): any pixel whose brightest channel is at least cfg.bar_min_bright.
     The track is dark and see-through, while the bar is bright in every rod's colours seen so far
     (white, lavender, blue), and some rods change the colour during the reel (Luminescent Oath
-    goes from white to deep blue). "color" mode: within cfg.bar_tol of cfg.bar_color.
+    goes from white to deep blue). "white" mode: only the regular white bar - every channel at
+    least cfg.white_min and the channels close together (so pink sand, blue bars and coloured
+    effects don't count). "color" mode: within cfg.bar_tol of cfg.bar_color.
     """
-    if getattr(cfg, "bar_mode", "bright") == "color":
+    mode = getattr(cfg, "bar_mode", "bright")
+    if mode == "color":
         return _mask_i16(_as_i16(img) if img16 is None else img16, cfg.bar_color, cfg.bar_tol)
+    if mode == "white":
+        # Per-channel minimum/maximum: ~10x faster than img.min(axis=2) on a thin strip.
+        r, g, b = img[:, :, 0], img[:, :, 1], img[:, :, 2]
+        lo = np.minimum(np.minimum(r, g), b)
+        hi = np.maximum(np.maximum(r, g), b)
+        return (lo >= int(cfg.white_min)) & ((hi - lo) <= int(cfg.white_spread))
     lim = int(cfg.bar_min_bright)
     return (img[:, :, 0] >= lim) | (img[:, :, 1] >= lim) | (img[:, :, 2] >= lim)
 

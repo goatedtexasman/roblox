@@ -29,7 +29,7 @@ Everything is found on screen automatically:
 - **Reel bar:** when the reel starts, it finds the two small markers at the ends of the track and
   waits for the bar to stop sliding in. Then it watches a thin strip across the bar. The bar
   counts as "any bright shape on the dark track", so rods that recolor or shrink the bar work
-  too.
+  too. For regular rods you can make it stricter with "White only" (see [Rods](#rods)).
 
 To check reel detection yourself, get into a reel and run `python autodetect.py`. It saves
 `autodetect_result.png` with the watched strip outlined. For a screenshot of shake buttons, run
@@ -53,7 +53,8 @@ The window shows:
 - **Status**: stopped, waiting for Roblox, casting, shaking, reeling.
 - **Start / Stop** buttons. Start switches to Roblox for you.
 - **Stats**: casts, catches, shakes, no bites and run time.
-- **Settings**: shake mode, cast hold, pause after catch, detailed log, keep window on top.
+- **Settings**: shake mode, reel bar ("White only" or "Any colour", see [Rods](#rods)), cast
+  hold, pause after catch, detailed log, keep window on top.
   Changes are saved to `config.json`.
 - **Log**: what the macro is doing. It is also written to `macro.log`.
 
@@ -77,7 +78,20 @@ python main.py
 
 The macro pauses by itself when Roblox isn't the active window.
 
+## Updates
+When the app opens it checks GitHub (the `fisch-macro` folder of the `goatedtexasman/roblox`
+repository, branch `feature/fisch-macro`) for a newer version, downloads it and offers to
+restart. Your settings (`config.json`) and log are kept. Turn it off with **Update
+automatically when it opens**, or check any time with **Check for updates**. From a terminal:
+`python fisch_update.py` (update now) or `python fisch_update.py --check`.
+
+A folder that is part of a git clone is never overwritten: update it with `git pull`.
+
 ## Rods
+
+**Which "Reel bar" setting?** For regular rods pick **White only**: it is stricter and ignores
+coloured effects and bright ground. For rods that recolour the bar (Luminescent Oath, Ruinous
+Oath) pick **Any colour**. If unsure, leave **Any colour**; it works for both.
 
 Checked against a real reel with the **Luminescent Oath** and the Fisch wiki:
 
@@ -99,7 +113,10 @@ using its last known position.
 |---|---|
 | `cast_hold_s` | how long to hold the mouse when casting |
 | `shake_mode` | `"click"` (default) or `"navigation"` |
-| `bar_min_bright` | a pixel at least this bright on any channel is part of the bar (default 170) |
+| `bar_mode` | how the bar is found: `"bright"` (default, any colour), `"white"` (regular white bar only) or `"color"` (`bar_color` from `calibrate.py`) |
+| `bar_min_bright` | bright mode: a pixel at least this bright on any channel is part of the bar (default 170) |
+| `white_min` | white mode: every channel must be at least this (default 200) |
+| `white_spread` | white mode: channels must be within this of each other, so only white/grey counts (default 30) |
 | `track_max_bright` | the empty track is darker than this (default 110); used to tell when the reel UI is gone |
 | `kp`, `kd`, `fish_lead_s` | reel controller: raise `kd` if the bar overshoots the fish, lower it if the bar is too slow to catch up |
 | `post_catch_delay_s` | pause after each catch |
@@ -111,4 +128,4 @@ offline.
 `Fisch Macro.pyw` opens the app · `gui.py` the window · `make_shortcut.ps1` Desktop shortcut ·
 `main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
 `vision.py` tracks fish and bar · `reel.py` hold/release controller · `winput.py` Win32
-input/window · `calibrate.py` manual setup (fallback) · `config.py` settings.
+input/window · `calibrate.py` manual setup (fallback) · `config.py` settings · `fisch_update.py` auto update.

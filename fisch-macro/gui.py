@@ -6,7 +6,9 @@ F6 / F8 still work while Roblox is in front.
 from __future__ import annotations
 
 import math
+import os
 import queue
+import subprocess
 import sys
 import threading
 import time
@@ -14,6 +16,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
 
+import fisch_update
 import main
 import shake
 import winput
@@ -43,6 +46,8 @@ class App:
         self._closed = False
         self._after_id: str | None = None
         self._log_lock = threading.Lock()     # log lines arrive from the macro/hotkey threads
+        self._updates: queue.Queue[dict] = queue.Queue()   # results from the update thread
+        self.update_thread: threading.Thread | None = None
 
         root.title("Fisch Macro")
         root.minsize(460, 520)
@@ -103,18 +108,29 @@ class App:
         ttk.Radiobutton(sets, text="Keyboard (UI navigation)", value="navigation",
                         variable=self.shake_var, command=self._save).grid(row=0, column=2,
                                                                           sticky="w")
+        # Bar: "white" only counts the regular white bar (regular rods); "bright" counts a bar of
+        # any colour (rods like Luminescent Oath that recolour it). "color" (set by calibrate.py)
+        # shows neither option selected until one is picked.
+        self.bar_var = tk.StringVar(self.root, value=cfg.bar_mode)
+        ttk.Label(sets, text="Reel bar:").grid(row=1, column=0, sticky="w", padx=8, pady=4)
+        ttk.Radiobutton(sets, text="White only (regular rods)", value="white",
+                        variable=self.bar_var, command=self._save).grid(row=1, column=1,
+                                                                        sticky="w")
+        ttk.Radiobutton(sets, text="Any colour (special rods)", value="bright",
+                        variable=self.bar_var, command=self._save).grid(row=1, column=2,
+                                                                        sticky="w")
         self.cast_var = tk.StringVar(self.root, value=str(cfg.cast_hold_s))
         self.pause_var = tk.StringVar(self.root, value=str(cfg.post_catch_delay_s))
-        ttk.Label(sets, text="Cast hold (s):").grid(row=1, column=0, sticky="w", padx=8, pady=4)
+        ttk.Label(sets, text="Cast hold (s):").grid(row=2, column=0, sticky="w", padx=8, pady=4)
         ttk.Spinbox(sets, from_=0.1, to=3.0, increment=0.05, width=6, textvariable=self.cast_var
-                    ).grid(row=1, column=1, sticky="w")
-        ttk.Label(sets, text="Pause after catch (s):").grid(row=2, column=0, sticky="w", padx=8,
+                    ).grid(row=2, column=1, sticky="w")
+        ttk.Label(sets, text="Pause after catch (s):").grid(row=3, column=0, sticky="w", padx=8,
                                                             pady=4)
         ttk.Spinbox(sets, from_=0.0, to=10.0, increment=0.1, width=6,
-                    textvariable=self.pause_var).grid(row=2, column=1, sticky="w")
+                    textvariable=self.pause_var).grid(row=3, column=1, sticky="w")
         self.debug_var = tk.BooleanVar(self.root, value=cfg.debug)
         ttk.Checkbutton(sets, text="Detailed log", variable=self.debug_var,
-                        command=self._save).grid(row=3, column=0, columnspan=2, sticky="w",
+                        command=self._save).grid(row=4, column=0, columnspan=2, sticky="w",
                                                  padx=8, pady=4)
         # Traces go on last: _save() reads every variable, so one firing earlier (while the
         # widgets above are created) would hit a missing attribute.
@@ -123,7 +139,14 @@ class App:
         self.top_var = tk.BooleanVar(self.root, value=False)
         ttk.Checkbutton(sets, text="Keep this window on top", variable=self.top_var,
                         command=lambda: self.root.attributes("-topmost", self.top_var.get())
-                        ).grid(row=3, column=2, sticky="w")
+                        ).grid(row=4, column=2, sticky="w")
+        self.auto_update_var = tk.BooleanVar(self.root, value=cfg.auto_update)
+        ttk.Checkbutton(sets, text="Update automatically when it opens",
+                        variable=self.auto_update_var, command=self._save
+                        ).grid(row=5, column=0, columnspan=2, sticky="w", padx=8, pady=4)
+        self.update_btn = ttk.Button(sets, text="Check for updates",
+                                     command=lambda: self.start_update(auto=False))
+        self.update_btn.grid(row=5, column=2, sticky="w")
 
         logf = ttk.LabelFrame(self.root, text="Log")
         logf.pack(fill="both", expand=True, **pad)
@@ -148,7 +171,10 @@ class App:
     def _save(self) -> None:
         cfg = self.cfg
         cfg.shake_mode = self.shake_var.get()
+        if self.bar_var.get() in ("white", "bright"):
+            cfg.bar_mode = self.bar_var.get()
         cfg.debug = bool(self.debug_var.get())
+        cfg.auto_update = bool(self.auto_update_var.get())
         for var, name, lo, hi in ((self.cast_var, "cast_hold_s", 0.1, 3.0),
                                   (self.pause_var, "post_catch_delay_s", 0.0, 10.0)):
             try:
@@ -162,6 +188,47 @@ class App:
             cfg.save()
         except OSError as e:
             self._on_log("could not save settings: %s" % e)
+
+    # ----- updates ----------------------------------------------------------------------
+    def start_update(self, auto: bool = False) -> None:
+        """Check GitHub (and download a newer version) without freezing the window."""
+        if self.update_thread is not None and self.update_thread.is_alive():
+            return
+        self.update_btn.configure(state="disabled", text="Checking…")
+
+        def work():
+            try:
+                res = fisch_update.update(timeout=4 if auto else 8)
+            except Exception as e:  # noqa: BLE001 - never let the check kill the app
+                res = {"status": "failed", "message": "Update failed: %s" % e}
+            res["auto"] = auto
+            self._updates.put(res)
+
+        self.update_thread = threading.Thread(target=work, daemon=True, name="update")
+        self.update_thread.start()
+
+    def _handle_update(self, res: dict) -> None:
+        self.update_btn.configure(state="normal", text="Check for updates")
+        status = res.get("status")
+        if res.get("auto") and status in ("git", "current"):
+            return                         # nothing to say on every opening
+        main.log(res.get("message", "update: %s" % status))
+        if status != "updated" or not res.get("changed"):
+            return
+        if self.macro.running.is_set():
+            main.log("The update is used the next time the app opens.")
+        elif messagebox.askyesno("Fisch Macro", "Updated to a newer version.\n\n"
+                                 "Restart the app now to use it?", parent=self.root):
+            self.restart()
+        else:
+            main.log("The update is used the next time the app opens.")
+
+    def restart(self) -> None:
+        """Open a fresh copy of the app (running the new files), then close this one."""
+        script = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else \
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "Fisch Macro.pyw")
+        subprocess.Popen([sys.executable, script], cwd=os.path.dirname(script))
+        self.close()
 
     def _on_log(self, line: str) -> None:
         # Called from any thread: only queue the line (tkinter is not thread-safe) and write the
@@ -186,6 +253,14 @@ class App:
                 self._after_id = self.root.after(100, self._poll)
 
     def _refresh(self) -> None:
+        # update results (from the update thread)
+        while True:
+            try:
+                self._handle_update(self._updates.get_nowait())
+            except queue.Empty:
+                break
+            if self._closed:
+                return
         # log lines (from any thread) -> text box
         new = []
         while True:
@@ -276,7 +351,12 @@ def main_gui() -> int:
     style = ttk.Style(root)
     if "vista" in style.theme_names():
         style.theme_use("vista")
-    App(root, main.Macro(cfg))
+    app = App(root, main.Macro(cfg))
+    ver = fisch_update.installed_version()
+    if ver:
+        main.log("version %s" % ver[:7])
+    if cfg.auto_update:
+        app.start_update(auto=True)
     root.deiconify()
     root.mainloop()
     return 0

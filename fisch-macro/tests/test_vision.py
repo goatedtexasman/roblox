@@ -269,6 +269,230 @@ def test_bright_no_bar_is_none():
     assert analyze_reel(img, bright_cfg()) is None
 
 
+# ----------------------------------------------------------------------------- white mode
+# Only the regular white bar counts: every channel >= white_min and the channels close together.
+# Colours are measured from real reels.
+
+WHITE = (241, 241, 241)
+WHITE_EDGES = [(220, 224, 231), (206, 213, 224)]     # anti-aliased bar edge next to the fish line
+DARK_TRACK = (17, 11, 17)                            # track over dark ground
+ARROW = (133, 134, 136)                              # grey arrow icons drawn on the bar
+REAL_SHOT = Path(__file__).resolve().parent.parent / "calib_screenshot.png"
+RW, RH = 711, 7                                      # real reel strip size
+
+
+def white_cfg() -> Config:
+    return Config(fish_color=list(FISH), fish_tol=18, min_pixels=3, bar_mode="white")
+
+
+def pink_sand(w: int = RW, h: int = RH, seed: int = 3) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    img = np.empty((h, w, 3), np.uint8)
+    img[..., 0] = rng.integers(175, 201, (h, w))
+    img[..., 1] = rng.integers(127, 161, (h, w))
+    img[..., 2] = rng.integers(168, 201, (h, w))
+    return img
+
+
+def test_white_bar_on_dark_track():
+    for track in (TRACK, DARK_TRACK):
+        img = blank(RW, RH, track)
+        draw_bar(img, 148, 563, top=0, bottom=RH, color=WHITE)
+        draw_fish(img, 420, half=3, top=0, bottom=RH)
+        st = analyze_reel(img, white_cfg())
+        assert st is not None, track
+        assert abs(st.bar_left - 148) <= 1 and abs(st.bar_right - 563) <= 1, (track, st)
+        assert abs(st.fish_x - 420) <= 1, (track, st)
+        assert st.width == RW
+
+
+def test_white_bar_only_no_fish():
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 30, 200, top=0, bottom=RH, color=WHITE)
+    st = analyze_reel(img, white_cfg())
+    assert st is not None and st.fish_x is None
+    assert abs(st.bar_left - 30) <= 1 and abs(st.bar_right - 200) <= 1, st
+
+
+def test_white_fish_overlapping_bar():
+    # Fish line drawn across the full height of the bar: hides those columns completely.
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 148, 563, top=0, bottom=RH, color=WHITE)
+    draw_fish(img, 356, half=3, top=0, bottom=RH)
+    st = analyze_reel(img, white_cfg())
+    assert st is not None
+    assert abs(st.bar_left - 148) <= 1 and abs(st.bar_right - 563) <= 1, st
+    assert abs(st.fish_x - 356) <= 1, st
+    # Fish wider than 8% of the strip, sitting inside the bar: still bridged.
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 100, 600, top=0, bottom=RH, color=WHITE)
+    draw_fish(img, 350, half=35, top=0, bottom=RH)
+    st = analyze_reel(img, white_cfg())
+    assert abs(st.bar_left - 100) <= 1 and abs(st.bar_right - 600) <= 1, st
+    assert abs(st.fish_x - 350) <= 1, st
+
+
+def test_white_antialiased_edges_kept():
+    # The bar columns right next to the fish line are blended toward it; they must still count,
+    # otherwise the bar splits around the fish.
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 148, 563, top=0, bottom=RH, color=WHITE)
+    draw_fish(img, 356, half=3, top=0, bottom=RH)
+    for i, c in enumerate(WHITE_EDGES):
+        img[:, 356 - 4 - i] = c
+        img[:, 356 + 4 + i] = c
+    # ... and the bar's own outer edges are anti-aliased too
+    img[:, 148] = WHITE_EDGES[1]
+    img[:, 563] = WHITE_EDGES[1]
+    from vision import bar_mask
+    m = bar_mask(img, white_cfg())
+    for c in WHITE_EDGES:
+        px = np.array([[c]], np.uint8)
+        assert bar_mask(px, white_cfg())[0, 0], c
+    assert m[:, 148].all() and m[:, 563].all()
+    st = analyze_reel(img, white_cfg())
+    assert st is not None
+    assert abs(st.bar_left - 148) <= 1 and abs(st.bar_right - 563) <= 1, st
+    assert abs(st.fish_x - 356) <= 1, st
+
+
+def test_white_pink_sand_not_bar():
+    # Pink sand showing through (or filling the strip as the UI fades) is bright but not white.
+    img = pink_sand()
+    assert analyze_reel(img, white_cfg()) is None
+    from vision import bar_mask
+    assert not bar_mask(img, white_cfg()).any()
+    # Bright mode would call the whole strip bar-coloured (then reject it by the 95% rule).
+    assert bar_mask(img, bright_cfg()).mean() > 0.9
+
+
+def test_white_bar_over_sand_track():
+    # Track over pink sand: translucent dark track lets the sand tint through.
+    img = blank(RW, RH, TRACK)
+    img[:, :60] = pink_sand(60, RH)            # sand-coloured specks at one end: not the bar
+    draw_bar(img, 300, 450, top=0, bottom=RH, color=WHITE)
+    draw_fish(img, 380, half=3, top=0, bottom=RH)
+    st = analyze_reel(img, white_cfg())
+    assert st is not None
+    assert abs(st.bar_left - 300) <= 1 and abs(st.bar_right - 450) <= 1, st
+
+
+def test_white_coloured_bar_not_detected():
+    # Lavender / blue bars (Luminescent Oath) are ignored in white mode, found in bright mode.
+    for color in BAR_COLORS[1:]:
+        img = blank(RW, RH, TRACK)
+        draw_bar(img, 200, 400, top=0, bottom=RH, color=color)
+        assert analyze_reel(img, white_cfg()) is None, color
+        st = analyze_reel(img, bright_cfg())
+        assert st is not None, color
+        assert abs(st.bar_left - 200) <= 1 and abs(st.bar_right - 400) <= 1, (color, st)
+    # The navy slash isn't white either.
+    img = blank(RW, RH, TRACK)
+    img[:, 200:260] = SLASH
+    assert analyze_reel(img, white_cfg()) is None
+
+
+def test_white_arrow_icon_gap_bridged():
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 148, 563, top=0, bottom=RH, color=WHITE)
+    img[:, 170:190] = ARROW                   # grey arrows cover the full strip height
+    img[:, 520:540] = ARROW
+    draw_fish(img, 356, half=3, top=0, bottom=RH)
+    st = analyze_reel(img, white_cfg())
+    assert st is not None
+    assert abs(st.bar_left - 148) <= 1 and abs(st.bar_right - 563) <= 1, st
+    assert abs(st.fish_x - 356) <= 1, st
+
+
+def test_white_snowy_background_is_none():
+    # Very bright, near-white ground right across the strip (e.g. snow once the UI fades).
+    rng = np.random.default_rng(5)
+    img = rng.integers(228, 256, size=(RH, RW, 3)).astype(np.uint8)
+    img[..., 2] = np.maximum(img[..., 0], img[..., 1])     # keep it grey-white
+    assert analyze_reel(img, white_cfg()) is None
+    img = blank(RW, RH, WHITE)
+    assert analyze_reel(img, white_cfg()) is None
+    draw_fish(img, 356, half=3, top=0, bottom=RH)          # even with something fish-coloured
+    assert analyze_reel(img, white_cfg()) is None
+
+
+def test_white_no_bar_is_none():
+    img = blank(RW, RH, TRACK)
+    draw_fish(img, 50, half=3, top=0, bottom=RH)
+    assert analyze_reel(img, white_cfg()) is None
+    assert analyze_reel(blank(RW, RH, TRACK), white_cfg()) is None
+
+
+def test_white_thresholds_from_config():
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 200, 400, top=0, bottom=RH, color=(190, 190, 190))   # dim grey-white bar
+    assert analyze_reel(img, white_cfg()) is None
+    cfg = white_cfg()
+    cfg.white_min = 180
+    st = analyze_reel(img, cfg)
+    assert st is not None and abs(st.bar_left - 200) <= 1 and abs(st.bar_right - 400) <= 1
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 200, 400, top=0, bottom=RH, color=(211, 207, 241))  # spread 34
+    cfg = white_cfg()
+    cfg.white_spread = 40
+    assert analyze_reel(img, cfg) is not None
+    cfg.white_spread = 30
+    assert analyze_reel(img, cfg) is None
+
+
+def test_white_mask_matches_definition():
+    # Every channel >= white_min and max - min <= white_spread, on random pixels.
+    from vision import bar_mask
+    rng = np.random.default_rng(11)
+    img = rng.integers(150, 256, size=(40, 300, 3)).astype(np.uint8)
+    cfg = white_cfg()
+    lo, hi = img.min(axis=2).astype(int), img.max(axis=2).astype(int)
+    want = (lo >= cfg.white_min) & (hi - lo <= cfg.white_spread)
+    got = bar_mask(img, cfg)
+    assert got.dtype == bool and got.shape == (40, 300)
+    assert want.any() and not want.all()
+    assert np.array_equal(got, want)
+    # boundaries
+    px = np.array([[[200, 200, 200], [199, 230, 230], [200, 230, 230], [200, 231, 215]]], np.uint8)
+    assert bar_mask(px, cfg).tolist() == [[True, False, True, False]]
+
+
+def test_white_real_screenshot():
+    if not REAL_SHOT.exists():
+        print("SKIP test_white_real_screenshot: calib_screenshot.png missing")
+        return
+    import autodetect
+    from PIL import Image
+    img = np.asarray(Image.open(REAL_SHOT).convert("RGB"))
+    geom = autodetect.detect_reel_ui(img)
+    assert geom is not None
+    cfg = white_cfg()
+    autodetect.apply(cfg, geom)
+    x, y, w, h = geom.region
+    st = analyze_reel(img[y:y + h, x:x + w], cfg)
+    assert st is not None
+    assert abs(st.bar_left - 148) <= 2 and abs(st.bar_right - 563) <= 2, st
+    assert st.fish_x is not None and abs(st.fish_x - 356) <= 2, st
+    print(f"\nreal screenshot (white mode): fish={st.fish_x:.1f} bar={st.bar_left:.0f}..{st.bar_right:.0f}")
+
+
+def test_white_timing():
+    cfg = white_cfg()
+    img = blank(RW, RH, TRACK)
+    draw_bar(img, 148, 563, top=0, bottom=RH, color=WHITE)
+    img[:, 170:190] = ARROW
+    draw_fish(img, 356, half=3, top=0, bottom=RH)
+    for _ in range(50):
+        analyze_reel(img, cfg)
+    n = 2000
+    t0 = time.perf_counter()
+    for _ in range(n):
+        analyze_reel(img, cfg)
+    ms = (time.perf_counter() - t0) * 1000 / n
+    print(f"\nanalyze_reel white mode 711x7: {ms:.3f} ms/call")
+    assert ms < 1.0
+
+
 # ----------------------------------------------------------------------------- runner
 
 if __name__ == "__main__":

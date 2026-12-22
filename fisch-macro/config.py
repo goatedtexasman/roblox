@@ -49,9 +49,15 @@ class Config:
     reel_region: list[int] | None = None    # thin strip covering the reel bar
     fish_color: list[int] = field(default_factory=lambda: [67, 75, 91])
     fish_tol: int = 18
-    # How the player bar is recognised. "bright" (default) works for any bar colour, including rods
-    # that recolour it mid-reel; "color" uses bar_color / bar_tol (as saved by calibrate.py).
+    # How the player bar is recognised (bar_mode):
+    #   "bright" (default): any bright shape on the dark track (bar_min_bright). Pick this for rods
+    #            that recolour or shrink the bar, e.g. Luminescent Oath. Also works for regular rods.
+    #   "white":  only the regular white bar (white_min / white_spread). Pick this for regular rods:
+    #            fewer false positives from coloured effects and bright ground.
+    #   "color":  bar_color / bar_tol, as saved by calibrate.py (manual fallback).
     bar_mode: str = "bright"
+    white_min: int = 200            # white mode: every channel at least this ...
+    white_spread: int = 30          # ... and channels within this of each other (grey/white)
     bar_min_bright: int = 170       # brightest channel at least this => bar pixel
     track_max_bright: int = 110     # the empty track is darker than this (checked in bright mode)
     bar_color: list[int] = field(default_factory=lambda: [240, 240, 240])
@@ -72,6 +78,7 @@ class Config:
     post_catch_delay_s: float = 1.8
     require_focus: bool = True      # pause automatically when Roblox is not the foreground window
     debug: bool = False
+    auto_update: bool = True        # the window app checks GitHub for a newer version on opening
 
     @classmethod
     def load(cls, path: Path = CONFIG_PATH) -> "Config":

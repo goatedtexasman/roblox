@@ -63,6 +63,7 @@ def widget_with_text(root, cls, prefix):
 
 class GuiTestBase(unittest.TestCase):
     start_thread = False
+    cfg_extra: dict = {}                   # extra Config fields for a test class
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="fisch_gui_test_"))
@@ -89,7 +90,7 @@ class GuiTestBase(unittest.TestCase):
 
         self.listeners_before = list(main.LOG_LISTENERS)
         self.cfg = Config(cast_hold_s=0.95, post_catch_delay_s=1.8, shake_mode="click",
-                          debug=False)
+                          debug=False, **self.cfg_extra)
         self.saves = 0
 
         def fake_save(*_a, **_k):
@@ -337,6 +338,101 @@ class TestSettings(GuiTestBase):
         self.assertTrue(self.pump(1.0, until=lambda: "could not save settings" in self.log_text()))
 
 
+class BarRadioMixin:
+    WHITE_TEXT = "White only"
+    BRIGHT_TEXT = "Any colour"
+
+    def radios(self):
+        return (widget_with_text(self.root, ttk.Radiobutton, self.WHITE_TEXT),
+                widget_with_text(self.root, ttk.Radiobutton, self.BRIGHT_TEXT))
+
+    def selected(self):
+        self.root.update()
+        white, bright = self.radios()
+        return [name for name, w in (("white", white), ("bright", bright))
+                if w.instate(["selected"])]
+
+
+class TestBarRadioDefault(BarRadioMixin, GuiTestBase):
+    # Config() default is "bright".
+
+    def test_reflects_config_at_startup(self):
+        self.assertEqual(self.cfg.bar_mode, "bright")
+        self.assertEqual(self.app.bar_var.get(), "bright")
+        self.assertEqual(self.selected(), ["bright"])
+        self.assertEqual(self.saves, 0)
+
+    def test_values(self):
+        white, bright = self.radios()
+        self.assertEqual(str(white.cget("value")), "white")
+        self.assertEqual(str(bright.cget("value")), "bright")
+        self.assertEqual(str(white.cget("variable")), str(self.app.bar_var))
+        self.assertEqual(str(bright.cget("variable")), str(self.app.bar_var))
+
+    def test_select_each_saves_once(self):
+        white, bright = self.radios()
+        for widget, mode in ((white, "white"), (bright, "bright"), (white, "white")):
+            with self.subTest(mode=mode):
+                saves = self.saves
+                widget.invoke()
+                self.root.update()
+                self.assertEqual(self.cfg.bar_mode, mode)
+                self.assertEqual(self.saves, saves + 1, "one click should save once")
+                self.assertEqual(self.selected(), [mode])
+
+    def test_other_settings_keep_bar_mode(self):
+        self.radios()[0].invoke()
+        widget_with_text(self.root, ttk.Radiobutton, "Keyboard").invoke()
+        self.app.cast_var.set("1.3")
+        self.assertEqual(self.cfg.bar_mode, "white")
+        self.assertEqual(self.cfg.shake_mode, "navigation")
+
+
+class TestBarRadioWhiteAtStartup(BarRadioMixin, GuiTestBase):
+    cfg_extra = {"bar_mode": "white"}
+
+    def test_reflects_config_at_startup(self):
+        self.assertEqual(self.app.bar_var.get(), "white")
+        self.assertEqual(self.selected(), ["white"])
+        self.pump(0.1)
+        self.assertEqual(self.saves, 0)
+        self.assertEqual(self.cfg.bar_mode, "white")
+
+    def test_switch_to_bright(self):
+        self.radios()[1].invoke()
+        self.assertEqual(self.cfg.bar_mode, "bright")
+        self.assertEqual(self.saves, 1)
+
+
+class TestBarRadioColorAtStartup(BarRadioMixin, GuiTestBase):
+    # calibrate.py can leave bar_mode = "color": neither radio is selected and saving other
+    # settings must not quietly switch the macro to another mode.
+    cfg_extra = {"bar_mode": "color"}
+
+    def test_nothing_selected(self):
+        self.assertEqual(self.selected(), [])
+        self.assertEqual(self.cfg.bar_mode, "color")
+        white, bright = self.radios()
+        for w in (white, bright):
+            self.assertFalse(w.instate(["alternate"]), "should look unselected, not tri-state")
+
+    def test_other_controls_keep_color(self):
+        widget_with_text(self.root, ttk.Radiobutton, "Keyboard").invoke()
+        widget_with_text(self.root, ttk.Checkbutton, "Detailed log").invoke()
+        self.app.cast_var.set("1.4")
+        self.app.pause_var.set("2.5")
+        self.root.update()
+        self.assertGreaterEqual(self.saves, 4)
+        self.assertEqual(self.cfg.bar_mode, "color")
+        self.assertEqual(self.selected(), [])
+
+    def test_picking_one_replaces_color(self):
+        self.radios()[0].invoke()
+        self.assertEqual(self.cfg.bar_mode, "white")
+        self.assertEqual(self.saves, 1)
+        self.assertEqual(self.selected(), ["white"])
+
+
 class TestMacroThread(GuiTestBase):
     start_thread = True
 
@@ -436,6 +532,108 @@ class TestLogFile(GuiTestBase):
                     root.destroy()
                 except tk.TclError:
                     pass
+
+
+class TestUpdates(GuiTestBase):
+    """The update checkbox and button. GitHub, the restart and the dialog are all faked."""
+
+    def run_update(self, result, auto=False, answer=False, running=False):
+        calls = {"update": 0, "ask": 0, "popen": []}
+
+        def fake_update(timeout=5):
+            calls["update"] += 1
+            if isinstance(result, Exception):
+                raise result
+            return dict(result)
+
+        def fake_ask(*a, **k):
+            calls["ask"] += 1
+            return answer
+
+        if running:
+            self.macro.running.set()
+        with mock.patch.object(gui.fisch_update, "update", fake_update), \
+                mock.patch.object(gui.messagebox, "askyesno", fake_ask), \
+                mock.patch.object(gui.subprocess, "Popen",
+                                  lambda *a, **k: calls["popen"].append(a)):
+            self.app.start_update(auto=auto)
+            self.assertEqual(str(self.app.update_btn.cget("state")), "disabled")
+            self.app.update_thread.join(5)
+            self.pump(0.3, until=lambda: self.app._closed or
+                      str(self.app.update_btn.cget("state")) == "normal")
+        self.macro.running.clear()
+        return calls
+
+    def log_text(self):
+        if self.app._closed:
+            return ""
+        self.app._refresh()
+        return self.app.log.get("1.0", "end")
+
+    def test_checkbox_saves(self):
+        self.assertTrue(self.app.auto_update_var.get())
+        self.app.auto_update_var.set(False)
+        self.app._save()
+        self.assertFalse(self.cfg.auto_update)
+
+    def test_manual_check_current_is_logged(self):
+        calls = self.run_update({"status": "current", "message": "Up to date (abc1234)."})
+        self.assertEqual(calls["update"], 1)
+        self.assertIn("Up to date", self.log_text())
+        self.assertEqual(str(self.app.update_btn.cget("state")), "normal")
+
+    def test_auto_check_quiet_when_nothing_new(self):
+        for status in ("current", "git"):
+            self.run_update({"status": status, "message": "msg-" + status}, auto=True)
+            self.assertNotIn("msg-" + status, self.log_text())
+
+    def test_auto_check_reports_offline(self):
+        self.run_update({"status": "offline", "message": "Couldn't check for updates (URLError)."},
+                        auto=True)
+        self.assertIn("Couldn't check", self.log_text())
+
+    def test_exception_in_update_does_not_break_app(self):
+        self.run_update(RuntimeError("boom"))
+        self.assertIn("Update failed: boom", self.log_text())
+        self.assertFalse(self.app._closed)
+
+    def test_updated_restart_yes(self):
+        calls = self.run_update({"status": "updated", "changed": ["gui.py"],
+                                 "message": "Updated to abc1234: gui.py"}, answer=True)
+        self.assertEqual(calls["ask"], 1)
+        self.assertEqual(len(calls["popen"]), 1)
+        self.assertTrue(self.app._closed)
+
+    def test_updated_restart_no(self):
+        calls = self.run_update({"status": "updated", "changed": ["gui.py"],
+                                 "message": "Updated to abc1234: gui.py"}, answer=False)
+        self.assertEqual(calls["popen"], [])
+        self.assertFalse(self.app._closed)
+        self.assertIn("next time the app opens", self.log_text())
+
+    def test_updated_while_running_does_not_ask(self):
+        calls = self.run_update({"status": "updated", "changed": ["gui.py"],
+                                 "message": "Updated to abc1234: gui.py"}, running=True)
+        self.assertEqual(calls["ask"], 0)
+        self.assertEqual(calls["popen"], [])
+        self.assertIn("next time the app opens", self.log_text())
+
+    def test_second_click_while_checking_is_ignored(self):
+        import threading
+        gate = threading.Event()
+        n = []
+
+        def slow_update(timeout=5):
+            n.append(1)
+            gate.wait(5)
+            return {"status": "current", "message": "ok"}
+
+        with mock.patch.object(gui.fisch_update, "update", slow_update):
+            self.app.start_update()
+            self.app.start_update()
+            gate.set()
+            self.app.update_thread.join(5)
+        self.assertEqual(len(n), 1)
 
 
 if __name__ == "__main__":
