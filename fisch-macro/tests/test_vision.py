@@ -805,6 +805,52 @@ def test_red_bar_real_screenshot():
         assert abs(st.fish_x - 245) <= 1, st
 
 
+def test_wood_ground_is_not_red_bar():
+    # After the catch the UI fades and brown wood / dirt shows through the strip. Measured from
+    # the user's screenshot: (72,52,38), (72,38,24), (69,35,21) - close to the red bar colour.
+    rng = np.random.default_rng(5)
+    base = np.array([[72, 52, 38], [72, 38, 24], [69, 35, 21], [58, 30, 20], [56, 41, 31]])
+    img = base[rng.integers(0, len(base), size=(RH, RW))] + rng.integers(-3, 4, size=(RH, RW, 3))
+    img = np.clip(img, 0, 255).astype(np.uint8)
+    for cfg in (white_cfg(), Config(fish_color=list(FISH), bar_mode="bright")):
+        assert analyze_reel(img, cfg) is None, cfg.bar_mode
+        assert analyze_reel(img, cfg, ui_present=None) is None
+
+
+def test_wood_in_real_screenshot_is_not_red_bar():
+    from pathlib import Path
+    from PIL import Image
+    shot = Path(__file__).resolve().parent / "data" / "red_bar.png"
+    if not shot.exists():
+        print("  SKIP red_bar.png missing")
+        return
+    im = np.asarray(Image.open(shot).convert("RGB"))
+    for y in list(range(0, 97)) + list(range(146, 236)):     # wood/dirt, above and below the UI
+        for mode in ("white", "bright"):
+            with_red = analyze_reel(im[y:y + 7, 0:445], Config(bar_mode=mode))
+            without = analyze_reel(im[y:y + 7, 0:445], Config(bar_mode=mode, extra_bar_colors=[]))
+            assert with_red == without, (y, mode, with_red)
+
+
+def test_red_ignored_once_markers_gone():
+    img = blank(RW, RH, DARK_TRACK)
+    draw_bar(img, 0, 158, top=0, bottom=RH, color=RED_BAR)
+    draw_fish(img, 245, half=3, top=0, bottom=RH)
+    assert analyze_reel(img, white_cfg(), ui_present=True) is not None
+    assert analyze_reel(img, white_cfg(), ui_present=None) is not None
+    assert analyze_reel(img, white_cfg(), ui_present=False) is None
+
+
+def test_old_saved_red_tolerance_is_ignored():
+    import json, tempfile
+    from pathlib import Path
+    d = Path(tempfile.mkdtemp())
+    p = d / "config.json"
+    p.write_text(json.dumps({"bar_mode": "white", "extra_bar_tol": 16}), encoding="utf-8")
+    cfg = Config.load(p)
+    assert cfg.extra_bar_tolerance == 8 and cfg.bar_mode == "white"
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

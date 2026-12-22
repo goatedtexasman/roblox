@@ -156,7 +156,8 @@ def _find_bar(bar_cols: np.ndarray, width: int,
     return float(best[0]), float(best[1])
 
 
-def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None) -> np.ndarray:
+def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None,
+             extra: bool = True) -> np.ndarray:
     """Pixels that belong to the player bar.
 
     "bright" mode (default): any pixel whose brightest channel is at least cfg.bar_min_bright.
@@ -166,7 +167,8 @@ def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None) -> n
     least cfg.white_min and the channels close together (so pink sand, blue bars and coloured
     effects don't count). "color" mode: within cfg.bar_tol of cfg.bar_color.
 
-    In every mode, cfg.extra_bar_colors (within cfg.extra_bar_tol) count too: the bar turns dark
+    In every mode (unless extra=False), cfg.extra_bar_colors (within cfg.extra_bar_tolerance)
+    count too: the bar turns dark
     red (82,40,38) while the fish is outside it, which is neither bright nor white.
     """
     mode = getattr(cfg, "bar_mode", "bright")
@@ -182,11 +184,11 @@ def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None) -> n
     else:
         lim = int(cfg.bar_min_bright)
         mask = (img[:, :, 0] >= lim) | (img[:, :, 1] >= lim) | (img[:, :, 2] >= lim)
-    extra = getattr(cfg, "extra_bar_colors", None)
-    if extra:
+    colors = getattr(cfg, "extra_bar_colors", None) if extra else None
+    if colors:
         img16 = _as_i16(img) if img16 is None else img16
-        for rgb in extra:
-            mask |= _mask_i16(img16, rgb, int(cfg.extra_bar_tol))
+        for rgb in colors:
+            mask |= _mask_i16(img16, rgb, int(cfg.extra_bar_tolerance))
     return mask
 
 
@@ -206,7 +208,10 @@ def analyze_reel(img: np.ndarray, cfg: Config,
     img16 = _as_i16(img)
     fish_mask = _mask_i16(img16, cfg.fish_color, cfg.fish_tol)
     fish_cols = np.count_nonzero(fish_mask, axis=0) >= min_px
-    bar_count = np.count_nonzero(bar_mask(img, cfg, img16) & ~fish_mask, axis=0)
+    # Once the end markers are known to be gone, the extra (dark red) colours no longer count:
+    # brown ground behind a faded UI is close to them.
+    bar_count = np.count_nonzero(bar_mask(img, cfg, img16, extra=ui_present is not False)
+                                 & ~fish_mask, axis=0)
     bar_cols = bar_count >= min_px
 
     fish_x, fish_run = _find_fish(fish_cols, w)
