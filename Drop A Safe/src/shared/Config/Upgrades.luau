@@ -1,5 +1,5 @@
 -- Upgrades sold in the shop. Cost(level) is the price of going from level to level + 1.
-local LIFT_COSTS = { 1_800, 35_000, 110_000, 300_000, 700_000, 2_000_000 }
+local LIFT_COSTS = { 1_800, 12_000, 60_000, 220_000, 700_000, 2_000_000 }
 
 return {
 	Order = { "Lift", "Strength", "Slots" },
@@ -19,7 +19,9 @@ return {
 		Cost = function(level) return math.floor(700 * 4 ^ (level - 4)) end,
 	},
 	Rebirth = {
-		Cost = function(rebirths) return 16_000_000 * 2.5 ^ rebirths end,
+		-- The first one comes after about 12 minutes, so new players reach it in one visit.
+		-- Each one after that takes longer than the last.
+		Cost = function(rebirths) return 120_000 * 3 ^ rebirths end,
 		IncomeBonus = 0.5, -- +50% income per rebirth
 	},
 }

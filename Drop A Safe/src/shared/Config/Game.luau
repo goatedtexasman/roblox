@@ -39,7 +39,7 @@ return {
 	-- Saving
 	DataStoreName = "DropASafe_v1",
 	AutosaveSeconds = 90,
-	OfflineShare = 0.1, -- 8 hours away = 48 minutes of income, about half a rebirth
+	OfflineShare = 0.1, -- 8 hours away = 48 minutes of income, often enough for an early rebirth
 	OfflineMaxHours = 8,
 
 	-- Leaderboard

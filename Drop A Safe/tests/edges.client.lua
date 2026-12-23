@@ -23,7 +23,7 @@ local function waitFor(seconds, condition)
 end
 local function go(position, facing)
 	player.Character:PivotTo(CFrame.lookAt(position, position + (facing or Vector3.new(0, 0, -1))))
-	task.wait(0.3)
+	task.wait(0.7) -- the server ignores a prompt until it has seen the teleport
 end
 local function use(prompt)
 	prompt:InputHoldBegin()
