@@ -77,7 +77,7 @@ i.ball(tuple(HEAD[1] * 2), HEAD[0], "pink")
 
 # Stub legs with darker trotters, all flat on the ground
 for x, y in ((-0.64, -0.5), (0.64, -0.5), (-0.66, 1.0), (0.66, 1.0)):
-    i.lathe([(0, 0), (0.37, 0), (0.43, 0.08), (0.4, 0.32), (0.3, 0.34)], (x, y, 0), "rose", sides=10, smooth=50)
+    i.lathe([(0, 0), (0.38, 0), (0.44, 0.1), (0.36, 0.38)], (x, y, 0), "rose", sides=10, smooth=50)
     i.lathe([(0.35, 0.28), (0.37, 0.65), (0.2, 1.0)], (x, y, 0), "pink", sides=10, smooth=70)
 
 # Snout
@@ -98,16 +98,17 @@ def on_head(x, z, out):
     return x, c.y - r.y * math.sqrt(max(0, 1 - (x / r.x) ** 2 - ((z - c.z) / r.z) ** 2)) - out, z
 
 
-i.tube([on_head(-0.94, 2.66, 0.05), on_head(-0.55, 2.76, 0.16), on_head(-0.16, 2.6, 0.12)], [0.08, 0.13, 0.1], color="darkred", sides=6, steps=2)
-i.tube([on_head(0.2, 2.78, 0.08), on_head(0.58, 2.97, 0.1), on_head(0.94, 2.76, 0.05)], [0.1, 0.13, 0.08], color="darkred", sides=6, steps=2)
+i.tube([on_head(-0.96, 2.58, 0.05), on_head(-0.55, 2.73, 0.16), on_head(-0.14, 2.7, 0.1)], [0.08, 0.13, 0.1], color="darkred", sides=5, steps=2)
+i.tube([on_head(0.2, 2.78, 0.08), on_head(0.58, 2.97, 0.1), on_head(0.94, 2.76, 0.05)], [0.1, 0.13, 0.08], color="darkred", sides=5, steps=2)
 
 # Lopsided grin with a gold tooth
 grin = [(-0.62, 0.0, 0.05), (-0.45, -0.12, 0.02), (-0.2, -0.22, -0.02), (0.1, -0.27, -0.02), (0.38, -0.23, 0.05),
         (0.64, -0.06, 0.2), (0.86, 0.2, 0.38), (0.94, 0.38, 0.45)]
+grin = [(-u, lo, hi) for u, lo, hi in reversed(grin)]      # the high corner is on its right cheek
 MOUTH = (0, -1, -0.42)
 sticker(HEAD, MOUTH, grin, "plum", 0.04, rows=1)
 sticker(HEAD, MOUTH, [(u, hi - 0.13, hi - 0.02) for u, lo, hi in grin[1:7]], "white", 0.06, rows=1, shade=False)
-sticker(HEAD, MOUTH, [(0.4, -0.09, 0.05), (0.6, 0.03, 0.17)], "gold", 0.1, rows=1)
+sticker(HEAD, MOUTH, [(-0.6, 0.03, 0.17), (-0.4, -0.09, 0.05)], "gold", 0.1, rows=1)
 
 # Ears: one up, one flopped over
 for s, flop in ((-1, 0.1), (1, 1.0)):
@@ -123,15 +124,15 @@ for s, flop in ((-1, 0.1), (1, 1.0)):
 i.box((1.5, 0.5, 0.3), (0, 0.82, 2.32), "rose", rot=(-6, 0, 12), bevel=0.1, segments=1)
 i.box((1.22, 0.24, 0.3), (0, 0.82, 2.3), "plum", rot=(-6, 0, 12), bevel=0.03, segments=1)
 R = (90 - 6, 0, 12)
-i.cyl(0.74, 0.22, (0, 0.84, 3.0), "gold", rot=R, sides=18, bevel=0.05, segments=1)
+i.cyl(0.74, 0.22, (0, 0.84, 3.0), "gold", rot=R, sides=17, bevel=0.05, segments=1)
 i.cyl(0.54, 0.29, (0, 0.84, 3.0), "darkgold", rot=R, sides=14, bevel=0)
 star = [(0.42 * (1 if k % 2 == 0 else 0.48) * math.sin(k * math.pi / 5), 0.42 * (1 if k % 2 == 0 else 0.48) * math.cos(k * math.pi / 5)) for k in range(10)]
 i.plate(star, 0.38, (0, 0.84, 3.0), "palegold", rot=(-6, 0, 12), bevel=0)
 
 # Curly tail
 P = [(0, 1.45, 1.42), (0, 1.68, 1.45)]
-P += [(0.24 * math.sin(a), 1.76 + 0.04 * k, 1.68 - 0.24 * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 451, 50))]
-i.tube(P, [0.14] * (len(P) - 3) + [0.13, 0.11, 0.06], color="rose", sides=6, steps=1)
+P += [(0.24 * math.sin(a), 1.76 + 0.04 * k, 1.68 - 0.24 * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 451, 45))]
+i.tube(P, [0.14] * (len(P) - 3) + [0.13, 0.11, 0.06], color="rose", sides=5, steps=1, smooth=80)
 
 # Cracked rump, patched with a plaster
 crack = [(-0.62, 0, 0.02), (-0.45, 0.06, 0.16), (-0.25, -0.1, 0.02), (0, 0.02, 0.16), (0.25, -0.12, 0), (0.45, 0.02, 0.14), (0.66, -0.06, -0.04)]
