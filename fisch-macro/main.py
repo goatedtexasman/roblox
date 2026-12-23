@@ -205,9 +205,13 @@ class Macro:
             known = list(cfg.reel_markers)
             known[4] -= y_off
             known[5] -= y_off
+            region = None
+            if cfg.reel_region and len(cfg.reel_region) == 4:
+                region = list(cfg.reel_region)
+                region[1] -= y_off
             found = autodetect.detect_reel_at(img, known, fish_hint=cfg.fish_color,
                                               fish_tol=cfg.fish_tol,
-                                              bright_min=cfg.bar_min_bright)
+                                              bright_min=cfg.bar_min_bright, region=region)
         geom = self.finder.update(found)
         if geom is None:
             return False
