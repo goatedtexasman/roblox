@@ -36,12 +36,15 @@ local function screenFlash(strength)
 	TweenService:Create(flash, TweenInfo.new(0.25), { Brightness = 0 }):Play()
 end
 
--- What each wrecked thing paid floats up from it
+-- What each wrecked thing paid floats up from it. In the cutscene the camera is right there, so
+-- it is small and stays behind the safe.
 local function payout(spot, cash)
+	local close = player:GetAttribute("Cutscene")
+	local width = if close then 5 else 11
 	local part = Burst.Part({ Name = "WreckCash", Size = Vector3.one, Transparency = 1, Position = spot + Vector3.new(0, 3, 0) })
-	local label = Models.Label(part, { { "+" .. Format.Cash(cash), Color3.fromRGB(110, 255, 120) } }, { Width = 11, MaxDistance = 700 })
-	label.Size = UDim2.fromScale(11, 4)
-	label.AlwaysOnTop = true
+	local label = Models.Label(part, { { "+" .. Format.Cash(cash), Color3.fromRGB(110, 255, 120) } }, { Width = width, MaxDistance = 700 })
+	label.Size = UDim2.fromScale(width, width * 0.36)
+	label.AlwaysOnTop = not close
 	TweenService:Create(part, TweenInfo.new(1.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = spot + Vector3.new(0, 13, 0) }):Play()
 	task.delay(1.8, part.Destroy, part)
 end
@@ -54,6 +57,10 @@ local function onSmashed(info)
 		end
 	end
 	local position = info.Position
+	if info.LootPosition and position.Y - info.LootPosition.Y < 10 then
+		-- It hit the roof of a car or a stall, which is gone now: the crater is on the ground
+		position = Vector3.new(position.X, math.min(position.Y, info.LootPosition.Y - 2.6), position.Z)
+	end
 	local mine = info.OwnerId == player.UserId
 	local item = info.LootId and LootConfig.ById[info.LootId]
 	local fall = math.clamp(info.Fall / BIGGEST_FALL, 0, 1)

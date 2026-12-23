@@ -1,5 +1,5 @@
 -- The odds floating over the safe in the drop cutscene: "1 IN 60". They count up to every new
--- rarity and punch in size. Sized in studs, and drawn on top of the safe.
+-- rarity and punch in size. Sized in studs.
 local TweenService = game:GetService("TweenService")
 local Theme = require(script.Parent.Theme)
 
@@ -24,7 +24,7 @@ function OddsTag.New(parent)
 		Name = "OddsTag", Parent = parent, Size = Vector3.one, Transparency = 1, Anchored = true,
 		CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
 	})
-	local gui = Theme.New("BillboardGui", { Name = "Odds", Parent = part, Adornee = part, Size = size(1), AlwaysOnTop = true, LightInfluence = 0, Enabled = false })
+	local gui = Theme.New("BillboardGui", { Name = "Odds", Parent = part, Adornee = part, Size = size(1), LightInfluence = 0, Enabled = false })
 	local label = Theme.Label({ Name = "Words", Parent = gui, Size = UDim2.fromScale(1, 1) })
 	return setmetatable({ Part = part, Gui = gui, Label = label, Number = 1, Run = 0 }, OddsTag)
 end

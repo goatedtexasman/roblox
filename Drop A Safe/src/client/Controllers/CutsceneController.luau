@@ -154,7 +154,7 @@ local function onEvent(mine, event, rarity)
 		Sounds.Cue("Throw", nil, 0.5, 0.8)
 		CameraFx.Shake(0.4)
 	elseif event == "Open" then
-		whiteOut(0.3 + rank * 0.05)
+		whiteOut(0.2 + rank * 0.03)
 		Sounds.Cue("Rubble", nil, 0.5, 1.1)
 		CameraFx.Shake(0.25 + rank * 0.08)
 		CameraFx.Fov(4 + rank)
@@ -215,13 +215,13 @@ local function lootView(dt)
 	local height = math.max(roll.Height, 0)
 	scene.Facing = CFrame.Angles(0, math.rad(7) * dt, 0) * scene.Facing
 	local ground = scene.Info.LootPosition
-	local eye = ground + scene.Facing * (9.5 + roll.Size * 4 + height * 0.3) + UP * (1.6 + roll.Size + height * 0.2)
+	local eye = ground + scene.Facing * (8 + roll.Size * 4.6 + height * 0.3) + UP * (1.6 + roll.Size + height * 0.2)
 	local from = ground + UP * 1.5
 	local hit = workspace:Raycast(from, eye - from, mapOnly)
 	if hit then
 		eye = from + (hit.Position - from) * 0.85
 	end
-	local goal = CFrame.lookAt(eye, roll.Focus + UP * 0.4)
+	local goal = CFrame.lookAt(eye, roll.Focus - UP * 0.6) -- a bit low, so the sign doesn't cover it
 	scene.View = scene.View:Lerp(goal, 1 - math.exp(-(if height > 1 then 14 else 9) * dt))
 end
 

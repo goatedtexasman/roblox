@@ -146,22 +146,24 @@ function LootRoll:_update(dt)
 		elseif self.Act == "Launch" then
 			self.Height = launchHeight(math.clamp((now - self.ActAt) / self.ActLength, 0, 1))
 			self.Actor.Height = self.Height
-			self.Actor:Glow(if self.Rank >= Reveal.RainbowRank then LootRoll.Rainbow() else self.Color, 1)
+			self.Actor:Glow(if self.Rank >= Reveal.RainbowRank then LootRoll.Rainbow() else self.Color, 0.6)
 			self.Carrier.Position = self.Actor.Position
 		end
 		self.Actor:Update(dt)
-		if self.Act ~= "Flick" then
+		if not self.OpenedAt then
 			self.Focus, self.Size = self.Actor.Position, self.Actor.Size
 		end
 	end
-	if self.Act == "Flick" or self.Act == "Hold" then
-		self.Focus = self.Focus:Lerp(self.Rest, 1 - math.exp(-12 * dt))
+	if self.OpenedAt then
+		local near = 1 - math.exp(-12 * dt)
+		self.Focus = self.Focus:Lerp(self.Rest, near)
+		self.Size += (0.3 - self.Size) * near -- the loot is smaller, so the camera comes in
 	end
 	if self.Card then
 		self.Card:PivotTo(CFrame.new(self.Rest) * CFrame.Angles(0, now * 6, 0))
 	end
 	if self.Tag then
-		self.Tag:Place(self.Focus + Vector3.new(0, 3.2 * self.Size + 1.6, 0))
+		self.Tag:Place(self.Focus + Vector3.new(0, 3.4 * self.Size + 1, 0))
 	end
 	if camera then
 		-- They grow with every rarity, flare up when it bursts and fade out at the end
