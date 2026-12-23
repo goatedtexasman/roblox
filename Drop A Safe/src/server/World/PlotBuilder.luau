@@ -65,7 +65,7 @@ local function buildPlot(plots, i)
 		pedestal:SetAttribute("Slot", slot)
 	end
 
-	local spawn = Kit.Solid(Kit.Block(plot, "Spawn", V(8, 0.4, 8), frame * CFrame.new(0, 0.35, -13), color, M.Neon)) -- almost flush, so feet do not sink in
+	local spawn = Kit.Solid(Kit.Block(plot, "Spawn", V(8, 0.4, 8), frame * CFrame.new(0, 0.2, -13), color, M.Neon)) -- under the carpet: the SpawnPad piece marks it
 	spawn.CanCollide = false
 	spawn.CastShadow = false
 	local lock = Kit.Solid(Kit.Block(plot, "LockPad", V(7, 0.5, 7), frame * CFrame.new(22, 0.7, -17), C(255, 70, 70), M.Neon))
