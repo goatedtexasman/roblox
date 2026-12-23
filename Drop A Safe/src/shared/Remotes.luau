@@ -1,7 +1,7 @@
 --[[
 	Every RemoteEvent in the game.
 	Client to server: DropSafe(), BuyUpgrade(id), Rebirth(), BuyPass(id), OpenVault(), ChoosePan(id), GetPlus(), ClaimPlus(),
-	                  Sprint(on), UseAbility(id)
+	                  Sprint(on), UseAbility(id), BuyPet(id), ChoosePet(id or "")
 	Server to client: Toast(text, color?)
 	                  Smashed({ Position, SafeId, Fall, Luck, LootId?, TwinId?, OwnerId?, Wrecked = {Vector3}, WreckCash (each),
 	                            LootPosition, RevealAt? })  RevealAt is server time, nil when nobody owns the loot
@@ -11,7 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "DropSafe", "BuyUpgrade", "Rebirth", "BuyPass", "OpenVault", "ChoosePan", "GetPlus", "ClaimPlus", "Sprint", "UseAbility", "Toast", "Smashed", "Bonked", "Sound" }
+local NAMES = { "DropSafe", "BuyUpgrade", "Rebirth", "BuyPass", "OpenVault", "ChoosePan", "GetPlus", "ClaimPlus", "Sprint", "UseAbility", "BuyPet", "ChoosePet", "Toast", "Smashed", "Bonked", "Sound" }
 local Remotes = {}
 
 local folder

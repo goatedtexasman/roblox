@@ -1,0 +1,62 @@
+{
+ "Hamster": {
+  "item": "Hamster",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   1.3619,
+   -0.0
+  ],
+  "size": [
+   3.4,
+   2.7237,
+   2.0137
+  ]
+ },
+ "Raccoon": {
+  "item": "Raccoon",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   1.3544,
+   -0.0
+  ],
+  "size": [
+   3.0,
+   2.7088,
+   2.8876
+  ]
+ },
+ "Bulldog": {
+  "item": "Bulldog",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   1.5,
+   -0.0
+  ],
+  "size": [
+   2.232,
+   3.0,
+   2.7617
+  ]
+ },
+ "Pig": {
+  "item": "Pig",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   1.3671,
+   -0.0
+  ],
+  "size": [
+   1.9289,
+   2.7342,
+   3.0
+  ]
+ }
+}

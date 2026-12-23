@@ -1,6 +1,6 @@
 --[[
 	The game passes, bought for pretend: prices, the odds page, double cash, double luck, VIP.
-	Only works while the passes in Config/Passes have no Id, because real ones open Roblox's window.
+	Purchases are only pretend in "fresh" (Util/TestMode). With "play" they are real, so this skips itself.
 	While a "fresh" playtest runs:
 	  node tools/studio.js run Client tests/passes.client.lua
 ]]

@@ -1,0 +1,18 @@
+{
+ "id": "Pig",
+ "size": [
+  1.93,
+  3.0,
+  2.73
+ ],
+ "meshes": [
+  {
+   "name": "Pig",
+   "kind": "body",
+   "color": null,
+   "triangles": 1983
+  }
+ ],
+ "triangles": 1983,
+ "problems": []
+}

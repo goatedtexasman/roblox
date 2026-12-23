@@ -18,7 +18,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 
 | Folder | What is in it |
 |---|---|
-| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `Passes` (game passes), `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Reveal` (how long the drop cutscene lasts), `Vault` (the Robux ladder), `Pans`, `Game` (everything else). Balance changes only touch this folder. |
+| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `Passes` (game passes), `Pets`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Reveal` (how long the drop cutscene lasts), `Vault` (the Robux ladder), `Pans`, `Game` (everything else). Balance changes only touch this folder. |
 | `src/shared/Util` | Luck rolls and odds, who has which game pass, safe and loot models and their tags, the two fonts, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
@@ -39,6 +39,8 @@ Saving only works once the place is published and Game Settings > Security > Ena
 |---|---|
 | DataService | Load, save, the only place player values change |
 | PassService | Game passes: asks Roblox who owns what, opens the purchase window |
+| KeptService | Things bought once and kept, sold only in the game: saves who owns them |
+| PetService | Which pet follows each player |
 | ProductService | Developer products: the one receipt handler |
 | PlusService | Roblox Plus perks: daily safe, gold name |
 | VaultService | Opening vault boxes, timed 2x cash, chosen pan |
@@ -71,6 +73,10 @@ Menus are built like the signs and safes on the map, not like a stock Roblox men
 - Two pieces of code read toast text: `AlertController` ("... is stealing your ...!") and `HudController` ("LUCKY MINUTE!" at the start). Don't reword those starts.
 
 After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/agents`) to roast them.
+
+## Pets
+
+Four pets, each bought once with Robux and giving one boost, all in `Config/Pets`. They are developer products, so `KeptService` saves who owns them. One follows at a time. `Util/Pets.Boost(player, name)` gives the boost on either side. `PetController` draws the hopping, `Shop/PetsPage` sells them, and the models are in `assets/pets`. Boosts are fixed amounts so they fade as a player grows: check with `node tools/simulate.js --pets`, and in a playtest with `tests/pets.client.lua` and `tests/petsave.server.lua`.
 
 ## Game passes
 
@@ -112,6 +118,6 @@ Soft, bright cartoon daylight: blue shadows that are never black, strong colours
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/wreck.client.lua` (aiming at props and what they pay), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent, and buys everything for pretend. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/wreck.client.lua` (aiming at props and what they pay), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

@@ -7,6 +7,7 @@ local Config = script.Parent.Parent.Config
 local Game = require(Config.Game)
 local Upgrades = require(Config.Upgrades)
 local Passes = require(script.Parent.Passes)
+local Pets = require(script.Parent.Pets)
 local Plus = require(script.Parent.Plus)
 
 local Stats = {}
@@ -20,9 +21,9 @@ function Stats.IncomeMultiplier(player)
 	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each) * Passes.Multiplier(player, "Cash") * Plus.IncomeMultiplier(player)
 end
 
--- Cash per second from loot that earns this much before any boost
+-- Cash per second from loot that earns this much before any boost. A pet adds its own, unmultiplied
 function Stats.Income(player, total)
-	return total * Stats.IncomeMultiplier(player)
+	return total * Stats.IncomeMultiplier(player) + Pets.Boost(player, "Income")
 end
 
 -- Luck of a safe in this player's hands, before the fall and Lucky Minute multiply it.
@@ -34,12 +35,12 @@ end
 
 -- 0 to 1: how far hauling speed is from SafeSpeedMin to SafeSpeedMax
 function Stats.HaulShare(player)
-	return math.min(level(player, "Strength") / Upgrades.Strength.Max, 1)
+	return math.min((level(player, "Strength") + Pets.Boost(player, "Strength")) / Upgrades.Strength.Max, 1)
 end
 
 -- Share of walking speed while carrying loot that is yours
 function Stats.LootSpeed(player)
-	return Game.LootSpeed
+	return Game.LootSpeed + Pets.Boost(player, "LootSpeed")
 end
 
 -- Seconds of sprinting in a full meter

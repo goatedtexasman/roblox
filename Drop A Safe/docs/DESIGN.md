@@ -61,6 +61,21 @@ The vault (`Config/Vault`) is the cheap way in, after Grow a Garden's Forever Pa
 
 Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 13:13 without passes, 9:38 with cash, 11:00 with luck, 8:08 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
 
+## Pets
+
+For new players who want a shorter grind. Known pets, never random ones, and one out at a time. All boosts are fixed amounts, so they shrink next to what a player earns. None adds luck, hands out cash at once, or helps against other players.
+
+Developer products, bought once and saved with the player. Paying again for one you own gives 30 minutes of 2x cash.
+
+| Pet | Price | Gives |
+|---|---|---|
+| Gym Hamster | 49 | 8 free Strength levels, under the normal maximum |
+| Getaway Raccoon | 79 | Carry your own loot at 130% of walking speed instead of 80%. Not stolen loot |
+| Guard Bulldog | 79 | Base lock 75 s instead of 45, thieves hold 4 s instead of 2.5 |
+| Piggy Banker | 99 | $40 a second, not multiplied by rebirths or passes |
+
+Simulated with the pig from the first second: Gold Safe at 6:00 instead of 7:44, first rebirth 11:34 instead of 12:57 (11% sooner), sixth rebirth 5% sooner. The raccoon brings the first rebirth to 12:09; the hamster saves 3% or less, and you feel it in how fast you haul. The simulator has no thieves among players, so it says nothing about the bulldog.
+
 ## Not done yet, in suggested order
 
 1. Play with real people over the internet. Two simulated players already pass every stealing, pan, flattening, lock and loot ownership check (`node tools/studio.js two`), but without real lag.

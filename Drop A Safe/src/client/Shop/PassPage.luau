@@ -24,7 +24,7 @@ function PassPage.New(parent, board)
 		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local cards = {}
-	for i, id in Config.Shop do
+	for i, id in Config.Order do
 		local pass = Config[id]
 		local card = Theme.New("Frame", { Name = id, Parent = row, LayoutOrder = i, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, Size = UDim2.new(1 / 3, -6, 1, 0) }, { Theme.Corner() })
 		local picture = Showcase.New({ Name = "Picture", Parent = card })
@@ -87,7 +87,7 @@ function PassPage.New(parent, board)
 
 	-- For gamepads
 	function page.First()
-		for _, id in Config.Shop do
+		for _, id in Config.Order do
 			if cards[id].Frame.Visible then
 				return cards[id].Buy
 			end
@@ -95,7 +95,7 @@ function PassPage.New(parent, board)
 		return plus.Button
 	end
 
-	for _, id in Config.Shop do
+	for _, id in Config.Order do
 		player:GetAttributeChangedSignal(Passes.Attribute(id)):Connect(page.Refresh)
 	end
 	page.Refresh()

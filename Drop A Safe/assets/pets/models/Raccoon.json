@@ -1,0 +1,18 @@
+{
+ "id": "Raccoon",
+ "size": [
+  3.0,
+  2.89,
+  2.71
+ ],
+ "meshes": [
+  {
+   "name": "Raccoon",
+   "kind": "body",
+   "color": null,
+   "triangles": 1994
+  }
+ ],
+ "triangles": 1994,
+ "problems": []
+}
