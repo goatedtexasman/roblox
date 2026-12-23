@@ -8,6 +8,7 @@
     node tools/studio.js run <Edit|Server|Client> <file.luau> [id]
     node tools/studio.js play | stop | log [id]
     node tools/studio.js fresh [id]                   play from zero, silent, without loading or saving (for tests)
+    node tools/studio.js saved [id]                   play silent with a separate test save that does load and save
     node tools/studio.js shot <file.png> [id]         picture of the viewport
 
   Several sessions sharing the one Studio window take turns:
@@ -177,17 +178,18 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
   const id = args[{ run: 2, shot: 1 }[command] || 0] || (studios.length === 1 && studios[0].id);
   if (!id) throw new Error(studios.length ? "Several Studio windows are open. Pass an id from: list" : "No Studio window is connected.");
   const mode = (studios.find((s) => s.id === id) || {}).mode;
-  if (["push", "play", "fresh"].includes(command) && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
+  if (["push", "play", "fresh", "saved"].includes(command) && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
   if (command === "push") {
     const root = paths ? only(paths) : ROOT;
     await push(id, root);
     if (paths) fs.rmSync(root, { recursive: true });
   }
   else if (command === "run") console.log(await call("execute_luau", { studio_id: id, datamodel_type: args[0], code: fs.readFileSync(args[1], "utf8") }));
-  else if (["play", "fresh", "stop"].includes(command)) {
-    if (command !== "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: ["ServerStorage", "FreshSave", "ReplicatedStorage", "Muted"].reduce((lua, part, i, all) => i % 2 ? lua : lua + `game:GetService("${part}"):SetAttribute("${all[i + 1]}", ${command === "fresh" ? "true" : "nil"}) `, "") });
+  else if (["play", "fresh", "saved", "stop"].includes(command)) {
+    const set = (on) => `local s = game:GetService("ServerStorage") s:SetAttribute("FreshSave", ${on === "fresh" || "nil"}) s:SetAttribute("TestStore", ${on === "saved" ? '"_Test"' : "nil"}) game:GetService("ReplicatedStorage"):SetAttribute("Muted", ${on ? "true" : "nil"})`;
+    if (command !== "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: set(command === "play" ? null : command) });
     console.log(await call("start_stop_play", { studio_id: id, is_start: command !== "stop" }));
-    if (command === "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: 'game:GetService("ServerStorage"):SetAttribute("FreshSave", nil) game:GetService("ReplicatedStorage"):SetAttribute("Muted", nil)' }).catch(() => console.log("Could not clear FreshSave, run: play"));
+    if (command === "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: set(null) }).catch(() => console.log("Could not clear the test settings, run: play"));
   }
   else if (command === "shot") {
     const playing = !JSON.stringify(studios.find((s) => s.id === id)).includes('"mode":"Edit"');

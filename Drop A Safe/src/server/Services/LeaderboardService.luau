@@ -5,7 +5,6 @@
 ]]
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local UserService = game:GetService("UserService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
@@ -118,7 +117,7 @@ function LeaderboardService.Init()
 		stored[board.Name], written[board.Name] = {}, {}
 		if DataService.SavingIsOn() then
 			local ok, store = pcall(function()
-				return DataStoreService:GetOrderedDataStore(Game.DataStoreName .. "_Top" .. board.Name .. (if RunService:IsStudio() then "_Studio" else ""))
+				return DataStoreService:GetOrderedDataStore(DataService.StoreName(Game.DataStoreName .. "_Top" .. board.Name))
 			end)
 			board.Store = if ok then store else nil
 		end

@@ -1,4 +1,5 @@
--- Lighter lighting on touch screens: cheaper shadows, and none on small decoration.
+-- Lighter lighting on touch screens: no sun rays, and no shadows on small decoration.
+-- Roblox lets only Studio change LightingStyle, so that one is the same for everybody.
 -- Only changes what this player sees, and goes back if they switch to a mouse or gamepad.
 local Lighting = game:GetService("Lighting")
 local CollectionService = game:GetService("CollectionService")
@@ -17,9 +18,6 @@ local function update()
 		return
 	end
 	phone = Layout.Touch
-	for key, value in Config.Phone.Base do
-		Lighting[key] = if phone then value else Config.Base[key]
-	end
 	for _, class in Config.Phone.Off do
 		local effect = Lighting:FindFirstChildOfClass(class)
 		if effect then

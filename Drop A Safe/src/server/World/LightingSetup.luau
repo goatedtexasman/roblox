@@ -11,7 +11,11 @@ local M = Enum.Material
 
 local function applySky()
 	for key, value in Config.Base do
-		Lighting[key] = value
+		-- LightingStyle and quality can only be set in Studio. In a live server they are already
+		-- saved in the place, and an error here would stop the whole map from being built.
+		pcall(function()
+			Lighting[key] = value
+		end)
 	end
 	pcall(function()
 		(Lighting :: any).AmbientOcclusionIntensity = Config.AmbientOcclusion
