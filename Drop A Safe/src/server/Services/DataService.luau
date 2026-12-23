@@ -1,6 +1,6 @@
 --[[
 	Player data: load, save and the only place values change.
-	Mirrors Cash, Rebirths, Strength, Lift and Slots to player attributes for the client.
+	Mirrors Cash, Rebirths, Strength, Lift, Slots and PetChoice to player attributes for the client.
 	If a load fails the player can still play, but nothing is saved over their real data.
 
 	Session lock: the saved table has Session = { Id, At } while a server is using it. Loading
@@ -23,7 +23,7 @@ local busy = 0 -- loads and saves in progress; the server stays open until they 
 local closing = false
 local store
 
-local MIRRORED = { "Cash", "Rebirths", "Strength", "Lift", "Slots" }
+local MIRRORED = { "Cash", "Rebirths", "Strength", "Lift", "Slots", "PetChoice" }
 local LOCK_SECONDS = Game.AutosaveSeconds * 2 + 30 -- every autosave refreshes the lock
 local LOCK_WAIT = 30 -- how long a joining player waits for their last server
 
@@ -33,6 +33,7 @@ local function newData()
 		BestCash = 0, -- the most ever held at once, for the leaderboard
 		Strength = Upgrades.Strength.Start, Lift = Upgrades.Lift.Start, Slots = Upgrades.Slots.Start,
 		Loot = {}, -- [slot number as string] = loot id
+		PetChoice = "", -- the pet they want out, a key of Config/Pets
 		LastSeen = 0,
 	}
 end

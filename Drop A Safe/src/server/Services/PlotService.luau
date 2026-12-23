@@ -14,6 +14,7 @@ local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
 local Passes = require(Shared.Util.Passes)
+local Pets = require(Shared.Util.Pets)
 local PassConfig = require(Shared.Config.Passes)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
@@ -60,6 +61,11 @@ local function updateIncome(plot)
 	plot.Owner:SetAttribute("Income", total * incomeMultiplier(plot.Owner))
 end
 
+-- How long a thief must hold; the owner's pet can slow them down
+local function stealSeconds(plot)
+	return Game.StealHoldSeconds + (if plot.Owner then Pets.Boost(plot.Owner, "StealSeconds") else 0)
+end
+
 local function updatePedestals(plot)
 	local open = if plot.Owner then plot.Owner:GetAttribute("Slots") else (if plot.Npc then 5 else 0)
 	for n = 1, 10 do
@@ -102,7 +108,7 @@ local function display(plot, n)
 			if not since then
 				return
 			end
-			local missing = hold - 0.5 - (os.clock() - since)
+			local missing = p.HoldDuration - 0.5 - (os.clock() - since)
 			if missing > 0 then
 				task.wait(missing)
 			end
@@ -115,7 +121,7 @@ local function display(plot, n)
 		end)
 	end
 	-- The client hides the one that does not apply to the local player
-	prompt("StealPrompt", "Steal", Game.StealHoldSeconds, 0, Enum.KeyCode.E, steal)
+	prompt("StealPrompt", "Steal", stealSeconds(plot), 0, Enum.KeyCode.E, steal)
 	if plot.Owner then
 		prompt("SellPrompt", "Sell for " .. Format.Cash(salePrice(plot.Owner, slot.Item)), 1, 0, Enum.KeyCode.E, sell)
 	end
@@ -283,12 +289,13 @@ local function lock(plot)
 	if now < plot.LockReadyAt then
 		return
 	end
-	plot.LockReadyAt = now + Game.LockSeconds + Game.LockCooldown
-	plot.Model:SetAttribute("LockedUntil", now + Game.LockSeconds)
+	local seconds = Game.LockSeconds + Pets.Boost(plot.Owner, "LockSeconds")
+	plot.LockReadyAt = now + seconds + Game.LockCooldown
+	plot.Model:SetAttribute("LockedUntil", now + seconds)
 	plot.Model:SetAttribute("LockReadyAt", plot.LockReadyAt)
 	plot.Model.Shield.Transparency = 0.2
-	toast(plot.Owner, "Base locked, " .. Game.LockSeconds .. "s", GREEN, "Lock")
-	task.delay(Game.LockSeconds + 0.1, function() -- just after, or the shield could stay up
+	toast(plot.Owner, "Base locked, " .. seconds .. "s", GREEN, "Lock")
+	task.delay(seconds + 0.1, function() -- just after, or the shield could stay up
 		if not isLocked(plot) then
 			plot.Model.Shield.Transparency = 1
 		end
@@ -304,6 +311,20 @@ local function applyPasses(plot)
 		local prompt = slot.Model and slot.Model.PrimaryPart:FindFirstChild("SellPrompt")
 		if prompt then
 			prompt.ActionText = "Sell for " .. Format.Cash(salePrice(player, slot.Item))
+		end
+	end
+end
+
+-- Another pet is out: new income, and thieves may need longer or shorter
+function PlotService.RefreshPet(player)
+	local plot = plotOf[player]
+	if plot then
+		updateIncome(plot)
+		for _, slot in plot.Slots do
+			local prompt = slot.Model and slot.Model.PrimaryPart:FindFirstChild("StealPrompt")
+			if prompt then
+				prompt.HoldDuration = stealSeconds(plot)
+			end
 		end
 	end
 end

@@ -1,6 +1,7 @@
 -- Builds safe and loot models out of parts. Everything is welded to PrimaryPart.
 local Config = script.Parent.Parent.Config
 local LootConfig = require(Config.Loot)
+local PetConfig = require(Config.Pets)
 local Fonts = require(script.Parent.Fonts)
 local Format = require(script.Parent.Format)
 
@@ -102,6 +103,32 @@ function Models.Loot(item)
 	for _, spec in item.Parts do
 		attach(model, root, part(spec[1], spec[2], spec[4], spec[5]), spec[3], spec[6])
 	end
+	return model
+end
+
+-- A pet, anchored, standing on its pivot and facing -Z. The Blender model if it has been imported:
+-- ReplicatedStorage.PetModels.<id>. Otherwise a round stand-in in the pet's colour.
+function Models.Pet(id)
+	local imported = game:GetService("ReplicatedStorage"):FindFirstChild("PetModels")
+	local template = imported and imported:FindFirstChild(id)
+	if template and template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart", true) then
+		return template:Clone()
+	end
+	local model = Instance.new("Model")
+	model.Name = PetConfig[id].Name
+	local color, dark, white = PetConfig[id].Color, Color3.fromRGB(30, 30, 40), Color3.new(1, 1, 1)
+	local function piece(shape, size, at, tint)
+		local p = part(shape, size, tint)
+		p.Anchored, p.CFrame, p.Parent = true, CFrame.new(at), model
+	end
+	piece("Ball", Vector3.new(2.4, 2.4, 2.4), Vector3.new(0, 1.4, 0), color)
+	for _, side in { -1, 1 } do
+		piece("Ball", Vector3.new(0.7, 0.7, 0.7), Vector3.new(side * 0.8, 2.4, 0), color)
+		piece("Ball", Vector3.new(0.8, 0.8, 0.8), Vector3.new(side * 0.6, 0.4, 0), color)
+		piece("Ball", Vector3.new(0.5, 0.5, 0.5), Vector3.new(side * 0.45, 1.75, -1), white)
+		piece("Ball", Vector3.new(0.26, 0.26, 0.26), Vector3.new(side * 0.45, 1.75, -1.2), dark)
+	end
+	model.WorldPivot = CFrame.new()
 	return model
 end
 
