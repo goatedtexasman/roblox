@@ -34,8 +34,13 @@ local function save(player)
 	if not DataService.CanSave(player) then
 		return
 	end
+	-- Read everything first: the data is gone by the second write if they are leaving
+	local values = {}
 	for _, board in BOARDS do
-		local value = valueOf(player, board)
+		values[board.Name] = valueOf(player, board)
+	end
+	for _, board in BOARDS do
+		local value = values[board.Name]
 		if board.Store and value and value > 0 and written[board.Name][player.UserId] ~= value then
 			local ok, err = pcall(board.Store.SetAsync, board.Store, tostring(player.UserId), value)
 			if ok then
