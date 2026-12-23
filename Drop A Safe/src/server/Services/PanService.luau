@@ -1,12 +1,16 @@
 -- The Frying Pan everyone spawns with. Bonk a thief to make them drop what they stole.
+-- A VIP's is gold. It hits just the same.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
+local Passes = require(Shared.Util.Passes)
 local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
 local StunService = require(script.Parent.StunService)
 
 local PanService = {}
+local IRON = Color3.fromRGB(70, 72, 80)
+local GOLD = Color3.fromRGB(255, 195, 45)
 
 local function swing(player, tool)
 	local character = player.Character
@@ -45,7 +49,8 @@ local function givePan(player)
 	local pan = Instance.new("Part")
 	pan.Shape = Enum.PartType.Cylinder
 	pan.Size = Vector3.new(0.4, 2.4, 2.4)
-	pan.Color = Color3.fromRGB(70, 72, 80)
+	pan.Name = "Pan"
+	pan.Color = if Passes.Has(player, "Vip") then GOLD else IRON
 	pan.Material = Enum.Material.Metal
 	pan.CanCollide = false
 	pan.Massless = true
@@ -65,6 +70,15 @@ local function givePan(player)
 end
 
 function PanService.PlayerAdded(player)
+	-- Bought just now: colour the one they are holding or carrying
+	player:GetAttributeChangedSignal(Passes.Attribute("Vip")):Connect(function()
+		for _, holder in { player.Character, player:FindFirstChild("Backpack") } do
+			local tool = holder and holder:FindFirstChild("Frying Pan")
+			if tool then
+				tool.Pan.Color = if Passes.Has(player, "Vip") then GOLD else IRON
+			end
+		end
+	end)
 	player.CharacterAdded:Connect(function()
 		givePan(player)
 	end)

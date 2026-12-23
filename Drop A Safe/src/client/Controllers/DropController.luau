@@ -171,7 +171,7 @@ function DropController.Start()
 				-- The server gives no credit for being above your best unlocked floor
 				local best = Tower.Heights[player:GetAttribute("Lift") or 1]
 				local counted = if best then math.min(fall, best + 15 - position.Y) else fall
-				local luck = (luckOf[player:GetAttribute("CarryId")] or 1) * Luck.ForFall(counted) * (workspace:GetAttribute("LuckMultiplier") or 1)
+				local luck = (luckOf[player:GetAttribute("CarryId")] or 1) * Luck.ForFall(counted) * Luck.Boosts(player)
 				info.Text = string.format("%.1fx LUCK", luck)
 				info.TextColor3 = Theme.Gold
 			else
