@@ -24,11 +24,11 @@ local function buildStand(yard, decor, tier, x)
 	model.PrimaryPart.Anchored = true
 	model.Parent = stand
 	-- The price from across the map, the rest once you walk up
-	Models.Tag(stand, if tier.Cost == 0 then "FREE" else Format.Cash(tier.Cost), tier.Color:Lerp(WHITE, 0.35), 7.6, 6.5, 260)
+	Models.Tag(stand, if tier.Cost == 0 then "FREE" else Format.Cash(tier.Cost), tier.Color:Lerp(WHITE, 0.35), 9.1, 6.5, 260)
 	Models.Label(stand, {
 		{ tier.Name, tier.Color:Lerp(WHITE, 0.35) },
 		{ tier.Luck .. "x LUCK" },
-	}, { Height = 9.4, Width = 6.5, MaxDistance = 35, Plate = true })
+	}, { Height = 10.9, Width = 6.5, MaxDistance = 35, Plate = true })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "SafePrompt"
 	prompt.ActionText = if tier.Cost == 0 then "Grab (free)" else "Buy " .. Format.Cash(tier.Cost)
