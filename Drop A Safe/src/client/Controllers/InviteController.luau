@@ -16,7 +16,8 @@ local Sign = require(script.Parent.Parent.UI.Sign)
 
 local InviteController = {}
 local player = Players.LocalPlayer
-local AFTER_REVEAL = 4 -- seconds, so the loot has had its moment
+local AFTER_CUTSCENE = 0.5
+local AFTER_SKIP = 4 -- skipping shows the loot on a safe door instead (RevealController), in the same spot
 local SHOWN_SECONDS = 10
 local screen, current
 local lastAsked = -math.huge
@@ -95,8 +96,14 @@ local function onSmashed(info)
 	if not InviteController.Allowed() then
 		return
 	end
-	task.wait(math.max((info.RevealAt or 0) - workspace:GetServerTimeNow(), 0) + AFTER_REVEAL)
+	-- The cutscene ends a moment after the reveal, or earlier if it was skipped
+	local revealAt = info.RevealAt or 0
 	while player:GetAttribute("Cutscene") do
+		task.wait(0.1)
+	end
+	local watched = workspace:GetServerTimeNow() > revealAt
+	task.wait(if watched then AFTER_CUTSCENE else AFTER_SKIP)
+	while player:GetAttribute("Cutscene") do -- they already dropped another one
 		task.wait(0.5)
 	end
 	InviteController.Offer(item)
