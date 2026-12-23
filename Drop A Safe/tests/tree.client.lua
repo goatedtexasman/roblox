@@ -94,7 +94,7 @@ task.wait(0.7)
 check("zip has to cool down", (player.Character:GetPivot().Position - home).Magnitude > 20)
 
 buy("Payday", 10)
-check("payday to the end", has("Payday", 10) and math.abs(Stats.IncomeMultiplier(player) - 2) < 0.01, Stats.IncomeMultiplier(player))
+check("payday to the end", has("Payday", 10) and math.abs(Stats.IncomeMultiplier(player) - 2 * require(game.ReplicatedStorage.Shared.Util.Plus).IncomeMultiplier(player)) < 0.01, Stats.IncomeMultiplier(player))
 remotes.Rebirth:FireServer()
 check("rebirth keeps abilities, resets the rest", waitFor(3, function()
 	return player:GetAttribute("Rebirths") == 1 and player:GetAttribute("Payday") == 0 and player:GetAttribute("Shoes") == 0 and player:GetAttribute("Lift") == 1
