@@ -9,10 +9,10 @@ local Reveal = {
 	TeaseSeconds = 0.8, -- rocking and cracking, about to go
 	LaunchRank = 5, -- from Legendary up it shoots into the air and crashes back down
 	LaunchSeconds = 1.5,
-	FlickSeconds = 0.6, -- it bursts, and the loot flickers before it settles
+	FlickSeconds = 1, -- it bursts, glowing shapes flicker past, and the last one is the real loot
 	RainbowRank = 6, -- from Mythic up it is a rainbow
-	HoldSeconds = 1.4, -- looking at what you got
-	HoldPerRank = 0.15,
+	HoldSeconds = 2, -- the loot leaps at the camera, slams down and gets looked at
+	HoldPerRank = 0.2,
 }
 
 function Reveal.Rank(rarityId)

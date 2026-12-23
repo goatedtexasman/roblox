@@ -95,6 +95,34 @@ function Burst.Shockwave(position, radius, color, seconds)
 	Debris:AddItem(ring, seconds + 0.1)
 end
 
+-- A thin ring running outwards, for when a Shockwave would paint the whole floor
+function Burst.Ring(position, radius, color, seconds)
+	local holder = Burst.Part({ Name = "Ring", Size = Vector3.one, Transparency = 1, CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) })
+	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local bend = 0.5523 -- makes four curves a circle
+	local points = {}
+	for i = 1, 4 do
+		local turn = CFrame.Angles(0, i * math.pi / 2, 0)
+		local point = Instance.new("Attachment")
+		point.CFrame = turn * CFrame.new(0, 0, -1) -- its X axis runs along the ring
+		point.Parent = holder
+		TweenService:Create(point, info, { CFrame = turn * CFrame.new(0, 0, -radius) }):Play()
+		points[i] = point
+	end
+	for i = 1, 4 do
+		local beam = Instance.new("Beam")
+		-- Seen from above, X points clockwise and the points run the other way round
+		beam.Attachment0, beam.Attachment1 = points[i % 4 + 1], points[i]
+		beam.FaceCamera, beam.Segments = true, 12
+		beam.Color, beam.Transparency = ColorSequence.new(color), NumberSequence.new(0.1)
+		beam.LightEmission, beam.LightInfluence = 0.4, 0
+		beam.CurveSize0, beam.CurveSize1, beam.Width0, beam.Width1 = bend, bend, 1.4, 1.4
+		beam.Parent = holder
+		TweenService:Create(beam, info, { CurveSize0 = radius * bend, CurveSize1 = radius * bend, Width0 = 0, Width1 = 0 }):Play()
+	end
+	Debris:AddItem(holder, seconds + 0.1)
+end
+
 function Burst.FlashBall(position, radius, color)
 	local ball = Burst.Part({ Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Color = color, Size = Vector3.one * radius * 0.6, Position = position, Transparency = 0.1 })
 	TweenService:Create(ball, TweenInfo.new(0.16), { Size = Vector3.one * radius * 2, Transparency = 1 }):Play()

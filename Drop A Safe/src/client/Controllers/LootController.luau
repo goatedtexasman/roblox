@@ -15,7 +15,7 @@ local player = Players.LocalPlayer
 local VIEW_DISTANCE = 170
 local POP_SECONDS = 0.5
 local POP_HEIGHT = 5
-local tracked = {} -- [model] = { Root, Base, Phase, Born?, Hidden?, Bare?, Rainbow? }
+local tracked = {} -- [model] = { Root, Base, Phase, Born?, Hidden?, Rainbow? }
 local unveiled = {} -- [RevealAt] = true for loot shown early on this screen
 
 local function track(model, isNew)
@@ -51,20 +51,24 @@ end
 
 local function secret(model)
 	local revealAt = model:GetAttribute("RevealAt")
-	return revealAt ~= nil and not unveiled[revealAt] and workspace:GetServerTimeNow() < revealAt
+	if revealAt == nil or unveiled[revealAt] then
+		return false
+	end
+	-- The cutscene shows its own copy, bigger, so the real one waits until the camera is back
+	local watching = model:GetAttribute("OwnerId") == player.UserId and player:GetAttribute("Cutscene")
+	return watching or workspace:GetServerTimeNow() < revealAt
 end
 
--- hidden: still a mystery, nothing shows. bare: only the loot, because in the cutscene the sign on
--- screen says the rest. Loot of another player gets no light beam and no prompt: only they can take it.
-local function dress(model, hidden, bare)
+-- hidden: still a mystery, nothing shows. Loot of another player gets no light beam and no prompt: only they can take it.
+local function dress(model, hidden)
 	local owner = model:GetAttribute("OwnerId")
 	local mine = owner == nil or owner == player.UserId
 	for _, thing in model:GetDescendants() do
 		if thing:IsA("BasePart") then
-			local gone = hidden or (thing.Name == "Beam" and (bare or not mine))
+			local gone = hidden or (thing.Name == "Beam" and not mine)
 			thing.LocalTransparencyModifier = if gone then 1 else 0
 		elseif thing:IsA("BillboardGui") then
-			thing.Enabled = not hidden and not bare
+			thing.Enabled = not hidden
 		elseif thing:IsA("ProximityPrompt") then
 			thing.Enabled = mine and not hidden
 		end
@@ -117,17 +121,12 @@ function LootController.Start()
 		end
 		local now, eye = os.clock(), camera.CFrame.Position
 		for model, state in tracked do
-			if state.Bare and not player:GetAttribute("Cutscene") then
-				state.Bare = nil
-				dress(model, false)
-			end
 			if not model.Parent or not state.Root.Parent then
 				tracked[model] = nil
 			elseif state.Hidden then
 				if not secret(model) then
 					state.Hidden, state.Born = nil, now
-					state.Bare = player:GetAttribute("Cutscene")
-					dress(model, false, state.Bare)
+					dress(model, false)
 					sparkle(model)
 				end
 			elseif (state.Base.Position - eye).Magnitude < VIEW_DISTANCE then

@@ -38,12 +38,13 @@ local function confetti(parent, color, count)
 	end
 end
 
--- Screen effects for good loot, also used by the cutscene. Confetti flies out of parent.
-function RevealController.Celebrate(parent, rarity, rank)
+-- Screen effects for good loot, also used by the cutscene. Confetti flies out of parent. soft keeps the
+-- colour at the screen edges faint, so it doesn't cover the loot.
+function RevealController.Celebrate(parent, rarity, rank, soft)
 	if rank >= 5 then
 		confetti(parent, rarity.Color, if Layout.Touch then rank * 3 else rank * 5)
 		edge:SetColor(rarity.Color)
-		edge:Flash(0.5 + rank * 0.15, 0.4 + rank * 0.07)
+		edge:Flash(0.5 + rank * 0.15, (0.4 + rank * 0.07) * (if soft then 0.4 else 1))
 		CameraFx.Shake(0.25 * (rank - 3))
 	end
 	if rank >= 4 then

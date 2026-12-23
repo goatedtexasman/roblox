@@ -1,20 +1,25 @@
 --[[
 	The opening, in the wreck where the safe landed. The safe is still whole. It thumps once for every
 	rarity it climbs, bigger each time, and stops at the real one. Then it rocks and cracks. From
-	Legendary up it shoots into the air and crashes back down. It bursts, loot flickers past, and the
-	real loot (LootController) appears at RevealAt. Mythic and Secret go rainbow.
+	Legendary up it shoots into the air and crashes back down. It bursts, and loot flickers past as
+	glowing shapes. The last shape is the real loot. At RevealAt it gets its colours. With Star it leaps
+	at the camera, slams down and stays as a big copy for the Hold time. Without, the real loot
+	(LootController) appears there. Mythic and Secret go rainbow.
 	Everyone nearby sees this; the times of each act are in Config/Reveal.
 
 	LootRoll.Play(spec) with spec = { Item, Tier = row of Config/Safes, Position = where the loot lies,
-	RevealAt, Facing? = flat direction the safe looks, OnEvent? } returns a roll:
+	RevealAt, Star? = true for whoever dropped it, Facing? = flat direction the safe looks, OnEvent? }
+	returns a roll:
 	  roll.Focus     what a camera should look at
 	  roll.Size      how big the safe is now, 1 = normal
 	  roll.Height    how far it has shot up, in studs
 	  roll.Close     0 while the safe is whole, 1 once only the loot is left
 	  roll:Cancel()  stop and clear everything up
-	OnEvent(event, rarity): "Step" for each rarity, "Launch", "Open" when it bursts, "Done" at the end.
+	OnEvent(event, rarity): "Step" for each rarity, "Launch", "Open" when it bursts, "Done" when the
+	loot shows, "Slam" when it hits the ground (only with Star).
 	The light rays stay behind the loot for the Hold time after that.
 ]]
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)
@@ -30,7 +35,10 @@ LootRoll.__index = LootRoll
 local rng = Random.new()
 local WHITE = Color3.new(1, 1, 1)
 local LAUNCH_HEIGHT = 42
-local FLICKERS = 7
+local FLICKERS = 6
+local LAST_SHAPE = 0.45 -- share of the flicker for the real loot's shape
+local CARD_SIZE = 5 -- studs: all loot is shown this big, a sock as well as a fridge
+local LEAP, BACK = 0.13, 0.16 -- seconds to the camera and down again
 
 function LootRoll.Rainbow(offset)
 	return Color3.fromHSV((os.clock() * 0.6 + (offset or 0)) % 1, 0.75, 1)
@@ -74,16 +82,93 @@ function LootRoll.Finale(ground, item)
 	end
 	local detail = math.max(Burst.Detail(ground), 0.2)
 	local rainbow = rank >= Reveal.RainbowRank
-	Burst.Shockwave(ground, 10 + rank * 5, color, 0.7)
-	for i = 1, if rainbow then 5 else 1 do
+	for i = 1, if rainbow then 5 else rank - 2 do
 		local tint = if rainbow then Color3.fromHSV(i / 5, 0.75, 1) else color
-		task.delay(i * 0.07, function()
-			if rainbow then
-				Burst.Shockwave(ground + Vector3.new(0, i * 0.3, 0), 14 + i * 6, tint, 0.7)
-			end
-			Burst.Emit(ground + Vector3.new(0, 3, 0), { { Burst.Sparks(0.8 + rank * 0.08, tint), rank * (if rainbow then 3 else 7) * detail } }, if rainbow then nil else tint) -- five lamps at once would white out the screen
+		task.delay((i - 1) * 0.09, function()
+			Burst.Ring(ground, 12 + rank * 2 + i * 3, tint, 0.7)
+			Burst.Emit(ground + Vector3.new(0, 1, 0), { { Burst.Sparks(0.7 + rank * 0.05, tint), (if rainbow then 16 else 12) * detail } })
 		end)
 	end
+end
+
+-- A copy of some loot, blown up to CARD_SIZE. As a shape it is one flat glowing colour.
+function LootRoll:_show(item, color)
+	if self.Card then
+		self.Card.Model:Destroy()
+	end
+	local model = Models.Loot(item)
+	model.PrimaryPart.Anchored = true
+	model:PivotTo(CFrame.new())
+	local box, size = model:GetBoundingBox()
+	local scale = CARD_SIZE / math.max(size.X, size.Y, size.Z)
+	local glow = Instance.new("Highlight")
+	glow.DepthMode = Enum.HighlightDepthMode.Occluded
+	glow.FillColor, glow.OutlineColor = color:Lerp(WHITE, 0.55), WHITE
+	glow.FillTransparency, glow.OutlineTransparency = 0, 0
+	glow.Parent = model
+	self.Card = { Model = model, Glow = glow, Middle = box.Position, Scale = scale, Applied = 1, Height = size.Y * scale, Reach = size.Magnitude * scale / 2 }
+	self:_place(self.Rest, 0, 0, 1)
+	model.Parent = self.Folder
+end
+
+-- Puts the middle of the card somewhere, facing the camera but for turn and lean (radians)
+function LootRoll:_place(position, turn, lean, scale)
+	local card, camera = self.Card, workspace.CurrentCamera
+	local wanted = card.Scale * scale
+	if math.abs(wanted - card.Applied) > card.Scale * 0.004 then -- it touches every part
+		card.Applied = wanted
+		card.Model:ScaleTo(wanted)
+	end
+	local flat = (camera.CFrame.Position - position) * Vector3.new(1, 0, 1)
+	local facing = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
+	card.Model:PivotTo(CFrame.lookAt(position, position + facing) * CFrame.Angles(0, turn, lean) * CFrame.new(-card.Middle * card.Applied))
+end
+
+-- The star of the show: out of the wreck into the camera, a moment of staring, down with a bang
+function LootRoll:_star(now)
+	local card, camera = self.Card, workspace.CurrentCamera
+	local calm = GuiService.ReducedMotionEnabled
+	local age = now - self.ActAt
+	local stare = 0.4 + 0.05 * self.Rank
+	if self.Rank >= Reveal.RainbowRank then
+		card.Glow.OutlineColor = LootRoll.Rainbow()
+		card.Glow.OutlineTransparency = 0
+	else
+		card.Glow.OutlineTransparency = math.min(age / 0.3, 1)
+	end
+	card.Glow.FillTransparency = math.min(age / 0.15, 1)
+	card.Glow.Enabled = age < 0.3 or self.Rank >= Reveal.RainbowRank
+
+	local rest = self.Ground + Vector3.new(0, card.Height / 2 + 0.15, 0)
+	self.Rest = rest
+	local down = LEAP + stare
+	if age < down + BACK then
+		local near -- 0 in the wreck, 1 in your face
+		if age < LEAP then
+			near = 1 - (1 - age / LEAP) ^ 3
+		elseif age < down then
+			near = 1
+		else
+			near = 1 - ((age - down) / BACK) ^ 2
+		end
+		local staring = math.clamp((age - LEAP) / stare, 0, 1)
+		local look = camera.CFrame
+		local close = look.Position + look.LookVector * (card.Reach * 0.75 + 2.2 - 0.5 * staring)
+		self:_place(rest:Lerp(close, near * (if calm then 0.4 else 1)), (1 - near) * (if age < LEAP then 2.5 else 0), 0.1 * math.sin(age * 9) * near, 0.5 + 0.5 * math.min(age / LEAP, 1))
+		return
+	end
+	if not self.SlammedAt then
+		self.SlammedAt = now
+		Burst.Shockwave(self.Ground, 11, WHITE, 0.3)
+		Burst.Ring(self.Ground, 16, self.Color, 0.5)
+		Burst.Emit(self.Ground + Vector3.new(0, 0.5, 0), { { Burst.Dust(0.8, Color3.fromRGB(205, 198, 185)), 14 * Burst.Detail(self.Ground) } })
+		LootRoll.Finale(self.Ground, self.Item)
+		self.OnEvent("Slam", self.Rarity)
+	end
+	local since = now - self.SlammedAt
+	local bounce = 0.2 * math.exp(-7 * since) * math.cos(since * 24)
+	-- It rocks from side to side instead of turning, so its face stays in view
+	self:_place(rest, 0.4 * math.sin(since * 1.6), 0.12 * math.exp(-5 * since) * math.sin(since * 26), 1 - bounce)
 end
 
 function LootRoll:_climb(rank)
@@ -164,7 +249,14 @@ function LootRoll:_update(dt)
 		self.Close += (1 - self.Close) * near
 	end
 	if self.Card then
-		self.Card:PivotTo(CFrame.new(self.Rest) * CFrame.Angles(0, now * 6, 0))
+		if self.Act == "Hold" then
+			self:_star(now)
+		elseif self.ShapeAt then -- the real one: it swells and trembles
+			local t = math.clamp((now - self.ShapeAt) / self.ShapeLength, 0, 1)
+			self:_place(self.Rest, 0.12 * math.sin(now * 40) * t, 0.05 * math.sin(now * 53) * t, 0.7 + 0.35 * t)
+		else
+			self:_place(self.Rest, now * 6, 0, 0.8)
+		end
 	end
 	if self.Tag then
 		self.Tag:Place(self.Focus + Vector3.new(0, 3.4 * self.Size + 1, 0))
@@ -176,10 +268,9 @@ function LootRoll:_update(dt)
 			strength += 0.4 * math.exp(-4 * (now - self.OpenedAt))
 		end
 		if self.Act == "Hold" then
-			strength = math.min(strength, 0.5) -- behind the loot, not over it
 			strength *= math.clamp((self.HoldEnds - now) / 0.4, 0, 1)
 		end
-		self.Rays:Place(self.Focus, camera.CFrame.Position, 9 + self.Rung * 0.9, self.Color:Lerp(WHITE, 0.45), math.min(strength, 1))
+		self.Rays:Place(self.Focus, camera.CFrame.Position, 9 + self.Rung * 0.9 + 3 * self.Close, self.Color:Lerp(WHITE, 0.45), math.min(strength, 1))
 	end
 end
 
@@ -234,28 +325,27 @@ function LootRoll:_run(ends, pace, times)
 	end
 	self:_open()
 	for i = 1, FLICKERS do
-		if self.Card then
-			self.Card:Destroy()
-		end
-		self.Card = Models.Loot(self.Cards[(i - 1) % #self.Cards + 1])
-		self.Card.PrimaryPart.Anchored = true
-		self.Card:PivotTo(CFrame.new(self.Rest))
-		self.Card.Parent = self.Folder
-		-- Slower and slower, adding up to the whole act
-		if not act(times.Flick * i / (FLICKERS * (FLICKERS + 1) / 2)) then
+		local other = self.Cards[(i - 1) % #self.Cards + 1]
+		self:_show(other, LootConfig.RarityById[other.Rarity].Color)
+		-- Slower and slower
+		if not act(times.Flick * (1 - LAST_SHAPE) * i / (FLICKERS * (FLICKERS + 1) / 2)) then
 			return
 		end
 	end
+	self.ShapeAt, self.ShapeLength = os.clock(), math.max(times.Flick * LAST_SHAPE * pace, 0.05)
+	self:_show(self.Item, self.Color)
 	if ends > os.clock() then
 		task.wait(ends - os.clock())
 	end
 	if self.Gone then
 		return
 	end
-	self.Card:Destroy()
-	self.Card = nil
-	self.Act, self.HoldEnds = "Hold", os.clock() + times.Hold
-	LootRoll.Finale(self.Ground, self.Item)
+	self.Act, self.ActAt, self.HoldEnds = "Hold", os.clock(), os.clock() + times.Hold
+	if not self.Star then
+		self.Card.Model:Destroy()
+		self.Card = nil
+		LootRoll.Finale(self.Ground, self.Item)
+	end
 	self.OnEvent("Done", self.Rarity)
 	task.wait(times.Hold)
 	self:Cancel()
@@ -279,7 +369,7 @@ function LootRoll.Play(spec)
 	local actor = SafeActor.New(spec.Tier, ground, facing, folder)
 	local self = setmetatable({
 		Item = item, Rarity = LootConfig.RarityById[item.Rarity], Rank = rank, OnEvent = spec.OnEvent or function() end,
-		Ground = ground, Rest = spec.Position + Vector3.new(0, 0.8, 0), Focus = actor.Position, Size = 1, Height = 0, Close = 0,
+		Ground = ground, Rest = ground + Vector3.new(0, 2.8, 0), Star = spec.Star, Focus = actor.Position, Size = 1, Height = 0, Close = 0,
 		Folder = folder, Actor = actor, Rays = Rays.New(folder), Tag = OddsTag.New(folder), Cards = deck(),
 		Color = LootConfig.Rarities[1].Color, Rung = 1, Act = "Climb", Gone = false,
 	}, LootRoll)

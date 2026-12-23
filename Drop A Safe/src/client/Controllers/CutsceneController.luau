@@ -13,6 +13,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -30,6 +31,7 @@ local RevealController = require(script.Parent.RevealController)
 local CutsceneController = {}
 local player = Players.LocalPlayer
 local HIDE = { "Hud", "Drop", "Guide", "Shop", "Sprint", "Prompts" } -- screens that make no sense while watching
+local HIDE_CORE = { Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Chat } -- Roblox's own, which would sit on the film bars
 local UP = Vector3.new(0, 1, 0)
 local EXPECT_SECONDS = 1.5 -- how long to wait for the server to throw the safe
 local FALL_LIMIT = 8
@@ -51,6 +53,15 @@ local function controls(on)
 	end
 end
 
+-- Over the whole picture: a flash, darkness, or strong colours. Without seconds it is there at once.
+local function grade(brightness, saturation, seconds)
+	if seconds then
+		TweenService:Create(flash, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = brightness, Saturation = saturation }):Play()
+	else
+		flash.Brightness, flash.Saturation = brightness, saturation
+	end
+end
+
 local function finish(early)
 	local done = scene
 	if not done then
@@ -63,6 +74,10 @@ local function finish(early)
 	for _, gui in done.Hidden do
 		gui.Enabled = true
 	end
+	for _, kind in done.HiddenCore do
+		StarterGui:SetCoreGuiEnabled(kind, true)
+	end
+	grade(0, 0, 0.1)
 	ProximityPromptService.Enabled = true
 	done.Plate:Close()
 	player:SetAttribute("Cutscene", nil)
@@ -81,7 +96,7 @@ local function begin(safe, out)
 	local camera = workspace.CurrentCamera
 	scene = {
 		Safe = safe, Root = safe.PrimaryPart, Out = out, Side = UP:Cross(out), StartedAt = os.clock(),
-		Home = camera.CFrame, View = camera.CFrame, Hidden = {},
+		Home = camera.CFrame, View = camera.CFrame, Hidden = {}, HiddenCore = {},
 		Plate = RollPlate.New(function()
 			finish(true)
 		end),
@@ -93,6 +108,12 @@ local function begin(safe, out)
 		if gui and gui.Enabled then
 			gui.Enabled = false
 			table.insert(scene.Hidden, gui)
+		end
+	end
+	for _, kind in HIDE_CORE do
+		if StarterGui:GetCoreGuiEnabled(kind) then
+			StarterGui:SetCoreGuiEnabled(kind, false)
+			table.insert(scene.HiddenCore, kind)
 		end
 	end
 	ProximityPromptService.Enabled = false
@@ -129,14 +150,6 @@ local function clearSide(position, wanted)
 	return wanted
 end
 
--- The white-out as the safe bursts
-local function whiteOut(strength)
-	if not GuiService.ReducedMotionEnabled then
-		flash.Brightness = strength
-		TweenService:Create(flash, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
-	end
-end
-
 -- Sounds and camera kicks for each moment of the opening. Everything here is quiet on purpose.
 local function onEvent(mine, event, rarity)
 	local item, plate = mine.Item, mine.Plate
@@ -154,16 +167,29 @@ local function onEvent(mine, event, rarity)
 		Sounds.Cue("Throw", nil, 0.5, 0.8)
 		CameraFx.Shake(0.4)
 	elseif event == "Open" then
-		whiteOut(0.2 + rank * 0.03)
+		plate:Mystery()
+		if not GuiService.ReducedMotionEnabled then
+			grade(0.3, 0)
+		end
+		grade(-0.2, -0.25, 0.3) -- the world goes dark around the glowing shapes
 		Sounds.Cue("Rubble", nil, 0.5, 1.1)
 		CameraFx.Shake(0.25 + rank * 0.08)
 		CameraFx.Fov(4 + rank)
-	else
-		mine.Shown = true
+	elseif event == "Done" then
+		mine.ShownAt = os.clock()
 		mine.EndsAt = os.clock() + Reveal.Times(item.Rarity).Hold
-		plate:Result(item, rarity, mine.Info.Luck)
+		grade(0, 0.3)
+		grade(0, 0, 1)
 		Sounds.Cue(item.Rarity, nil, 0.7)
-		RevealController.Celebrate(plate.Board, rarity, rank)
+		CameraFx.Fov(-6 - rank)
+	elseif event == "Slam" then
+		mine.Shown = true
+		plate:Result(item, rarity, mine.Info.Luck)
+		Sounds.Cue("Metal", nil, 0.5, 0.8)
+		Sounds.Cue("Rubble", nil, 0.5)
+		CameraFx.Punch(0.8 + rank * 0.15)
+		CameraFx.Shake(0.3 + rank * 0.07)
+		RevealController.Celebrate(plate.Board, rarity, rank, true)
 	end
 end
 
@@ -179,7 +205,7 @@ function CutsceneController.Land(info, item, tier)
 	local flat = (mine.View.Position - info.LootPosition) * Vector3.new(1, 0, 1)
 	mine.Facing = clearSide(info.LootPosition, if flat.Magnitude > 1 then flat.Unit else mine.Out)
 	mine.Roll = LootRoll.Play({
-		Item = item, Tier = tier, Position = info.LootPosition, RevealAt = info.RevealAt, Facing = mine.Facing,
+		Item = item, Tier = tier, Position = info.LootPosition, RevealAt = info.RevealAt, Facing = mine.Facing, Star = true,
 		OnEvent = function(event, rarity)
 			if scene == mine then
 				onEvent(mine, event, rarity)
@@ -216,7 +242,8 @@ local function lootView(dt)
 	scene.Facing = CFrame.Angles(0, math.rad(7) * dt, 0) * scene.Facing
 	local ground = scene.Info.LootPosition
 	local back = 8 + roll.Size * 4.6 + height * 0.3
-	back += (7 - back) * roll.Close -- the loot is much smaller than the safe
+	local shown = if scene.ShownAt then os.clock() - scene.ShownAt else 0
+	back += (9 - math.min(shown * 0.35, 1) - back) * roll.Close -- creeping closer while you look
 	local eye = ground + scene.Facing * back + UP * (1.6 + roll.Size * (1 - roll.Close) + height * 0.2)
 	local from = ground + UP * 1.5
 	local hit = workspace:Raycast(from, eye - from, mapOnly)

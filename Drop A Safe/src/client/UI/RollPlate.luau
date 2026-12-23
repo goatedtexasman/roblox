@@ -1,5 +1,5 @@
--- What is on screen during the drop cutscene: two black film bars, a skip button, and once the safe
--- lands a sign with a safe dial. The dial has one mark per rarity and its needle points at the one
+-- What is on screen during the drop cutscene: two black film bars, a skip button in the lower
+-- one, and once the safe lands a sign with a safe dial. The dial has one mark per rarity and its needle points at the one
 -- showing. Every rarity the safe climbs stamps the sign, harder each time. Then the loot's name is
 -- typed out and its price counts up. Legendary and up gets a bigger sign with chasing bulbs.
 local TweenService = game:GetService("TweenService")
@@ -13,7 +13,9 @@ local Sign = require(script.Parent.Sign)
 
 local RollPlate = {}
 RollPlate.__index = RollPlate
-local BAR = 0.075 -- share of the screen height
+local BAR = 0.13 -- share of the screen height: leaves the shape of a cinema screen on a normal monitor
+local BLACK = Color3.new()
+local GAP = 8 -- pixels between the sign and the bar
 local LETTER = 0.03 -- seconds for each letter of the loot's name
 local COUNT = 0.5 -- seconds for the price to count up
 local SWING = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -28,7 +30,7 @@ function RollPlate.New(onSkip)
 	local screen = Theme.Screen("Cutscene", 3)
 	local self = setmetatable({ Bars = {}, Screens = { bars, screen }, Screen = screen }, RollPlate)
 	for _, y in { 0, 1 } do
-		local bar = Theme.New("Frame", { Parent = bars, BorderSizePixel = 0, BackgroundColor3 = Theme.Ink, AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0) })
+		local bar = Theme.New("Frame", { Parent = bars, BorderSizePixel = 0, BackgroundColor3 = BLACK, AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0) })
 		slide(bar, 0.3, { Size = UDim2.fromScale(1, BAR) })
 		table.insert(self.Bars, bar)
 	end
@@ -37,7 +39,7 @@ function RollPlate.New(onSkip)
 	local capWidth = if not cap then 0 elseif #cap > 1 then 62 else 28
 	local skip = Theme.New("TextButton", {
 		Name = "Skip", Parent = screen, Text = "", BackgroundColor3 = Theme.Board, BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, if small then -34 else -96),
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 1 - BAR / 2, 0),
 		Size = UDim2.fromOffset(if cap then capWidth + 66 else 92, if small then 44 else 36),
 	}, { Theme.Corner(), Theme.Stroke(2.5, Theme.SteelLight, true) })
 	if cap then
@@ -82,7 +84,7 @@ function RollPlate:_open()
 	self.Height = height
 	-- Just wide enough for the longest rarity. It grows for the result.
 	local board = Sign.Board({
-		Name = "Plate", Parent = self.Screen, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if small then -34 else -96),
+		Name = "Plate", Parent = self.Screen, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1 - BAR, -GAP),
 		Size = UDim2.fromOffset(if small then 200 else 350, height),
 	}, if small then 3 else 5)
 	self.Scale = Theme.New("UIScale", { Parent = board, Scale = 0.8 })
@@ -103,6 +105,7 @@ function RollPlate:_open()
 	-- Hangs from its right edge, so that it pops towards the middle of the sign
 	self.Price.AnchorPoint, self.Price.Position = Vector2.new(1, 0.5), UDim2.new(1, -inset, 0.33, 0)
 	self.PriceScale = Theme.New("UIScale", { Parent = self.Price })
+	self.Small = if small then 17 else 27
 	self.Luck = line(0.6, 0.28, { Name = "Luck", FontFace = Theme.Font, TextSize = if small then 15 else 23, TextColor3 = Theme.Gold, TextXAlignment = right })
 	self.Board = board
 end
@@ -133,6 +136,9 @@ function RollPlate:Mystery()
 	if not self.Board then
 		self:_open()
 	end
+	if self.Name.Text == "???" then
+		return -- said so already, when it launched
+	end
 	self:_split()
 	self.Name.Text = "???"
 end
@@ -143,7 +149,14 @@ function RollPlate:Result(item, rarity, luck)
 	end
 	local small, rank = Layout.Small, Reveal.Rank(rarity.Id)
 	self:_point(rarity)
-	self:_split()
+	-- What you got is the big line now. The rarity and the numbers go under it.
+	self.Name.FontFace, self.Name.TextSize = self.Title.FontFace, if small then 28 else 50
+	self.Name.Position, self.Name.Size = UDim2.new(0, self.Height, 0.08, 0), UDim2.new(self.Name.Size.X, UDim.new(0.5, 0))
+	self.Title.TextSize = self.Small
+	self.Title.Position, self.Title.Size = UDim2.new(0, self.Height, 0.62, 0), UDim2.new(self.Title.Size.X, UDim.new(0.28, 0))
+	self.Price.TextSize = if small then 20 else 32
+	self.Price.Position, self.Price.Size = UDim2.new(1, self.Price.Position.X.Offset, 0.76, 0), UDim2.new(self.Price.Size.X, UDim.new(0.3, 0))
+	self.Luck.Position = self.Luck.Position + UDim2.fromOffset(if small then -84 else -150, 0)
 	self.Luck.Text = string.format("%.1fx LUCK", luck)
 	self.Frame.Color = rarity.Color
 	local width, height = if small then 340 else 570, self.Height
