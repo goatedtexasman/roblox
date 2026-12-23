@@ -6,6 +6,7 @@
 	  node tools/simulate.js --quick             timings only
 	  node tools/simulate.js --config <folder>   use another copy of Config (to compare)
 	  node tools/simulate.js --players 1000
+	  node tools/simulate.js --pets              how much each pet in Config/Pets helps, and nothing else
 
 	What the player does is in "Player choices"; what I guessed about people is in GUESS.
 */
@@ -86,9 +87,12 @@ function load() {
 	const W = { PlotCount: field(world, 'PlotCount'), PlotRadius: field(world, 'PlotRadius'), YardZ: field(world, 'YardZ') };
 	const S = [...safes.matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Cost: field(m[0], 'Cost'), Luck: field(m[0], 'Luck') }));
 	if (!S.length || !rarities.length || rarities.some((r) => !items.some((i) => i.Rarity === r.Id))) throw new Error('Every rarity needs an item');
-	return { G, S, T, U, W, rarities, items };
+	const boost = (row, key) => (new RegExp('\\b' + key + '\\s*=').test(row) ? field(row, key) : 0);
+	const pets = [...read('Pets').matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Strength: boost(m[0], 'Strength'), Income: boost(m[0], 'Income'), LootSpeed: boost(m[0], 'LootSpeed') }));
+	return { G, S, T, U, W, rarities, items, pets };
 }
-const { G, S, T, U, W, rarities, items } = load();
+const { G, S, T, U, W, rarities, items, pets } = load();
+const NO_PET = { Id: 'none', Strength: 0, Income: 0, LootSpeed: 0 };
 const pools = rarities.map((r) => items.filter((i) => i.Rarity === r.Id).map((i) => i.Income));
 
 // ---------------------------------------------------------------- Loot (same rules as Util/Luck.luau)
@@ -122,10 +126,10 @@ function outlook(luck, worst) {
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const plotAt = (i) => [Math.sin(i / W.PlotCount * 2 * Math.PI) * W.PlotRadius, Math.cos(i / W.PlotCount * 2 * Math.PI) * W.PlotRadius];
 const yard = [0, W.YardZ];
-const safeSpeed = (strength) => G.WalkSpeed * (G.SafeSpeedMin + (G.SafeSpeedMax - G.SafeSpeedMin) * strength / U.Strength.Max);
-const trips = new Map(); // plot, strength, floor -> times
-function trip(plot, strength, floor) {
-	const key = plot * 10000 + strength * 100 + floor;
+const safeSpeed = (strength) => G.WalkSpeed * (G.SafeSpeedMin + (G.SafeSpeedMax - G.SafeSpeedMin) * Math.min(1, strength / U.Strength.Max));
+const trips = new Map(); // pet, plot, strength, floor -> times
+function trip(plot, strength, floor, pet) {
+	const key = pet.Id + (plot * 10000 + strength * 100 + floor);
 	let t = trips.get(key);
 	if (!t) {
 		const home = plotAt(plot);
@@ -139,9 +143,9 @@ function trip(plot, strength, floor) {
 		t = {
 			// walking parts get multiplied by how clumsy the player is
 			fromHome: dist(home, yard) / G.WalkSpeed,
-			up: haul / safeSpeed(strength),
+			up: haul / safeSpeed(strength + pet.Strength),
 			toLoot: Math.max(0, T.ThrowForward * fall - 8) / G.WalkSpeed,
-			back: Math.max(0, dist(landing, home) - 23) / (G.WalkSpeed * G.LootSpeed), // counts from the edge of the base
+			back: Math.max(0, dist(landing, home) - 23) / (G.WalkSpeed * (G.LootSpeed + pet.LootSpeed)), // counts from the edge of the base
 			again: dist(landing, yard) / G.WalkSpeed,
 			fixed: GUESS.Prompt * 3 + floor * (GUESS.LiftHold + GUESS.Prompt) + fall * 2 + GUESS.Menu,
 			toBase: dist(home, plotAt(W.PlotCount - 1)) / G.WalkSpeed,
@@ -176,6 +180,7 @@ function random(seed) { // mulberry32
 /*
 	opts: ban = { Gold: true } safes never bought; cap = { Lift, Strength, Slots } highest level bought
 	      gift = { at, income } an item handed over at that time; rebirths = stop after this many
+	      pet = a row of Config/Pets, out from the first second
 */
 function play(seed, opts) {
 	const traits = random(seed * 7919 + 1), rng = random(seed * 104729 + 2);
@@ -186,6 +191,7 @@ function play(seed, opts) {
 	const robber = traits() < GUESS.Robbers;
 	const caps = { Lift: U.Lift.Max, Strength: U.Strength.Max, Slots: U.Slots.Max, ...opts.cap };
 	const ban = opts.ban || {};
+	const pet = opts.pet || NO_PET;
 	const limit = opts.limit || 12 * 3600;
 
 	const log = { first: {}, buys: [], upgrades: [], rebirths: [], uses: {} };
@@ -198,7 +204,7 @@ function play(seed, opts) {
 	reset();
 
 	const bonus = () => 1 + rebirths * U.Rebirth.IncomeBonus;
-	const income = () => shelf.reduce((a, b) => a + b, 0) * bonus();
+	const income = () => shelf.reduce((a, b) => a + b, 0) * bonus() + pet.Income;
 	const wait = (seconds) => { cash += income() * seconds; now += seconds; };
 	const luckNow = () => ((now + lucky) % (G.LuckyEvery + G.LuckySeconds) >= G.LuckyEvery ? G.LuckyMultiplier : 1);
 	const worst = () => (shelf.length < level.Slots ? 0 : shelf[shelf.length - 1]);
@@ -219,7 +225,7 @@ function play(seed, opts) {
 		let best = { value: -Infinity };
 		const bar = shelf.length < lv.Slots ? 0 : shelf[shelf.length - 1];
 		for (let floor = Math.max(1, lv.Lift - 2); floor <= lv.Lift; floor++) {
-			const t = trip(plot, lv.Strength, floor);
+			const t = trip(plot, lv.Strength, floor, pet);
 			for (const { safe, luck, outlook: look } of drops[floor - 1]) {
 				if (safe.Cost > budget || ban[safe.Id]) continue;
 				const { gain, keep: kept } = look(bar);
@@ -287,7 +293,7 @@ function play(seed, opts) {
 			if (grandpa.length && rng() < others * 0.12) grandpa.splice(Math.floor(rng() * grandpa.length), 1); // someone else got one
 		}
 		const prize = Math.max(0, ...grandpa);
-		const t = trip(plot, level.Strength, drop.floor);
+		const t = trip(plot, level.Strength, drop.floor, pet);
 		if (robber && prize > worst() && log.first.smash !== undefined) {
 			const seconds = clumsy * (t.toBase + t.fromBase) + G.StealHoldSeconds + GUESS.Prompt;
 			if (eager * (prize - worst()) * bonus() * ahead / 2 / seconds > drop.value) {
@@ -349,6 +355,20 @@ const longestGap = (times, end) => {
 };
 
 const started = Date.now();
+if (process.argv.includes('--pets')) {
+	const LIVES = 6;
+	const plain = run({ rebirths: LIVES });
+	const median = (logs, i) => pick(logs.map((l) => l.rebirths[i] || Infinity), 0.5);
+	console.log(`Median time to each rebirth with a pet from the first second, ${PLAYERS} players\n`);
+	line('', 'Gold Safe', ...Array.from({ length: LIVES }, (_, i) => 'Rebirth ' + (i + 1)));
+	for (const pet of [NO_PET, ...pets]) {
+		const logs = run({ rebirths: LIVES, pet });
+		line(pet.Id, clock(pick(logs.map((l) => l.first.Gold || Infinity), 0.5)), ...Array.from({ length: LIVES }, (_, i) => clock(median(logs, i))));
+		if (pet !== NO_PET) line('  time saved', '', ...Array.from({ length: LIVES }, (_, i) => Math.round(100 * (1 - median(logs, i) / median(plain, i))) + '%'));
+	}
+	console.log('\nThe simulator has no thieves among players, so a guard pet shows nothing here.');
+	process.exit();
+}
 console.log(`${PLAYERS} players, ${items.length} items, config: ${CONFIG}\n`);
 const LIFES = 4;
 const logs = run({ rebirths: LIFES });
