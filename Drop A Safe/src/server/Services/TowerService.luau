@@ -1,4 +1,5 @@
--- The lifts. Each one takes you up a single floor if you have unlocked it.
+-- The lifts. Each one takes you up a single floor if you have unlocked it. With the Express Lift
+-- ability the one on the ground goes straight to your best floor.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Tower = require(Shared.Config.Tower)
 local Upgrades = require(Shared.Config.Upgrades)
@@ -26,9 +27,10 @@ function TowerService.Init()
 			if not root or (root.Position - pad.Position).Magnitude > 20 then
 				return
 			end
+			local to = if from == 0 and player:GetAttribute("Express") == 1 then unlocked else from + 1
 			-- Arrive across the floor from the next lift
-			local arriveX = if (from + 1) % 2 == 0 then -Tower.LiftOffset else Tower.LiftOffset
-			local position = Vector3.new(arriveX, Tower.Heights[from + 1] + 4, 0)
+			local arriveX = if to % 2 == 0 then -Tower.LiftOffset else Tower.LiftOffset
+			local position = Vector3.new(arriveX, Tower.Heights[to] + 4, 0)
 			character:PivotTo(CFrame.lookAt(position, position + Vector3.new(math.sign(arriveX), 0, 0)))
 			Remotes.Sound:FireClient(player, "Lift")
 		end)

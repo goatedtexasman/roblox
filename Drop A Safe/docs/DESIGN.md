@@ -24,15 +24,30 @@ Roblox says its recommendations look at engagement, retention and monetization (
 3. Face over the edge and drop. Luck = safe luck x (1 + fall / 60) x Lucky Minute.
 4. Jump down and grab the loot. There is no fall damage.
 5. Bring it home. It pays every second.
-6. Buy floors, strength, pedestals and better safes. Rebirth for +50% income.
+6. Spend it in the upgrade tree and on better safes. Rebirth for +50% income: it resets the tree, except abilities.
 
 Side action: rob Grandpa's Garage (an NPC base, so stealing works in an empty server), rob players, catch airdrops.
 
 ## Numbers
 
-Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:38, floor 2 at 3:50, Gold Safe 6:50, floor 3 at 7:37, first rebirth 12:57, and rebirths 2 to 4 at 28, 46 and 69 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
+Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:36, floor 2 at 4:06, floor 3 at 7:35, Gold Safe 7:45, first rebirth 12:46, and rebirths 2 to 4 at 27, 42 and 59 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
 
-Safes are paid for on every drop. After the first few minutes permanent upgrades come about 3 minutes apart, so a fourth upgrade (such as + income) would help.
+Safes are paid for on every drop. The longest wait for an upgrade in the first hour is about 2 and a half minutes.
+
+## Upgrade tree
+
+A honeycomb like the one in Grow Wings: a safe in the middle and six coloured branches. Buying a hexagon opens the ones after it.
+
+| Branch | Gives | Ability on it (bought once, kept through rebirths) |
+|---|---|---|
+| Up: tower | Floors 2 to 7 | Express Lift: the ground lift goes to your best floor |
+| Up right: luck | +10% luck a level, 8 levels | Double Drop: 15% chance of a second item |
+| Down right: money | +10% income a level, 10 levels | |
+| Down: base | Pedestals 5 to 10 | Zip Home: teleport to your base every 90 s, not with a safe or stolen loot |
+| Down left: speed | +4% speed a level (6), +1 s of sprint a level (6) | Second Wind: dropping a safe refills stamina |
+| Up left: strength | Haul safes faster, 15 levels | |
+
+Everyone can sprint from the start: 1.45x speed for 3 seconds, refilled at 0.4 s per second.
 
 ## Game passes
 
@@ -42,7 +57,7 @@ Safes are paid for on every drop. After the first few minutes permanent upgrades
 | 2x Luck | Double luck on every safe you drop | Every item can still drop for everyone. Airdrops ignore it. |
 | VIP | Gold pan and base sign, [VIP] in chat, 2x cash while away | Looks, plus something that only counts when not playing |
 
-Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 12:57 without passes (unchanged), 9:29 with cash, 10:34 with luck, 7:46 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
+Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 12:46 without passes, 9:24 with cash, 10:25 with luck, 7:41 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
 
 ## Not done yet, in suggested order
 

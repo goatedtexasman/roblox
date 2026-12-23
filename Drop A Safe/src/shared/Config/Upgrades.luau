@@ -83,7 +83,7 @@ local Upgrades = {
 	Rebirth = {
 		-- The first one comes after about 13 minutes, so new players reach it in one visit.
 		-- Each one after that takes longer than the last.
-		Cost = function(rebirths) return 120_000 * 3 ^ rebirths end,
+		Cost = function(rebirths) return 155_000 * 3.6 ^ rebirths end,
 		IncomeBonus = 0.5, -- +50% income per rebirth
 	},
 }

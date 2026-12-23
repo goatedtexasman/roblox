@@ -6,6 +6,11 @@ return {
 	SafeSpeedMax = 1.4, -- and at max Strength: faster than walking empty-handed
 	LootSpeed = 0.8,
 	StolenSpeed = 0.65,
+	SprintSpeed = 1.45, -- times whatever speed you would have
+	TopSpeed = 42, -- nothing goes faster than this, so nobody runs off a floor by accident
+	StaminaSeconds = 3, -- of sprinting in a full meter, before upgrades
+	StaminaRefill = 0.4, -- seconds of sprinting back per second of not sprinting
+	StaminaNeeded = 0.5, -- least to start sprinting with
 
 	-- Loot on the ground
 	OwnerGrabSeconds = 6, -- only the dropper can grab it for this long

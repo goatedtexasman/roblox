@@ -6,6 +6,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Tower = require(Shared.Config.Tower)
 local Safes = require(Shared.Config.Safes)
 local Luck = require(Shared.Util.Luck)
+local Stats = require(Shared.Util.Stats)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Layout = require(script.Parent.Parent.UI.Layout)
@@ -171,7 +172,7 @@ function DropController.Start()
 				-- The server gives no credit for being above your best unlocked floor
 				local best = Tower.Heights[player:GetAttribute("Lift") or 1]
 				local counted = if best then math.min(fall, best + 15 - position.Y) else fall
-				local luck = (luckOf[player:GetAttribute("CarryId")] or 1) * Luck.ForFall(counted) * Luck.Boosts(player)
+				local luck = Stats.SafeLuck(player, luckOf[player:GetAttribute("CarryId")] or 1) * Luck.ForFall(counted) * Luck.Boosts(nil)
 				info.Text = string.format("%.1fx LUCK", luck)
 				info.TextColor3 = Theme.Gold
 			else

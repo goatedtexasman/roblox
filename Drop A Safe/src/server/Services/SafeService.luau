@@ -9,11 +9,13 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local Safes = require(Shared.Config.Safes)
+local Upgrades = require(Shared.Config.Upgrades)
 local Tower = require(Shared.Config.Tower)
 local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
 local Passes = require(Shared.Util.Passes)
+local Stats = require(Shared.Util.Stats)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local CarryService = require(script.Parent.CarryService)
@@ -21,6 +23,7 @@ local CharacterService = require(script.Parent.CharacterService)
 local StunService = require(script.Parent.StunService)
 local LootService = require(script.Parent.LootService)
 local PropService = require(script.Parent.PropService)
+local SprintService = require(script.Parent.SprintService)
 local map = require(script.Parent.Parent.World.Map)
 
 local SafeService = {}
@@ -114,10 +117,18 @@ local function smash(model, state, position)
 		owner = nil
 	end
 	local fall = math.max(state.StartY - position.Y, 0)
-	local luck = state.Tier.Luck * Luck.ForFall(fall) * Luck.Boosts(owner)
+	-- Boosts(nil) is Lucky Minute alone: the pass is already in SafeLuck
+	local safeLuck = if owner then Stats.SafeLuck(owner, state.Tier.Luck) else state.Tier.Luck
+	local luck = safeLuck * Luck.ForFall(fall) * Luck.Boosts(nil)
 	local item = Luck.Roll(luck, rng)
 	local wrecked = PropService.Smash(position)
 	LootService.Spawn(item, position, owner)
+	local twin
+	if owner and owner:GetAttribute("Twin") == 1 and rng:NextNumber() < Upgrades.Twin.Chance then
+		twin = Luck.Roll(luck, rng)
+		LootService.Spawn(twin, position + Vector3.new(6, 0, 0), owner)
+		Remotes.Toast:FireClient(owner, "Double drop: " .. twin.Name .. " too", Color3.fromRGB(255, 220, 90))
+	end
 	if owner and #wrecked > 0 then
 		local cash = math.floor(#wrecked * Game.PropCash * luck * Passes.Multiplier(owner, "Cash"))
 		DataService.AddCash(owner, cash)
@@ -126,7 +137,7 @@ local function smash(model, state, position)
 	end
 	Remotes.Smashed:FireAllClients({
 		Position = position, SafeId = state.Tier.Id, Fall = fall, Luck = luck,
-		LootId = item.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked,
+		LootId = item.Id, TwinId = twin and twin.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked,
 	})
 end
 
@@ -197,6 +208,7 @@ function SafeService.Drop(player)
 	end
 	CarryService.Take(player)
 	item.Model:Destroy()
+	SprintService.SecondWind(player)
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
 	local feet = root.Position.Y - 3

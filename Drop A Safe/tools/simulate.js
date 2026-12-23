@@ -36,6 +36,8 @@ const GUESS = {
 	AirdropSeconds: 14, // detour to reach one
 	GrandpaSlots: 5, // PlotService
 	Robbers: 0.6, // share of players who ever rob Grandpa
+	SprintUse: 0.7, // share of the sprinting they could do that people actually do
+	ZipUse: 0.45, // share of hauls home that use Zip Home (one takes about 50 seconds)
 };
 
 // ---------------------------------------------------------------- Reading the Luau config
@@ -66,21 +68,33 @@ const block = (text, key) => { // the { ... } after "key ="
 function load() {
 	const [game, loot, safes, tower, upgrades, world] = ['Game', 'Loot', 'Safes', 'Tower', 'Upgrades', 'World'].map(read);
 	const G = {};
-	for (const key of ['WalkSpeed', 'SafeSpeedMin', 'SafeSpeedMax', 'LootSpeed', 'StolenSpeed', 'StealHoldSeconds', 'SellSeconds',
+	for (const key of ['WalkSpeed', 'SafeSpeedMin', 'SafeSpeedMax', 'LootSpeed', 'StolenSpeed', 'SprintSpeed', 'TopSpeed', 'StaminaSeconds', 'StaminaRefill', 'StealHoldSeconds', 'SellSeconds',
 		'NpcRestockSeconds', 'PropCash', 'LuckyEvery', 'LuckySeconds', 'LuckyMultiplier', 'AirdropEvery']) G[key] = field(game, key);
 	const rarities = [...block(loot, 'Loot\\.Rarities').matchAll(/\{ Id[^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), OneIn: field(m[0], 'OneIn') }));
 	const items = [...block(loot, 'Loot\\.Items').matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Rarity: str(m[0], 'Rarity'), Income: field(m[0], 'Income') }));
 	const tables = {};
-	for (const m of upgrades.matchAll(/local (\w+) = \{([^}]*)\}/g)) tables[m[1]] = [undefined, ...m[2].split(',').filter((s) => s.trim()).map(math)];
+	for (const m of upgrades.matchAll(/local (\w+) = \{([\d_,\s]*)\}/g)) tables[m[1]] = [undefined, ...m[2].split(',').filter((s) => s.trim()).map(math)];
 	const costOf = (body) => {
 		const m = need(body.match(/Cost\s*=\s*function\((\w+)\)\s*return\s+(.+?)\s+end/), 'a Cost function');
 		return Function(...Object.keys(tables), 'return (' + m[1] + ') => ' + m[2].replace(/\^/g, '**').replace(/math\.(\w+)/g, 'Math.$1'))(...Object.values(tables));
 	};
 	const U = {};
-	for (const id of ['Lift', 'Strength', 'Slots']) {
+	const order = [...block(upgrades, 'Order').matchAll(/"(\w+)"/g)].map((m) => m[1]);
+	for (const id of order) {
 		const body = block(upgrades, id);
-		U[id] = { Start: field(body, 'Start'), Max: field(body, 'Max'), Cost: costOf(body) };
+		U[id] = { Start: field(body, 'Start'), Max: field(body, 'Max'), Cost: costOf(body), Ability: /Ability = true/.test(body) };
+		for (const key of ['Each', 'Chance']) if (new RegExp('\\b' + key + '\\s*=').test(body)) U[id][key] = field(body, key);
 	}
+	U.Order = order;
+	// The tree: which level of what opens each node (Util/Tree.luau)
+	const reached = {};
+	U.Nodes = [...upgrades.matchAll(/\{ Id = "\w+", Stat = [^\n]*/g)].map((m) => {
+		const node = { Id: str(m[0], 'Id'), Stat: str(m[0], 'Stat'), To: field(m[0], 'To'), After: str(m[0], 'After') };
+		node.From = reached[node.Stat] ?? U[node.Stat].Start;
+		reached[node.Stat] = node.To;
+		return node;
+	});
+	for (const node of U.Nodes) node.Before = U.Nodes.find((n) => n.Id === node.After);
 	const rebirth = block(upgrades, 'Rebirth');
 	U.Rebirth = { Cost: costOf(rebirth), IncomeBonus: field(rebirth, 'IncomeBonus') };
 	const T = { Heights: block(tower, 'Heights').split(',').map(math) };
@@ -126,8 +140,9 @@ const plotAt = (i) => [Math.sin(i / W.PlotCount * 2 * Math.PI) * W.PlotRadius, M
 const yard = [0, W.YardZ];
 const safeSpeed = (strength) => G.WalkSpeed * (G.SafeSpeedMin + (G.SafeSpeedMax - G.SafeSpeedMin) * strength / U.Strength.Max);
 const trips = new Map(); // plot, strength, floor -> times
-function trip(plot, strength, floor) {
-	const key = plot * 10000 + strength * 100 + floor;
+function trip(plot, lv, floor) {
+	const strength = lv.Strength;
+	const key = [plot, floor, strength, lv.Shoes, lv.Stamina, lv.Express, lv.Zip].join();
 	let t = trips.get(key);
 	if (!t) {
 		const home = plotAt(plot);
@@ -137,7 +152,8 @@ function trip(plot, strength, floor) {
 		const landing = [side * (T.LiftOffset + 4 + T.ThrowForward * fall), 0];
 		const lift = [0, T.Size / 2 + 8];
 		// Every floor but the last is crossed, around the core, to the next lift
-		const haul = dist(yard, lift) - 6 + (floor - 1) * (2 * T.LiftOffset + 4) + 3;
+		const rides = lv.Express ? 1 : floor;
+		const haul = dist(yard, lift) - 6 + (rides - 1) * (2 * T.LiftOffset + 4) + 3;
 		t = {
 			// walking parts get multiplied by how clumsy the player is
 			fromHome: dist(home, yard) / G.WalkSpeed,
@@ -145,25 +161,36 @@ function trip(plot, strength, floor) {
 			toLoot: Math.max(0, T.ThrowForward * fall - 8) / G.WalkSpeed,
 			back: Math.max(0, dist(landing, home) - 23) / (G.WalkSpeed * G.LootSpeed), // counts from the edge of the base
 			again: dist(landing, yard) / G.WalkSpeed,
-			fixed: GUESS.Prompt * 3 + floor * (GUESS.LiftHold + GUESS.Prompt) + fall * 2 + GUESS.Menu,
+			fixed: GUESS.Prompt * 3 + rides * (GUESS.LiftHold + GUESS.Prompt) + fall * 2 + GUESS.Menu,
 			toBase: dist(home, plotAt(W.PlotCount - 1)) / G.WalkSpeed,
 			fromBase: Math.max(0, dist(home, plotAt(W.PlotCount - 1)) - 23) / (G.WalkSpeed * G.StolenSpeed),
 		};
+		if (lv.Zip) t.back *= 1 - GUESS.ZipUse;
+		// Shoes speed up every walk. Sprinting covers part of each one: at most a full meter for each
+		// of the four walks in a trip, and no more than refills during it.
+		const shoes = 1 + lv.Shoes * U.Shoes.Each;
+		const walk = (t.fromHome + t.up + t.toLoot + t.back) * 1.3 / shoes;
+		const meter = G.StaminaSeconds + lv.Stamina * U.Stamina.Each;
+		const refilled = G.StaminaRefill * (walk + t.fixed) / (1 + G.StaminaRefill);
+		const sprint = GUESS.SprintUse * Math.min(walk / G.SprintSpeed, refilled, meter * 4);
+		const pace = (1 - sprint * (G.SprintSpeed - 1) / walk) / shoes;
+		for (const leg of ['fromHome', 'toLoot', 'back', 'again', 'toBase', 'fromBase']) t[leg] *= pace;
+		t.up = Math.max(t.up * pace, haul / G.TopSpeed);
 		trips.set(key, t);
 	}
 	return t;
 }
 
 // Every safe from every floor, remembering outlooks already worked out
-const drops = T.Heights.map((height) => S.map((safe) => {
+const dropsAt = Array.from({ length: U.Luck.Max + 1 }, (_, luckLevel) => T.Heights.map((height) => S.map((safe) => {
 	const known = new Map();
-	const luck = safe.Luck * forFall(height) * PASS.Luck;
+	const luck = safe.Luck * forFall(height) * PASS.Luck * (1 + luckLevel * U.Luck.Each);
 	return { safe, luck, outlook: (worst) => {
 		let o = known.get(worst);
 		if (!o) known.set(worst, o = outlook(luck, worst));
 		return o;
 	} };
-}));
+})));
 
 // ---------------------------------------------------------------- One player
 function random(seed) { // mulberry32
@@ -176,7 +203,7 @@ function random(seed) { // mulberry32
 }
 
 /*
-	opts: ban = { Gold: true } safes never bought; cap = { Lift, Strength, Slots } highest level bought
+	opts: ban = { Gold: true } safes never bought; cap = { Lift: 3, ... } highest level bought
 	      gift = { at, income } an item handed over at that time; rebirths = stop after this many
 */
 function play(seed, opts) {
@@ -186,7 +213,7 @@ function play(seed, opts) {
 	const plot = Math.floor(traits() * (W.PlotCount - 1));
 	const others = Math.floor(traits() * (W.PlotCount - 1)); // other people on the server, 0 to 5
 	const robber = traits() < GUESS.Robbers;
-	const caps = { Lift: U.Lift.Max, Strength: U.Strength.Max, Slots: U.Slots.Max, ...opts.cap };
+	const caps = { ...Object.fromEntries(U.Order.map((id) => [id, U[id].Max])), ...opts.cap };
 	const ban = opts.ban || {};
 	const limit = opts.limit || 12 * 3600;
 
@@ -196,10 +223,10 @@ function play(seed, opts) {
 	let lucky = G.LuckyEvery * traits(), gifted = false;
 	const grandpa = Array.from({ length: GUESS.GrandpaSlots }, () => roll(1, rng));
 	let grandpaAt = 0;
-	const reset = () => { level = { Lift: U.Lift.Start, Strength: U.Strength.Start, Slots: U.Slots.Start }; shelf = []; cash = 0; };
+	const reset = () => { level = Object.fromEntries(U.Order.map((id) => [id, U[id].Ability && level ? level[id] : U[id].Start])); shelf = []; cash = 0; };
 	reset();
 
-	const bonus = () => (1 + rebirths * U.Rebirth.IncomeBonus) * PASS.Cash;
+	const bonus = () => (1 + rebirths * U.Rebirth.IncomeBonus) * (1 + level.Payday * U.Payday.Each) * PASS.Cash;
 	const income = () => shelf.reduce((a, b) => a + b, 0) * bonus();
 	const wait = (seconds) => { cash += income() * seconds; now += seconds; };
 	const luckNow = () => ((now + lucky) % (G.LuckyEvery + G.LuckySeconds) >= G.LuckyEvery ? G.LuckyMultiplier : 1);
@@ -221,29 +248,37 @@ function play(seed, opts) {
 		let best = { value: -Infinity };
 		const bar = shelf.length < lv.Slots ? 0 : shelf[shelf.length - 1];
 		for (let floor = Math.max(1, lv.Lift - 2); floor <= lv.Lift; floor++) {
-			const t = trip(plot, lv.Strength, floor);
-			for (const { safe, luck, outlook: look } of drops[floor - 1]) {
+			const t = trip(plot, lv, floor);
+			const rolls = 1 + lv.Twin * U.Twin.Chance;
+			for (const { safe, luck, outlook: look } of dropsAt[lv.Luck][floor - 1]) {
 				if (safe.Cost > budget || ban[safe.Id]) continue;
 				const { gain, keep: kept } = look(bar);
 				const seconds = t.fixed + clumsy * (t.up + t.toLoot + kept * (t.fromHome + t.back) + (1 - kept) * t.again);
-				const earned = eager * gain * bonus() * ahead / 2 + (kept * bar * G.SellSeconds + GUESS.PropsPerSmash * G.PropCash * luck) * PASS.Cash;
+				const earned = eager * gain * rolls * bonus() * ahead / 2 + (kept * bar * G.SellSeconds + GUESS.PropsPerSmash * G.PropCash * luck) * PASS.Cash;
 				const value = (earned - safe.Cost) / seconds;
 				if (value > best.value) best = { value, safe, floor, luck, ratio: safe.Cost ? earned / safe.Cost : Infinity };
 			}
 		}
 		return best;
 	}
+	const owned = (node) => !node || level[node.Stat] >= node.To;
+	const opens = (id) => { // is the next level of this for sale yet
+		const node = U.Nodes.find((n) => n.Stat === id && level[id] >= n.From && level[id] < n.To);
+		return level[id] > node.From || owned(node.Before);
+	};
 	function bestUpgrade(ahead) {
 		const budget = Math.max(cash, income() * 90); // safes the player could pay for from now on
 		const base = bestDrop(level, budget, ahead);
 		let best = null;
-		for (const id of ['Lift', 'Strength', 'Slots']) {
-			if (level[id] >= caps[id]) continue;
+		for (const id of U.Order) {
+			if (level[id] >= caps[id] || !opens(id)) continue;
 			const cost = U[id].Cost(level[id]);
 			let benefit;
 			if (id === 'Slots') {
 				if (shelf.length < level.Slots) continue;
 				benefit = eager * shelf[Math.floor(shelf.length / 2)] * bonus() * ahead;
+			} else if (id === 'Payday') {
+				benefit = eager * income() / (1 + level.Payday * U.Payday.Each) * U.Payday.Each * ahead;
 			} else {
 				const next = { ...level, [id]: level[id] + 1 };
 				benefit = (bestDrop(next, budget, ahead).value - base.value) * ahead;
@@ -289,7 +324,7 @@ function play(seed, opts) {
 			if (grandpa.length && rng() < others * 0.12) grandpa.splice(Math.floor(rng() * grandpa.length), 1); // someone else got one
 		}
 		const prize = Math.max(0, ...grandpa);
-		const t = trip(plot, level.Strength, drop.floor);
+		const t = trip(plot, level, drop.floor);
 		if (robber && prize > worst() && log.first.smash !== undefined) {
 			const seconds = clumsy * (t.toBase + t.fromBase) + G.StealHoldSeconds + GUESS.Prompt;
 			if (eager * (prize - worst()) * bonus() * ahead / 2 / seconds > drop.value) {
@@ -313,6 +348,8 @@ function play(seed, opts) {
 		let item = roll(luck, rng);
 		wait(clumsy * t.toLoot);
 
+		const twin = level.Twin && rng() < U.Twin.Chance ? roll(luck, rng) : 0;
+
 		// An airdrop landed meanwhile: whoever is closest gets it
 		let extra = 0;
 		if (now >= nextAirdrop) {
@@ -322,7 +359,7 @@ function play(seed, opts) {
 			}
 		}
 		log.away = true;
-		for (const [found, detour] of [[item, 0], [extra, GUESS.AirdropSeconds]]) {
+		for (const [found, detour] of [[item, 0], [twin, clumsy * t.back], [extra, GUESS.AirdropSeconds]]) {
 			if (found > worst()) { // anything else stays on the ground
 				wait(detour + clumsy * t.back);
 				keep(found);
@@ -361,6 +398,7 @@ for (const safe of S.slice(1)) timing(safe.Id + ' Safe', logs, (l) => l.first[sa
 timing(`All ${U.Slots.Max} pedestals`, logs, (l) => l.first['Slots' + U.Slots.Max]);
 timing('Strength ' + Math.round(U.Strength.Max / 2), logs, (l) => l.first['Strength' + Math.round(U.Strength.Max / 2)]);
 timing('Strength ' + U.Strength.Max, logs, (l) => l.first['Strength' + U.Strength.Max]);
+for (const id of U.Order.slice(3)) for (const n of U[id].Ability ? [1] : [1, U[id].Max / 2, U[id].Max]) timing(id + ' ' + n, logs, (l) => l.first[id + n]);
 for (let i = 0; i < LIFES; i++) timing('Rebirth ' + (i + 1), logs, (l) => l.rebirths[i]);
 const hour = (l) => Math.min(3600, l.rebirths[0] || 3600);
 timing('Longest wait to buy, hr 1', logs, (l) => longestGap(l.buys, hour(l)));
@@ -401,6 +439,7 @@ if (!process.argv.includes('--quick')) {
 	for (let i = 2; i <= U.Lift.Max; i++) without(i < U.Lift.Max ? `Floors ${i} and up` : `Floor ${i}`, { cap: { Lift: i - 1 } });
 	for (let i = U.Slots.Start; i < U.Slots.Max; i++) without(`Pedestals past ${i}`, { cap: { Slots: i } });
 	for (let i = 0; i < U.Strength.Max; i += 3) without(`Strength past ${i}`, { cap: { Strength: i } });
+	for (const id of U.Order.slice(3)) without('No ' + id, { cap: { [id]: 0 } });
 	console.log('\nNot worth it as far as this can tell: ' + (useless.join(', ') || 'nothing'));
 }
 console.log(`\n${((Date.now() - started) / 1000).toFixed(1)} s`);

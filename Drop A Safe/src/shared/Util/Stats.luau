@@ -6,6 +6,7 @@
 local Config = script.Parent.Parent.Config
 local Game = require(Config.Game)
 local Upgrades = require(Config.Upgrades)
+local Passes = require(script.Parent.Passes)
 
 local Stats = {}
 
@@ -15,7 +16,7 @@ end
 
 function Stats.IncomeMultiplier(player)
 	local rebirths = 1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus
-	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each)
+	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each) * Passes.Multiplier(player, "Cash")
 end
 
 -- Cash per second from loot that earns this much before any boost
@@ -23,14 +24,21 @@ function Stats.Income(player, total)
 	return total * Stats.IncomeMultiplier(player)
 end
 
--- Luck of a safe in this player's hands, before the fall and Lucky Minute multiply it
-function Stats.SafeLuck(player, luck)
-	return luck * (1 + level(player, "Luck") * Upgrades.Luck.Each)
+-- Luck of a safe in this player's hands, before the fall and Lucky Minute multiply it.
+-- options.NoPass leaves out the 2x Luck pass, for the page that compares the odds with and without.
+function Stats.SafeLuck(player, luck, options)
+	local pass = if options and options.NoPass then 1 else Passes.Multiplier(player, "Luck")
+	return luck * (1 + level(player, "Luck") * Upgrades.Luck.Each) * pass
 end
 
 -- 0 to 1: how far hauling speed is from SafeSpeedMin to SafeSpeedMax
 function Stats.HaulShare(player)
 	return math.min(level(player, "Strength") / Upgrades.Strength.Max, 1)
+end
+
+-- Share of walking speed while carrying loot that is yours
+function Stats.LootSpeed(player)
+	return Game.LootSpeed
 end
 
 -- Seconds of sprinting in a full meter
@@ -45,7 +53,7 @@ function Stats.Speed(player)
 	if carrying == "Safe" then
 		factor = Game.SafeSpeedMin + (Game.SafeSpeedMax - Game.SafeSpeedMin) * Stats.HaulShare(player)
 	elseif carrying then
-		factor = if player:GetAttribute("CarryStolen") then Game.StolenSpeed else Game.LootSpeed
+		factor = if player:GetAttribute("CarryStolen") then Game.StolenSpeed else Stats.LootSpeed(player)
 	end
 	if player:GetAttribute("Sprinting") then
 		factor *= Game.SprintSpeed

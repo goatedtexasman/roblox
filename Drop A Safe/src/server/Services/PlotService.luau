@@ -9,11 +9,11 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local LootConfig = require(Shared.Config.Loot)
-local Upgrades = require(Shared.Config.Upgrades)
 local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
 local Passes = require(Shared.Util.Passes)
+local Stats = require(Shared.Util.Stats)
 local PassConfig = require(Shared.Config.Passes)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
@@ -39,10 +39,6 @@ local function isLocked(plot)
 	return workspace:GetServerTimeNow() < (plot.Model:GetAttribute("LockedUntil") or 0)
 end
 
-local function incomeMultiplier(player)
-	return (1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus) * Passes.Multiplier(player, "Cash")
-end
-
 local function salePrice(player, item)
 	return item.Income * Game.SellSeconds * Passes.Multiplier(player, "Cash")
 end
@@ -57,7 +53,7 @@ local function updateIncome(plot)
 			total += slot.Item.Income
 		end
 	end
-	plot.Owner:SetAttribute("Income", total * incomeMultiplier(plot.Owner))
+	plot.Owner:SetAttribute("Income", Stats.Income(plot.Owner, total))
 end
 
 local function updatePedestals(plot)
@@ -255,7 +251,7 @@ local function checkDelivery(plot)
 		item.OnDelivered()
 	end
 	put(plot, n, item.Item)
-	toast(player, item.Name .. ": +" .. Format.Cash(item.Item.Income * incomeMultiplier(player)) .. "/s", GREEN, "Deliver")
+	toast(player, item.Name .. ": +" .. Format.Cash(item.Item.Income * Stats.IncomeMultiplier(player)) .. "/s", GREEN, "Deliver")
 end
 
 function PlotService.CancelTheftsFrom(plot)
@@ -263,6 +259,20 @@ function PlotService.CancelTheftsFrom(plot)
 		if slot.Thief then
 			CarryService.Drop(slot.Thief)
 		end
+	end
+end
+
+-- Call after anything that Stats.Income reads has changed
+function PlotService.RefreshIncome(player)
+	if plotOf[player] then
+		updateIncome(plotOf[player])
+	end
+end
+
+function PlotService.SendHome(player)
+	local plot = plotOf[player]
+	if plot and player.Character then
+		player.Character:PivotTo(plot.Model.Spawn.CFrame + Vector3.new(0, 4, 0))
 	end
 end
 
@@ -375,6 +385,9 @@ function PlotService.PlayerAdded(player)
 
 	player:GetAttributeChangedSignal("Slots"):Connect(function()
 		updatePedestals(plot)
+	end)
+	player:GetAttributeChangedSignal("Payday"):Connect(function()
+		PlotService.RefreshIncome(player)
 	end)
 	for _, id in { "Cash", "Vip" } do
 		player:GetAttributeChangedSignal(Passes.Attribute(id)):Connect(function()
