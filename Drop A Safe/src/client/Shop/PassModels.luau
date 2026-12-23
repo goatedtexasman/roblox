@@ -1,5 +1,6 @@
--- The 3D pictures on the pass cards: studded block letters with real things from the game, like the
--- pass icons (assets/store/scenes/pass_*.py).
+-- The 3D pictures on the pass cards: chunky letters with real things from the game, like the pass
+-- icons (assets/store/scenes/pass_*.py). The icons have studs. Here the letters are only about 80
+-- pixels high and not smoothed, so studs and stepped slopes turn into noise: keep them plain.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)
 local Safes = require(Shared.Config.Safes)
@@ -12,12 +13,14 @@ local BILL_DARK = Color3.fromRGB(40, 140, 70)
 local LEAF = Color3.fromRGB(75, 205, 85)
 local PAPER = Color3.fromRGB(240, 236, 215)
 
+-- Each letter is 5 high and made of whole bars: { x, y, width, height, lean }. x and y are the
+-- bar's middle from the letter's top left corner, and lean is in degrees, to the right.
 local LETTERS = {
-	["2"] = { "###", "..#", "###", "#..", "###" },
-	X = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" },
-	V = { "#...#", "#...#", ".#.#.", ".#.#.", "..#.." },
-	I = { "#", "#", "#", "#", "#" },
-	P = { "###", "#.#", "###", "#..", "#.." },
+	["2"] = { Width = 3, { 1.5, 0.5, 3, 1 }, { 2.5, 1.5, 1, 3 }, { 1.5, 2.5, 3, 1 }, { 0.5, 3.5, 1, 3 }, { 1.5, 4.5, 3, 1 } },
+	X = { Width = 4, { 2, 2.5, 1.1, 5.33, 35 }, { 2, 2.5, 1.1, 5.33, -35 } },
+	V = { Width = 4, { 1.24, 2.5, 1.1, 4.9, -17 }, { 2.76, 2.5, 1.1, 4.9, 17 } },
+	I = { Width = 1, { 0.5, 2.5, 1, 5 } },
+	P = { Width = 3, { 0.5, 2.5, 1, 5 }, { 1.5, 0.5, 3, 1 }, { 2.5, 1.5, 1, 3 }, { 1.5, 2.5, 3, 1 } },
 }
 
 local function part(model, size, cframe, color, shape)
@@ -33,27 +36,24 @@ local function straight(model)
 	return model
 end
 
--- Writes words facing -Z, centred on `at`. One block is 1 stud before scale.
+-- Writes words facing -Z, centred on `at`. A letter is 5 studs high before scale. The dark plate
+-- behind each bar makes an outline, so the word stands out from what is behind it.
 local function write(model, words, at, scale, color)
 	local width = -1
 	for letter in words:gmatch(".") do
-		width += #LETTERS[letter][1] + 1
+		width += LETTERS[letter].Width + 1
 	end
 	local left = 0
 	for letter in words:gmatch(".") do
-		local rows = LETTERS[letter]
-		for y, row in rows do
-			for x = 1, #row do
-				if row:sub(x, x) == "#" then
-					-- Seen from the front, right is -X
-					local place = at * CFrame.new((width / 2 - left - x + 0.5) * scale, (3 - y) * scale, 0)
-					local shade = color:Lerp(Color3.new(), (y - 1) * 0.06) -- darker towards the bottom
-					part(model, Vector3.new(1, 1, 1.4) * scale, place, shade)
-					part(model, Vector3.new(0.25, 0.55, 0.55) * scale, place * CFrame.new(0, 0, -0.78 * scale) * CFrame.Angles(0, math.rad(90), 0), shade:Lerp(Color3.new(1, 1, 1), 0.25), Enum.PartType.Cylinder)
-				end
+		for _, bar in LETTERS[letter] do
+			if type(bar) == "table" then
+				-- Seen from the front, right is -X
+				local place = at * CFrame.new((width / 2 - left - bar[1]) * scale, (2.5 - bar[2]) * scale, 0) * CFrame.Angles(0, 0, math.rad(bar[5] or 0))
+				part(model, Vector3.new(bar[3], bar[4], 1.2) * scale, place, color)
+				part(model, Vector3.new(bar[3] + 0.5, bar[4] + 0.5, 0.8) * scale, place * CFrame.new(0, 0, 0.6 * scale), Theme.Ink)
 			end
 		end
-		left += #rows[1] + 1
+		left += LETTERS[letter].Width + 1
 	end
 end
 
@@ -67,7 +67,7 @@ function PassModels.Cash()
 	local safe = Models.Safe(Safes[3])
 	safe:PivotTo(CFrame.Angles(0, math.rad(-14), 0))
 	safe.Parent = model
-	write(model, "2X", CFrame.new(-0.2, -2.9, -3.4), 0.6, Theme.Gold)
+	write(model, "2X", CFrame.new(0, -2.9, -3.4), 0.7, Theme.Gold)
 	return straight(model)
 end
 
@@ -100,7 +100,7 @@ function PassModels.Luck()
 		end
 		part(model, Vector3.new(1.75, 1.75, 0.68), leaf * CFrame.new(0, 1.35, 0) * CFrame.Angles(0, 0, math.rad(45)), LEAF)
 	end
-	write(model, "2X", CFrame.new(-0.4, -1.3, -0.8), 0.68, Theme.Gold)
+	write(model, "2X", CFrame.new(0, -1.3, -0.8), 0.72, Theme.Gold)
 	return straight(model)
 end
 
