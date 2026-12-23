@@ -65,7 +65,7 @@ Created on 2026-12-23 and in `src/shared/Config/Vault.luau`: eight developer pro
 
 ## The pets
 
-Created on 2026-12-23 and in `src/shared/Config/Pets.luau`: four developer products, unlisted, with managed pricing off, at the prices the owner approved that day. Products instead of passes because the owner wants pets sold only inside the game, and Roblox always lists passes. They have no icons yet; pictures are in `assets/pets/renders`.
+Created on 2026-12-23 and in `src/shared/Config/Pets.luau`: four developer products, unlisted, with managed pricing off, at the prices the owner approved that day. Products instead of passes because the owner wants pets sold only inside the game, and Roblox always lists passes. Their icons are `assets/store/final/pet_*.png`, cropped from `assets/pets/renders`. The vault boxes still have Roblox's plain icon.
 
 The pet models are only in the place, in `ReplicatedStorage.PetModels`, so save the place after importing them.
 
