@@ -281,6 +281,17 @@ def analyze_reel(img: np.ndarray, cfg: Config,
     return ReelState(width=w, fish_x=fish_x, bar_left=bar_left, bar_right=bar_right)
 
 
+def reel_in_view(img: np.ndarray, st: ReelState | None, cfg: Config) -> bool:
+    """Is the reel plainly on this strip, whatever the end markers say? True when st has a bar and
+    a fish line that runs (nearly) the strip's full height. What shows through after a catch (text,
+    the caught fish's model, ground) has no such line for more than a few frames."""
+    if st is None or st.fish_x is None or st.bar_left is None:
+        return False
+    x = int(st.fish_x)
+    near = color_mask(img[:, max(0, x - 1):x + 2], cfg.fish_color, cfg.fish_tol)
+    return bool(near.mean(axis=0).max() >= SLIVER_MIN_HEIGHT)
+
+
 def find_color_blob(img: np.ndarray, rgb, tol: int, min_pixels: int) -> tuple[int, int] | None:
     """Centroid (x, y) of pixels matching rgb within tol; None if fewer than min_pixels."""
     mask = color_mask(img, rgb, tol)
@@ -306,6 +317,10 @@ MARKER_TOL = 30               # looser than autodetect's: scaling and compressio
 MARKER_PAD = 2                # px of background kept around each marker box
 MARKER_MIN_PX = 6             # a usable reference shape has at least this many marker pixels
 MARKER_MIN_CONTRAST = 30      # marker vs. background above and below it (max channel difference)
+# ... once their shape is known. Fading from brown to green (Luminescent Oath) the markers pass
+# through an olive that hardly stands out from grey-blue stone: measured 28-29 in the middle of
+# reels, which ended them with the fish still on the line. After a catch it is about 20 or less.
+MARKER_KNOWN_CONTRAST = 24
 MARKER_SAME_TOL = 28          # marker pixels within this of their mean colour ...
 MARKER_MIN_SAME = 0.75        # ... at least this fraction of them: one flat colour
 MARKER_MAX_SIDE_DIFF = 45     # left and right markers are always the same colour
@@ -401,7 +416,8 @@ def marker_shapes(left: np.ndarray, right: np.ndarray
     return sl, sr
 
 
-def _marker_colour(crop: np.ndarray, shape: MarkerShape) -> np.ndarray | None:
+def _marker_colour(crop: np.ndarray, shape: MarkerShape,
+                   contrast: int = MARKER_MIN_CONTRAST) -> np.ndarray | None:
     """Mean colour of the marker if it is there: flat, and unlike the background around it."""
     if crop.shape[:2] != shape.size:
         return None
@@ -411,14 +427,15 @@ def _marker_colour(crop: np.ndarray, shape: MarkerShape) -> np.ndarray | None:
     c = inner.mean(axis=0)
     if (np.abs(inner - c).max(axis=1) <= MARKER_SAME_TOL).mean() < MARKER_MIN_SAME:
         return None
-    if (np.abs(px[n_in:n_in + n_up].mean(axis=0) - c).max() < MARKER_MIN_CONTRAST
-            or np.abs(px[n_in + n_up:].mean(axis=0) - c).max() < MARKER_MIN_CONTRAST):
+    if (np.abs(px[n_in:n_in + n_up].mean(axis=0) - c).max() < contrast
+            or np.abs(px[n_in + n_up:].mean(axis=0) - c).max() < contrast):
         return None
     return c
 
 
 def markers_present(left: np.ndarray, right: np.ndarray,
-                    shapes: tuple[MarkerShape, MarkerShape] | None = None) -> bool:
+                    shapes: tuple[MarkerShape, MarkerShape] | None = None,
+                    contrast: int = MARKER_MIN_CONTRAST) -> bool:
     """Are the reel UI's end markers on screen? left/right: crops of the marker boxes (see
     marker_boxes). shapes: from marker_shapes() on earlier crops; None learns them from these
     crops, so the markers must then be brown."""
@@ -426,10 +443,10 @@ def markers_present(left: np.ndarray, right: np.ndarray,
         shapes = marker_shapes(left, right)
         if shapes is None:
             return False
-    cl = _marker_colour(left, shapes[0])
+    cl = _marker_colour(left, shapes[0], contrast)
     if cl is None:
         return False
-    cr = _marker_colour(right, shapes[1])
+    cr = _marker_colour(right, shapes[1], contrast)
     return cr is not None and float(np.abs(cl - cr).max()) <= MARKER_MAX_SIDE_DIFF
 
 
@@ -459,7 +476,7 @@ class MarkerWatch:
         if sh is not None and (sh[0].size != left.shape[:2] or sh[1].size != right.shape[:2]):
             sh = self.shapes = None                  # the boxes changed size: start again
         self._age += 1
-        ok = sh is not None and markers_present(left, right, sh)
+        ok = sh is not None and markers_present(left, right, sh, MARKER_KNOWN_CONTRAST)
         if ok and self._age < self.relearn:
             return True
         fresh = marker_shapes(left, right)
