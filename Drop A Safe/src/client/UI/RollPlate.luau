@@ -1,7 +1,7 @@
--- What is on screen during the drop cutscene: two black film bars, a skip button in the lower
--- one, and once the safe lands a sign with a safe dial. The dial has one mark per rarity and its needle points at the one
--- showing. Every rarity the safe climbs stamps the sign, harder each time. Then the loot's name is
--- typed out and its price counts up. Legendary and up gets a bigger sign with chasing bulbs.
+-- What is on screen during the drop cutscene: two black film bars, a skip button in the
+-- lower one, and once the safe lands a sign with a safe dial. The dial has one mark per rarity and its
+-- needle points at the one showing. Every rarity the safe climbs stamps the sign, harder each time. Then
+-- the loot's name takes the big line and is typed out and its price counts up. Legendary and up gets a bigger sign with chasing bulbs.
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)

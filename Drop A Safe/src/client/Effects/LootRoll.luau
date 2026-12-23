@@ -168,7 +168,8 @@ function LootRoll:_star(now)
 	local since = now - self.SlammedAt
 	local bounce = 0.2 * math.exp(-7 * since) * math.cos(since * 24)
 	-- It rocks from side to side instead of turning, so its face stays in view
-	self:_place(rest, 0.4 * math.sin(since * 1.6), 0.12 * math.exp(-5 * since) * math.sin(since * 26), 1 - bounce)
+	local standing = rest - Vector3.new(0, card.Height / 2 * bounce, 0) -- its foot stays on the ground
+	self:_place(standing, 0.4 * math.sin(since * 1.6), 0.12 * math.exp(-5 * since) * math.sin(since * 26), 1 - bounce)
 end
 
 function LootRoll:_climb(rank)
