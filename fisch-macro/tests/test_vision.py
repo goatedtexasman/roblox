@@ -952,6 +952,50 @@ def test_old_saved_red_tolerance_is_ignored():
     assert cfg.extra_bar_tolerance == 8 and cfg.bar_mode == "white"
 
 
+def _real_frames(name):
+    """Real captures (22 Dec, 3440 px window) stacked top to bottom, 45 rows each: the strip and
+    both end markers. Yields (strip, left marker crop, right marker crop)."""
+    from PIL import Image
+    im = np.asarray(Image.open(Path(__file__).resolve().parent / "data" / name).convert("RGB"))
+    for y in range(0, im.shape[0], 45):
+        f = np.ascontiguousarray(im[y:y + 45])
+        yield f[2:16, 28:1448], f[15:48, 0:30], f[15:48, 1446:1478]
+
+
+def test_fading_markers_over_stone_are_not_the_end():
+    """The rod fades the markers brown -> olive -> green; olive over grey-blue stone has a contrast
+    of 28-29. That read as "markers gone" and ended the reel with the fish still in the bar."""
+    import vision
+    w, cfg = vision.MarkerWatch(), Config(bar_mode="bright")
+    for i, (strip, left, right) in enumerate(_real_frames("olive_markers.png")):
+        assert w.update(left, right), i
+        if i >= 3:      # (in the frames before, the rod's slash lies across the fish line)
+            assert vision.reel_in_view(strip, analyze_reel(strip, cfg, ui_present=False), cfg), i
+
+
+def test_real_catch_still_ends():
+    import vision
+    w, cfg = vision.MarkerWatch(), Config(bar_mode="bright")
+    got = []
+    for strip, left, right in _real_frames("real_catch.png"):
+        ui = w.update(left, right)
+        got.append((ui, vision.reel_in_view(strip, analyze_reel(strip, cfg, ui_present=ui), cfg)))
+    assert got == [(True, True), (True, True), (False, False)], got
+
+
+def test_reel_in_view_needs_full_height_fish_line_and_bar():
+    import vision
+    cfg = Config(bar_mode="bright")
+    img = blank(1422, 14, DARK_TRACK)
+    img[:, 500:900] = (241, 241, 241)
+    assert not vision.reel_in_view(img, analyze_reel(img, cfg), cfg)      # no fish
+    img[:6, 700:710] = FISH                                               # part of a shape
+    assert not vision.reel_in_view(img, analyze_reel(img, cfg), cfg)
+    img[:, 700:710] = FISH
+    assert vision.reel_in_view(img, analyze_reel(img, cfg), cfg)
+    assert not vision.reel_in_view(img, None, cfg)
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
