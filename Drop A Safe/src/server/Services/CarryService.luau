@@ -55,6 +55,13 @@ local function mirror(player)
 	CarryService.UpdateSpeed(player)
 end
 
+-- How far above the middle of the body raised hands reach. Avatars come in all sizes, and arms
+-- held straight up (client AnimationController) end just above the top of the head.
+local function handHeight(character, root)
+	local head = character:FindFirstChild("Head")
+	return if head then root.CFrame:PointToObjectSpace(head.Position).Y + head.Size.Y / 2 + 0.35 else 2.4
+end
+
 function CarryService.Give(player, item)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -67,7 +74,7 @@ function CarryService.Give(player, item)
 	primary.Anchored = false
 	primary.CanCollide = false
 	primary.Massless = true
-	item.Model:PivotTo(root.CFrame * CFrame.new(0, if item.Kind == "Safe" then 5.6 else 4.6, 0))
+	item.Model:PivotTo(root.CFrame * CFrame.new(0, handHeight(character, root) + (if item.Kind == "Safe" then 2.8 else 1.8), 0))
 	local weld = Instance.new("WeldConstraint")
 	weld.Name = "CarryWeld"
 	weld.Part0, weld.Part1 = root, primary
