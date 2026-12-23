@@ -30,9 +30,9 @@ Side action: rob Grandpa's Garage (an NPC base, so stealing works in an empty se
 
 ## Numbers
 
-Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:38, floor 2 at 4 min, floor 3 and the Gold Safe at 10, first rebirth at about 82. Real players have not confirmed any of it. The simulator ignores players robbing each other.
+Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:38, floor 2 at 3:50, Gold Safe 6:50, floor 3 at 7:37, first rebirth 12:57, and rebirths 2 to 4 at 28, 46 and 69 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
 
-Safes are paid for on every drop. After the first few minutes permanent upgrades come about 17 minutes apart, so a fourth upgrade (such as + income) would help.
+Safes are paid for on every drop. After the first few minutes permanent upgrades come about 3 minutes apart, so a fourth upgrade (such as + income) would help.
 
 ## Not done yet, in suggested order
 
