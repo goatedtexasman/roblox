@@ -1,0 +1,69 @@
+{
+ "id": "CandyDecorB",
+ "min": [
+  -3.3028,
+  -0.0139,
+  -3.4201
+ ],
+ "max": [
+  3.1418,
+  11.4,
+  3.0772
+ ],
+ "hulls": [
+  {
+   "kind": "cyl",
+   "size": [
+    5.4,
+    3.4,
+    5.4
+   ],
+   "at": [
+    0.0,
+    1.7,
+    0.0
+   ],
+   "turn": 0,
+   "color": "22B8A8",
+   "ghost": false
+  },
+  {
+   "kind": "cyl",
+   "size": [
+    4.4,
+    3,
+    4.4
+   ],
+   "at": [
+    0.0,
+    4.9,
+    0.0
+   ],
+   "turn": 0,
+   "color": "FF7DB8",
+   "ghost": false
+  }
+ ],
+ "meshes": [
+  {
+   "name": "CandyDecorB",
+   "kind": "body",
+   "color": null,
+   "triangles": 1522,
+   "offset": [
+    -0.0805,
+    5.6931,
+    -0.1714
+   ],
+   "size": [
+    6.4446,
+    11.4139,
+    6.4973
+   ]
+  }
+ ],
+ "triangles": 1522,
+ "problems": [
+  "1522 triangles, budget 1300"
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "id": "CandyDecorA",
+ "min": [
+  -3.252,
+  -0.5,
+  -2.452
+ ],
+ "max": [
+  3.0684,
+  11.7,
+  3.048
+ ],
+ "hulls": [
+  {
+   "kind": "cyl",
+   "size": [
+    1.6,
+    8,
+    1.6
+   ],
+   "at": [
+    0.0,
+    4.0,
+    0.0
+   ],
+   "turn": 0,
+   "color": "FAFAFF",
+   "ghost": false
+  },
+  {
+   "kind": "box",
+   "size": [
+    6,
+    6,
+    1.4
+   ],
+   "at": [
+    0.0,
+    8.6,
+    0.0
+   ],
+   "turn": 0,
+   "color": "FF3D8B",
+   "ghost": false
+  },
+  {
+   "kind": "ball",
+   "size": [
+    2.6,
+    2.6,
+    2.6
+   ],
+   "at": [
+    -1.9,
+    0.4,
+    -1.1
+   ],
+   "turn": 0,
+   "color": "4FC95A",
+   "ghost": false
+  }
+ ],
+ "meshes": [
+  {
+   "name": "CandyDecorA",
+   "kind": "body",
+   "color": null,
+   "triangles": 1630,
+   "offset": [
+    -0.0918,
+    5.6,
+    0.298
+   ],
+   "size": [
+    6.3204,
+    12.2,
+    5.5
+   ]
+  }
+ ],
+ "triangles": 1630,
+ "problems": [
+  "1630 triangles, budget 1300"
+ ]
+}
