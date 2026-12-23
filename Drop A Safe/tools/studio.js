@@ -10,12 +10,20 @@
     node tools/studio.js fresh [id]                   play from zero, silent, without loading or saving (for tests)
     node tools/studio.js shot <file.png> [id]         picture of the viewport
 
+  Several sessions sharing the one Studio window take turns:
+    node tools/studio.js turn take "<your name>"      fails if someone else has it; lapses after 20 minutes
+    node tools/studio.js turn done "<your name>"
+    STUDIO_TURN="<your name>" node tools/studio.js ...   while a turn is taken, only its holder gets through
+    node tools/studio.js push --only src/a.luau src/b    last commit plus just these paths, so nobody
+                                                         else's half-finished files are loaded
+
   push replaces ReplicatedStorage.Shared, ServerScriptService.Server,
   StarterPlayerScripts.Client and Workspace.Map. It touches nothing else.
   The id can be left out when one Studio window is open.
 */
-const { spawn } = require("child_process");
+const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
@@ -24,6 +32,30 @@ const TARGETS = [
   ["src/server", 'game:GetService("ServerScriptService")', "Server"],
   ["src/client", 'game:GetService("StarterPlayer").StarterPlayerScripts', "Client"],
 ];
+
+const TURN = path.join(__dirname, "studio-turn.lock");
+function holder() {
+  if (!fs.existsSync(TURN) || Date.now() - fs.statSync(TURN).mtimeMs > 20 * 60000) return null;
+  return fs.readFileSync(TURN, "utf8");
+}
+function turn(action, name) {
+  if (!name || !["take", "done"].includes(action)) throw new Error('Use: turn take "<name>" | turn done "<name>"');
+  const now = holder();
+  if (now && now !== name) throw new Error("Studio is taken by " + now);
+  if (action === "done") return fs.rmSync(TURN, { force: true });
+  if (!now) fs.rmSync(TURN, { force: true }); // lapsed
+  fs.writeFileSync(TURN, name, { flag: now ? "w" : "wx" }); // wx: two sessions can't both win
+  console.log("your turn, " + name);
+}
+if (process.argv[2] === "turn") {
+  try { turn(process.argv[3], process.argv[4]); } catch (error) { console.error(error.message); process.exitCode = 1; }
+  return;
+}
+if (process.argv[2] !== "list" && holder() && holder() !== process.env.STUDIO_TURN) {
+  console.error("Studio is taken by " + holder() + ". See: turn, at the top of tools/studio.js");
+  process.exitCode = 1;
+  return;
+}
 
 function findServer() {
   const versions = path.join(process.env.LOCALAPPDATA, "Roblox", "Versions");
@@ -88,7 +120,21 @@ function describe(dir, name) {
   return `{"Folder",${JSON.stringify(name)},nil,{${children.filter(Boolean).join(",")}}}`;
 }
 
-async function push(id) {
+// A copy of the last commit's src with only the given paths from the working folder on top
+function only(paths) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "drop-a-safe-"));
+  execFileSync("git", ["archive", "--format=zip", "-o", path.join(dir, "src.zip"), "HEAD", "src"], { cwd: ROOT });
+  execFileSync("powershell", ["-NoProfile", "-Command", "$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath $env:ZIP -DestinationPath $env:OUT"], { env: { ...process.env, ZIP: path.join(dir, "src.zip"), OUT: dir } });
+  for (const p of paths) {
+    const relative = path.relative(ROOT, path.resolve(ROOT, p));
+    if (!relative.startsWith("src" + path.sep)) throw new Error("Not inside src: " + p);
+    fs.rmSync(path.join(dir, relative), { recursive: true, force: true });
+    if (fs.existsSync(path.join(ROOT, relative))) fs.cpSync(path.join(ROOT, relative), path.join(dir, relative), { recursive: true });
+  }
+  return dir;
+}
+
+async function push(id, root) {
   for (const [dir, parent, name] of TARGETS) {
     const code = `
 local function make(spec, parent)
@@ -100,7 +146,7 @@ end
 local parent = ${parent}
 local old = parent:FindFirstChild(${JSON.stringify(name)})
 if old then old:Destroy() end
-make(${describe(path.join(ROOT, dir), name)}, parent)
+make(${describe(path.join(root, dir), name)}, parent)
 return "pushed ${name}"`;
     console.log(await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code }));
   }
@@ -118,6 +164,7 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
 
 (async () => {
   const [command, ...args] = process.argv.slice(2);
+  const paths = args.includes("--only") ? args.splice(args.indexOf("--only")).slice(1) : null;
   await request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "studio-tool", version: "1" } });
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
   let studios = [];
@@ -131,7 +178,11 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
   if (!id) throw new Error(studios.length ? "Several Studio windows are open. Pass an id from: list" : "No Studio window is connected.");
   const mode = (studios.find((s) => s.id === id) || {}).mode;
   if (["push", "play", "fresh"].includes(command) && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
-  if (command === "push") await push(id);
+  if (command === "push") {
+    const root = paths ? only(paths) : ROOT;
+    await push(id, root);
+    if (paths) fs.rmSync(root, { recursive: true });
+  }
   else if (command === "run") console.log(await call("execute_luau", { studio_id: id, datamodel_type: args[0], code: fs.readFileSync(args[1], "utf8") }));
   else if (["play", "fresh", "stop"].includes(command)) {
     if (command !== "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: ["ServerStorage", "FreshSave", "ReplicatedStorage", "Muted"].reduce((lua, part, i, all) => i % 2 ? lua : lua + `game:GetService("${part}"):SetAttribute("${all[i + 1]}", ${command === "fresh" ? "true" : "nil"}) `, "") });
