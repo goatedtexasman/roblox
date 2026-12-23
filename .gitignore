@@ -1,3 +1,6 @@
-﻿*.rbxl
+*.rbxl
 *.rbxlx
 *.lock
+
+# Extra checkouts Claude Code sessions make
+.claude/worktrees/
