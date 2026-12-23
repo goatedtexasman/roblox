@@ -1,7 +1,7 @@
 {
  "id": "Bulldog",
  "size": [
-  2.24,
+  2.23,
   2.76,
   3.0
  ],
@@ -10,9 +10,9 @@
    "name": "Bulldog",
    "kind": "body",
    "color": null,
-   "triangles": 1983
+   "triangles": 1982
   }
  ],
- "triangles": 1983,
+ "triangles": 1982,
  "problems": []
 }

@@ -71,12 +71,27 @@ def shape(o, f):
     return o
 
 
+later = []
+
+
 def cull(o, f):
-    """Remove the faces nobody can see: f(centre) is True for those."""
-    bm = bmesh.new(); bm.from_mesh(o.data)
-    bmesh.ops.delete(bm, geom=[q for q in bm.faces if f(q.calc_center_median())], context="FACES")
-    bm.to_mesh(o.data); bm.free()
+    """Note faces nobody can see: f(centre) is True for those. They go after trim(), which needs closed pieces."""
+    later.append((o, f))
     return o
+
+
+def cut():
+    for o, f in later:
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[q for q in bm.faces if f(q.calc_center_median())], context="FACES")
+        bm.to_mesh(o.data); bm.free()
+
+
+def sole(o):
+    """One flat face under a paw instead of a fan of small ones."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.dissolve_faces(bm, faces=[q for q in bm.faces if q.calc_center_median().z < -0.199])
+    bm.to_mesh(o.data); bm.free()
 
 
 def egg(size, at, sides, rings, f, rot=(0, 0, 0)):
@@ -95,7 +110,7 @@ COAT, DARK, PALE = "storm", "darkstorm", "moon"
 def barrel(c):
     k = 1 - 0.2 * max(0, -c.z)
     c.x *= k; c.y *= k
-body = egg((2.0, 1.35, 2.2), (0, 0.3, 0.98), 14, 7, barrel, rot=(90, 0, 0))
+body = egg((2.0, 1.35, 2.2), (0, 0.3, 0.98), 13, 7, barrel, rot=(90, 0, 0))
 i.ball((1.2, 0.9, 1.0), (0, -0.66, 0.84), PALE, detail=2)
 
 # Legs: short, bowed, planted wide. Paws are cut flat on the ground.
@@ -106,20 +121,20 @@ for s in (-1, 1):
         if y < 0: paw = i.ball((w, w * 1.1, 0.56), (s * x, y, 0.2), PALE, detail=2)
         else: paw = i.lathe([(0.28, -0.2), (0.34, -0.02), (0.26, 0.2), (0.1, 0.28)], (s * x, y, 0.2), PALE, sides=9, smooth=80)
         shape(paw, lambda c: setattr(c, "z", max(c.z, -0.2)))
-        cull(paw, lambda c: c.z < -0.199)
+        sole(paw)
     for k in (-1, 1):
         i.box((0.07, 0.24, 0.2), (s * 0.84 + k * 0.13, -0.9, 0.24), DARK, rot=(24, 0, 0), bevel=0)
 
 # Head: wide and low, heavy cheeks
 def skull(c):
     c.x *= 1 - 0.22 * c.z
-egg((2.24, 1.74, 1.5), (0, -0.4, 2.02), 16, 7, skull)
+egg((2.24, 1.74, 1.5), (0, -0.4, 2.02), 15, 7, skull)
 
 # Underbite: the jaw sticks out past the lips and two teeth stand up in front of them
-i.ball((1.36, 0.95, 0.56), (0, -1.12, 1.44), PALE, detail=2)
+cull(i.ball((1.38, 0.98, 0.66), (0, -1.12, 1.45), PALE, detail=2), lambda c: c.y > 0.2)
 for s in (-1, 1):
-    i.ball((0.86, 0.72, 0.66), (s * 0.36, -1.12, 1.78), "lightgrey", rot=(0, s * 22, 0), detail=2)
-    i.cyl(0.13, 0.4, (s * 0.37, -1.5, 1.67), "white", rot=(6, s * 6, 0), top=0.055, sides=7, bevel=0, smooth=70, shade=False)
+    cull(i.ball((0.86, 0.72, 0.66), (s * 0.34, -1.12, 1.78), "lightgrey", rot=(0, s * 22, 0), detail=2), lambda c: c.y > 0.12)
+    i.lathe([(0.15, -0.2), (0.12, 0.02), (0.07, 0.15), (0, 0.2)], (s * 0.38, -1.44, 1.67), "white", rot=(4, s * 8, 0), sides=6, smooth=80, shade=False)
 cull(i.ball((0.52, 0.4, 0.34), (0, -1.4, 2.02), "black", detail=2), lambda c: c.y > 0.08)
 
 i.eyes(0.42, -1.1, 2.24, 0.42, look=(0, -0.1))
@@ -146,8 +161,8 @@ def peak(c):
     if c.z > 0.3: c.z += 0.16 * max(0, -c.y)     # taller at the front
 cap = [
     visor,
-    i.lathe([(0.75, -0.24), (0.75, 0.16)], color="black", sides=14),
-    shape(i.lathe([(0.73, 0.1), (1.06, 0.46), (1.05, 0.58), (0.9, 0.66), (0, 0.66)], color="navy", sides=14, smooth=50), peak),
+    i.lathe([(0.75, -0.24), (0.75, 0.16)], color="black", sides=13),
+    shape(i.lathe([(0.73, 0.1), (1.06, 0.46), (1.05, 0.58), (0.9, 0.66), (0, 0.66)], color="navy", sides=13, smooth=50), peak),
     i.plate([(-0.26, 0.26), (0.26, 0.26), (0.23, -0.08), (0, -0.32), (-0.23, -0.08)], 0.2, (0, -0.93, 0.34), "gold", rot=(35, 0, 0), bevel=0.05, segments=1),
 ]
 tip = Matrix.Translation((0.06, -0.32, 2.78)) @ Matrix.Rotation(math.radians(7), 4, "Y") @ Matrix.Rotation(math.radians(-6), 4, "X")
@@ -156,7 +171,7 @@ for o in cap: o.matrix_basis = tip @ o.matrix_basis
 
 # Spiked collar
 C, R, T = Vector((0, -0.28, 1.36)), 0.94, math.radians(16)
-i.lathe([(R - 0.16, -0.2), (R + 0.1, -0.17), (R + 0.17, 0), (R + 0.1, 0.17), (R - 0.16, 0.2)], C, "red", rot=(16, 0, 0), sides=14, smooth=80)
+i.lathe([(R - 0.16, -0.2), (R + 0.1, -0.17), (R + 0.17, 0), (R + 0.1, 0.17), (R - 0.16, 0.2)], C, "red", rot=(16, 0, 0), sides=13, smooth=80)
 for a in (-20, 20, 60, 90, 120, 160, 200):
     a = math.radians(a)
     d = Vector((math.cos(a), math.sin(a) * math.cos(T), math.sin(a) * math.sin(T)))
@@ -166,7 +181,7 @@ for a in (-20, 20, 60, 90, 120, 160, 200):
 # Padlock tag
 i.tube([(-0.17, -1.24, 0.8), (-0.15, -1.25, 1.03), (0.15, -1.25, 1.03), (0.17, -1.24, 0.8)], 0.075, color="steel", sides=5, steps=1)
 i.box((0.62, 0.3, 0.52), (0, -1.24, 0.62), "gold", bevel=0.09, segments=1)
-i.cyl(0.1, 0.1, (0, -1.4, 0.7), "black", rot=(90, 0, 0), sides=8, bevel=0)
+cull(i.cyl(0.1, 0.1, (0, -1.4, 0.7), "black", rot=(90, 0, 0), sides=7, bevel=0), lambda c: c.z < -0.04)
 i.box((0.09, 0.1, 0.2), (0, -1.4, 0.58), "black", bevel=0)
 
 # The key to that padlock, hung on its flank where nobody dares to take it
@@ -176,7 +191,8 @@ tree = BVHTree.FromPolygons([body.matrix_basis @ v.co for v in me.vertices], [p.
 aim = Vector((0.75, 0.5, 0.42)).normalized()
 hit, up = tree.ray_cast(Vector((0, 0.3, 0.98)) + aim * 4, -aim)[:2]
 down = (Vector((0, 0.25, -1)) - up * up.dot(Vector((0, 0.25, -1)))).normalized()
-lie = Matrix((down.cross(up), down, up)).transposed().to_4x4(); lie.translation = hit + up * 0.07
+lie = Matrix((down.cross(up), down, up)).transposed().to_4x4(); lie.translation = hit + up * 0.13
+lie = lie @ Matrix.Rotation(math.radians(-12), 4, "X")      # ring end lifted over the collar
 def key(o):
     o.matrix_basis = lie @ o.matrix_basis
 parts = [i.torus(0.22, 0.09, (0, -0.3, 0), "gold", sides=8, ring=4),
@@ -187,8 +203,8 @@ bpy.context.view_layer.update()
 for o in parts: key(o)
 
 # Stub tail
-i.tube([(0, 1.2, 1.1), (0, 1.5, 1.35), (0.05, 1.42, 1.68)], [0.26, 0.2, 0.1], color=COAT, sides=6, steps=2)
+i.tube([(0, 1.2, 1.1), (0, 1.5, 1.35), (0.05, 1.42, 1.68)], [0.27, 0.21, 0.1], color=COAT, sides=6, steps=2)
 trim(i)
+cut()
 trim_unseen(i)
-print("TRIS", [(o["color"], sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in i.pieces])
 i.finish()

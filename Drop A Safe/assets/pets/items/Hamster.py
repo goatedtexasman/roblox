@@ -4,7 +4,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from kit import Pet
 
-i = Pet("Hamster", size=3)
+i = Pet("Hamster", size=3.4)
 
 
 def tree_of(o):
@@ -68,21 +68,21 @@ FUR = "orange"
 
 # Tiny legs, big flat feet
 for s in (-1, 1):
-    i.cyl(0.27, 0.4, (s * 0.36, 0.02, 0.34), FUR, sides=8, bevel=0)
-    i.box((0.56, 0.84, 0.36), (s * 0.4, -0.14, 0.18), "ham", rot=(0, 0, s * 14), bevel=0.15, segments=1, taper=0.86, smooth=80)
+    i.cyl(0.25, 0.4, (s * 0.38, -0.06, 0.36), FUR, sides=7, bevel=0)
+    i.box((0.6, 0.88, 0.42), (s * 0.41, -0.14, 0.21), "ham", rot=(0, 0, s * 14), bevel=0.15, segments=1, taper=0.86, smooth=80)
 
 # Torso: a wedge, all chest, with a cream bib
 body = i.lathe([(0, 0.26), (0.62, 0.36), (0.74, 0.85), (0.88, 1.2), (0.84, 1.5), (0.5, 1.75)],
                color=FUR, sides=12, smooth=70)
 for v in body.data.vertices: v.co.y *= 0.86
-i.ball((1.16, 0.5, 1.0), (0, -0.56, 1.12), "cream", detail=2)
+i.ball((1.16, 0.56, 0.96), (0, -0.56, 1.04), "cream", detail=2)
 
 # Weight belt: wide at the back, gold buckle in front
 strap(body, 0.68, lambda a: 0.17 + 0.14 * max(math.sin(a), 0), 0.12, "darkbrown")
 i.box((0.56, 0.2, 0.42), (0, -0.8, 0.68), "gold", bevel=0.06, segments=1)
 i.box((0.26, 0.1, 0.16), (0, -0.89, 0.68), "darkbrown", bevel=0)
 star = [((0.24 if k % 2 == 0 else 0.12) * math.sin(k * math.pi / 5), (0.24 if k % 2 == 0 else 0.12) * math.cos(k * math.pi / 5)) for k in range(10)]
-i.plate(star, 0.14, (0, 0.76, 0.8), "gold", rot=(-7, 0, 0), bevel=0)
+i.plate(star, 0.14, (0, 0.77, 0.83), "gold", rot=(-11, 0, 0), bevel=0)
 
 # Head: wide pear with stuffed cheeks
 head = i.lathe([(0, -0.8), (0.42, -0.71), (0.74, -0.47), (0.93, -0.1), (0.9, 0.26), (0.68, 0.57), (0.36, 0.74), (0, 0.8)],
@@ -93,7 +93,7 @@ for v in head.data.vertices:
 for s in (-1, 1):
     i.ball((0.8, 0.8, 0.66), (s * 0.6, -0.42, 1.86), "cream", detail=2)
     i.lathe([(0, -0.18), (0.18, -0.11), (0.23, 0.02), (0.16, 0.13), (0, 0.18)], (s * 0.18, -0.92, 1.93), "cream", sides=9, smooth=80)
-    i.lathe([(0, -0.13), (0.2, -0.09), (0.29, 0.02), (0.22, 0.13)], (s * 0.66, 0.05, 3.0), FUR,
+    i.lathe([(0, -0.15), (0.27, -0.03), (0.25, 0.12)], (s * 0.66, 0.05, 3.0), FUR,
             rot=(90, s * 25, s * -12), sides=9, smooth=60)
     i.lathe([(0.18, -0.02), (0.13, 0.05), (0, 0.07)], (s * 0.64, -0.08, 3.0), "ham", rot=(90, s * 25, s * -12), sides=8, smooth=80)
 i.ball((0.28, 0.2, 0.19), (0, -1.1, 2.07), "rose", detail=1)
@@ -115,11 +115,11 @@ for s, up in ((-1, 0.14), (1, 0)):
     i.ball((0.58, 0.62, 0.72), (s * 1.24, -0.06, 1.52), FUR, detail=2)
     i.tube([(s * 0.95, 0, 1.18), (s * 1.5, 0, 1.08), (s * 1.72, -0.06, 1.42), (s * 1.6, -0.16, 1.98 + up)],
            [0.28, 0.32, 0.33, 0.2], color=FUR, sides=7, steps=2, smooth=80)
-    i.lathe([(0.24, -0.13), (0.31, 0), (0.24, 0.13)], (s * 1.61, -0.15, 1.92 + up), "red", rot=(10, s * -12, 0), sides=8)
+    i.lathe([(0.27, -0.12), (0.32, 0), (0.27, 0.12)], (s * 1.61, -0.15, 1.92 + up), "red", rot=(10, s * -12, 0), sides=8, smooth=60)
     i.box((0.56, 0.54, 0.52), (s * 1.56, -0.19, 2.24 + up), "ham", rot=(8, s * -12, 0), bevel=0.14, segments=1, smooth=80)
     i.ball((0.42, 0.2, 0.2), (s * 1.5, -0.46, 2.2 + up), "ham", rot=(0, s * 14, 0), detail=1)
 
 # Stub tail
-i.ball((0.32, 0.4, 0.32), (0, 0.74, 0.32), "ham", rot=(-25, 0, 0), detail=1)
+i.ball((0.32, 0.46, 0.32), (0, 0.76, 0.42), "ham", rot=(35, 0, 0), detail=1)
 trim(i)
 i.finish()

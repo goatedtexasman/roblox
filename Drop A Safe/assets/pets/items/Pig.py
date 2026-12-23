@@ -121,8 +121,8 @@ for s, flop in ((-1, 0.1), (1, 1.0)):
             v.co.z -= flop * 0.62 * t * t
 
 # Coin slot and the coin that never went in
-i.box((1.5, 0.5, 0.52), (0, 0.82, 2.21), "rose", rot=(-6, 0, 12), bevel=0.1, segments=1)
-i.box((1.22, 0.24, 0.3), (0, 0.82, 2.3), "plum", rot=(-6, 0, 12), bevel=0.03, segments=1)
+i.box((1.4, 0.5, 0.46), (0, 0.82, 2.21), "rose", rot=(-6, 0, 12), bevel=0.1, segments=1)
+i.box((1.12, 0.3, 0.3), (0, 0.82, 2.33), "plum", rot=(-6, 0, 12), bevel=0)
 R = (90 - 6, 0, 12)
 i.cyl(0.74, 0.22, (0, 0.84, 3.0), "gold", rot=R, sides=17, bevel=0.05, segments=1)
 i.cyl(0.54, 0.29, (0, 0.84, 3.0), "darkgold", rot=R, sides=14, bevel=0)
@@ -131,16 +131,16 @@ i.plate(star, 0.38, (0, 0.84, 3.0), "palegold", rot=(-6, 0, 12), bevel=0)
 
 # Curly tail
 P = [(0, 1.45, 1.42), (0, 1.68, 1.45)]
-P += [((0.29 - 0.024 * k) * math.sin(a), 1.76 + 0.03 * k, 1.72 - (0.29 - 0.024 * k) * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 451, 50))]
-i.tube(P, [0.13] * (len(P) - 4) + [0.12, 0.11, 0.09, 0.05], color="rose", sides=5, steps=1, smooth=80)
+P += [((0.32 - 0.012 * k) * math.sin(a), 1.74 + 0.045 * k, 1.74 - (0.32 - 0.012 * k) * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 451, 50))]
+i.tube(P, [0.12] * (len(P) - 4) + [0.11, 0.1, 0.09, 0.06], color="rose", sides=5, steps=1, smooth=80)
 
 # Cracked rump, patched with a plaster
 crack = [(-0.62, 0, 0.02), (-0.45, 0.06, 0.16), (-0.25, -0.1, 0.02), (0, 0.02, 0.16), (0.25, -0.12, 0), (0.45, 0.02, 0.14), (0.66, -0.06, -0.04)]
-sticker(BODY, (0.75, 0.8, 0.35), crack, "darkred", 0.05, roll=65, rows=1)
+sticker(BODY, (0.8, 0.85, 0.12), crack, "darkred", 0.05, roll=65, rows=1)
 W = 0.17
 ends = [(-0.46, 0.09), (-0.41, 0.15), (-0.3, W), (0.3, W), (0.41, 0.15), (0.46, 0.09)]
-sticker(BODY, (0.75, 0.8, 0.35), [(u, -w, w) for u, w in ends], "bread", 0.09, roll=-15, rows=1)
-sticker(BODY, (0.75, 0.8, 0.35), [(u, -0.12, 0.12) for u in (-0.13, 0, 0.13)], "cream", 0.12, roll=-15, rows=1)
+sticker(BODY, (0.8, 0.85, 0.12), [(u, -w, w) for u, w in ends], "bread", 0.09, roll=-15, rows=1)
+sticker(BODY, (0.8, 0.85, 0.12), [(u, -0.12, 0.12) for u in (-0.13, 0, 0.13)], "cream", 0.12, roll=-15, rows=1)
 
 trim(i)
 i.finish()
