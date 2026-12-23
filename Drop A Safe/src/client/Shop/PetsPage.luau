@@ -26,9 +26,13 @@ function PetsPage.New(parent)
 		local card = Theme.New("Frame", { Name = id, Parent = frame, LayoutOrder = i, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0 }, { Theme.Corner() })
 		local picture = Showcase.New({ Name = "Picture", Parent = card })
 		Showcase.Set(picture, Models.Pet(id))
-		local title = Theme.Text({ Name = "Title", Parent = card, FontFace = Theme.Font, Text = string.upper(pet.Name), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-		local line = Theme.Text({ Name = "Line", Parent = card, Text = pet.Line, TextColor3 = Theme.Muted, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-		local buy = Theme.Button({ Name = "Buy", Parent = card, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8) })
+		-- The line sits right under the name, however many rows the name takes
+		local words = Theme.New("Frame", { Name = "Words", Parent = card, BackgroundTransparency = 1 }, {
+			Theme.New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
+		})
+		local title = Theme.Text({ Name = "Title", Parent = words, LayoutOrder = 1, FontFace = Theme.Font, Text = string.upper(pet.Name), TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromScale(1, 0) })
+		local line = Theme.Text({ Name = "Line", Parent = words, LayoutOrder = 2, Text = pet.Line, TextColor3 = Theme.Muted, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromScale(1, 0) })
+		local buy = Theme.Button({ Name = "Buy", Parent = card, Text = "BUY", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8) })
 		buy.Activated:Connect(function()
 			if state(id) == "ForSale" then
 				Remotes.BuyPass:FireServer("Pet_" .. id)
@@ -36,7 +40,7 @@ function PetsPage.New(parent)
 				Remotes.ChoosePet:FireServer(if player:GetAttribute("Pet") == id then "" else id)
 			end
 		end)
-		cards[id] = { Frame = card, Picture = picture, Title = title, Line = line, Buy = buy }
+		cards[id] = { Frame = card, Picture = picture, Words = words, Title = title, Line = line, Buy = buy }
 	end
 
 	local page = { Frame = frame }
@@ -55,12 +59,12 @@ function PetsPage.New(parent)
 	function page.Layout(small)
 		grid.CellPadding = UDim2.fromOffset(8, 8)
 		grid.CellSize = UDim2.new(0.5, -4, 0.5, -4)
-		local titleHeight, buyHeight = if small then 38 else 68, if small then 30 else 46
+		local buyHeight = if small then 30 else 50
 		for _, card in cards do
-			card.Picture.Position, card.Picture.Size = UDim2.fromOffset(4, 4), UDim2.new(0.46, 0, 1, -8)
-			card.Title.Position, card.Title.Size, card.Title.TextSize = UDim2.new(0.46, 8, 0, if small then 3 else 8), UDim2.new(0.54, -14, 0, titleHeight), if small then 18 else 32
-			card.Line.Position, card.Line.Size, card.Line.TextSize = UDim2.new(0.46, 8, 0, titleHeight + (if small then 3 else 10)), UDim2.new(0.54, -14, 1, -titleHeight - buyHeight - 14), if small then 11 else 17
-			card.Buy.Size, card.Buy.TextSize = UDim2.new(0.54, -16, 0, buyHeight), if small then 18 else 28
+			card.Picture.Position, card.Picture.Size = UDim2.fromOffset(4, 4), UDim2.new(0.5, 0, 1, -8)
+			card.Words.Position, card.Words.Size = UDim2.new(0.5, 8, 0, if small then 4 else 14), UDim2.new(0.5, -14, 1, -buyHeight - 14)
+			card.Title.TextSize, card.Line.TextSize = if small then 18 else 34, if small then 12 else 20
+			card.Buy.Size, card.Buy.TextSize = UDim2.new(0.5, -16, 0, buyHeight), if small then 18 else 30
 		end
 	end
 
