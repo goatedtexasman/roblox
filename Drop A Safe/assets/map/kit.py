@@ -59,6 +59,8 @@ class Piece(loot.Item):
         return out
 
     def finish(self):
+        only = os.environ.get("ONLY")
+        if only and self.id not in only.split(","): return
         bpy.context.view_layer.update()
         dg = bpy.context.evaluated_depsgraph_get(); baked = []
         for o in self.pieces:
@@ -129,20 +131,18 @@ class Piece(loot.Item):
     def _sheet(self, lo, hi):
         """renders/<Id>.png: big 3/4 view, front, back from above, from below, and from far away."""
         sc = bpy.context.scene
-        for e in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
-            try: sc.render.engine = e; break
-            except TypeError: pass
-        sc.view_settings.view_transform = "Standard"
-        world = bpy.data.worlds.new("w"); sc.world = world; world.use_nodes = True
-        bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
-        bg.inputs["Color"].default_value = (0.42, 0.62, 0.85, 1); bg.inputs["Strength"].default_value = 0.8
+        # Workbench: about ten times faster than EEVEE, and enough to judge shape and colour
+        sc.render.engine = "BLENDER_WORKBENCH"; sc.view_settings.view_transform = "Standard"; sc.view_settings.exposure = 0.6
+        sh = sc.display.shading
+        sh.light, sh.color_type, sh.show_shadows, sh.shadow_intensity = "STUDIO", "TEXTURE", True, 0.35
+        sh.show_cavity, sh.cavity_type, sh.show_specular_highlight = True, "WORLD", False
+        sc.display.render_aa = "FXAA"; sc.display.light_direction = (-0.45, 0.65, 0.6)
+        world = bpy.data.worlds.new("w"); sc.world = world; world.color = (0.36, 0.56, 0.82)
+        for m in bpy.data.materials:
+            if m.name.startswith("glow_"): m.diffuse_color = linear(rgb(m.name[5:])) + [1]
         extra = []
-        for energy, rot in ((3.0, (48, 0, -35)), (0.9, (60, 0, 130))):
-            d = bpy.data.lights.new("sun", "SUN"); d.energy = energy; d.angle = 0.1
-            o = bpy.data.objects.new("sun", d); o.rotation_euler = [math.radians(a) for a in rot]
-            sc.collection.objects.link(o); extra.append(o)
         # A player for scale, front left of the piece
-        gm = bpy.data.materials.new("man"); _bsdf(gm).inputs["Base Color"].default_value = (0.25, 0.25, 0.28, 1)
+        gm = bpy.data.materials.new("man"); gm.diffuse_color = (0.25, 0.25, 0.28, 1)
         for size, at in (((2, 1, 2), (0, 0, 3)), ((2, 1, 2), (0, 0, 1)), ((1.2, 1.2, 1.2), (0, 0, 4.6))):
             bpy.ops.mesh.primitive_cube_add(size=1, location=(lo[0] - 2.2 + at[0], lo[1] + at[1], max(lo[2], min(0, hi[2])) + at[2]))
             bpy.context.object.scale = size; bpy.context.object.data.materials.append(gm); extra.append(bpy.context.object)

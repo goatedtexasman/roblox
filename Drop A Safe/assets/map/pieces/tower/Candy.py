@@ -17,7 +17,7 @@ def hazard(p, black="black", yellow="yellow"):
 
 
 # ---- floor: pink wafer squares under white icing that drips over the edge
-p = Piece("CandySlab", budget=1600)
+p = Piece("CandySlab", budget=1800)
 p.box((27.9, 27.9, 1.6), (13.95, -13.95, -.95), "rose", bevel=0)
 for a in range(4):
     for b in range(4):
@@ -41,7 +41,7 @@ p.cull(lambda c, n: (c.x < .02 and n.x < -.9) or (c.y > -.02 and n.y > .9))
 p.finish()
 
 # ---- core: gingerbread with icing round lit sugar windows
-p = Piece("CandyCore", budget=700)
+p = Piece("CandyCore", budget=900)
 p.box((9.6, 9.6, 20), (0, 0, 10), "bread", bevel=0)
 sides = []
 sides += [p.box((6.6, .5, 10.8), (0, -4.8, 10), "white", bevel=.4, segments=1),
@@ -63,7 +63,7 @@ p.cull(lambda c, n: abs(n.z) > .95 and (c.z < .05 or c.z > 14.95))
 p.finish()
 
 # ---- truss: two crossed candy sticks with a sweet in the middle
-p = Piece("CandyTruss", budget=600)
+p = Piece("CandyTruss", budget=800)
 ang = math.degrees(math.atan2(29, 47)); L = math.hypot(47, 29)
 p.box((47.4, 1.7, 1.7), (0, 0, .85), "hotpink", bevel=.4, segments=1)
 for s, y in ((1, -.12), (-1, .12)):
@@ -75,7 +75,7 @@ p.cyl(1.7, 1.8, (0, 0, 15.5), "white", rot=(90, 0, 0), sides=10, bevel=.2, segme
 p.finish()
 
 # ---- A: swirly lollipop with a face, gumdrops at its feet
-p = Piece("CandyDecorA", budget=1300)
+p = Piece("CandyDecorA", budget=1650)
 p.cyl(.5, 7, (0, .1, 3), "white", sides=10, bevel=0)
 p.cyl(3.1, 1.3, (0, 0, 8.6), "hotpink", rot=(90, 0, 0), sides=22, bevel=.4)
 swirl = [((.35 + a / 720 * 2.25) * math.cos(R(a)), -.62, 8.6 + (.35 + a / 720 * 2.25) * math.sin(R(a))) for a in range(0, 721, 40)]
@@ -92,7 +92,7 @@ p.hull("ball", 2.6, (1.9, -1.1, .4), color="green")
 p.finish()
 
 # ---- B: cupcake with a cherry, a candy cane stuck in it
-p = Piece("CandyDecorB", budget=1300)
+p = Piece("CandyDecorB", budget=1650)
 p.lathe([(2.1, 0), (2.9, 3), (2.6, 3.2), (0, 3.2)], color="teal", sides=16, smooth=20)
 for k in range(8):
     a = k * math.pi / 4
