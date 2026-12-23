@@ -14,8 +14,8 @@ local PAPER = Color3.fromRGB(240, 236, 215)
 
 local LETTERS = {
 	["2"] = { "###", "..#", "###", "#..", "###" },
-	X = { "#.#", "#.#", ".#.", "#.#", "#.#" },
-	V = { "#.#", "#.#", "#.#", "#.#", ".#." },
+	X = { "#...#", ".#.#.", "..#..", ".#.#.", "#...#" },
+	V = { "#...#", "#...#", ".#.#.", ".#.#.", "..#.." },
 	I = { "#", "#", "#", "#", "#" },
 	P = { "###", "#.#", "###", "#..", "#.." },
 }
@@ -24,6 +24,13 @@ local function part(model, size, cframe, color, shape)
 	local made = Theme.New("Part", { Parent = model, Anchored = true, Shape = shape or Enum.PartType.Block, Size = size, CFrame = cframe, Color = color, Material = Enum.Material.SmoothPlastic })
 	model.PrimaryPart = model.PrimaryPart or made
 	return made
+end
+
+-- Pictures turn a model by its pivot. Without this that is the first part, which may be tilted.
+local function straight(model)
+	model.PrimaryPart = nil
+	model.WorldPivot = CFrame.new()
+	return model
 end
 
 -- Writes words facing -Z, centred on `at`. One block is 1 stud before scale.
@@ -60,18 +67,26 @@ function PassModels.Cash()
 	local safe = Models.Safe(Safes[3])
 	safe:PivotTo(CFrame.Angles(0, math.rad(-14), 0))
 	safe.Parent = model
-	write(model, "2X", CFrame.new(-0.4, -1.4, -3.4), 0.62, BILL)
-	return model
+	write(model, "2X", CFrame.new(-0.2, -2.9, -3.4), 0.6, Theme.Gold)
+	return straight(model)
 end
 
--- Minutes of 2x cash, for the vault
-function PassModels.Boost()
+-- Minutes of 2x cash, for the vault: a pile that grows with the box
+function PassModels.Pile(bundles)
 	local model = Instance.new("Model")
-	local bundle = CFrame.new(0, 0, 0.6) * CFrame.Angles(0, 0, math.rad(-9))
-	part(model, Vector3.new(5, 2.8, 1), bundle, BILL)
-	part(model, Vector3.new(1.1, 2.9, 1.1), bundle, PAPER)
-	write(model, "2X", CFrame.new(-0.3, -0.5, -0.7), 0.55, Theme.Gold)
-	return model
+	local row, y, left = math.ceil((math.sqrt(8 * bundles + 1) - 1) / 2), 0, bundles
+	while left > 0 do -- a triangle, widest at the bottom
+		local count = math.min(row, left)
+		for i = 1, count do
+			local bundle = CFrame.new((i - (count + 1) / 2) * 3.2, y, 0) * CFrame.Angles(0, math.rad((i + y) % 2 * 14 - 7), 0)
+			part(model, Vector3.new(3, 1.3, 1.8), bundle, if (i + row) % 2 == 0 then BILL_DARK else BILL)
+			part(model, Vector3.new(0.8, 1.4, 1.9), bundle, PAPER)
+		end
+		left -= count
+		row = math.max(row - 1, 1)
+		y += 1.35
+	end
+	return straight(model)
 end
 
 function PassModels.Luck()
@@ -85,17 +100,18 @@ function PassModels.Luck()
 		end
 		part(model, Vector3.new(1.75, 1.75, 0.68), leaf * CFrame.new(0, 1.35, 0) * CFrame.Angles(0, 0, math.rad(45)), LEAF)
 	end
-	write(model, "2X", CFrame.new(-0.6, -1.1, -0.8), 0.72, Theme.Gold)
-	return model
+	write(model, "2X", CFrame.new(-0.4, -1.3, -0.8), 0.68, Theme.Gold)
+	return straight(model)
 end
 
 function PassModels.Vip()
 	local model = Instance.new("Model")
 	write(model, "VIP", CFrame.new(), 1, Color3.fromRGB(255, 185, 35))
 	local crown = Models.Loot(LootConfig.ById.Crown)
-	crown:PivotTo(CFrame.new(3, 4.1, 0) * CFrame.Angles(0, 0, math.rad(10)))
+	crown:ScaleTo(1.5)
+	crown:PivotTo(CFrame.new(0, 5.4, 0))
 	crown.Parent = model
-	return model
+	return straight(model)
 end
 
 return PassModels

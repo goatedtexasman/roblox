@@ -71,7 +71,7 @@ These describe the game as it is now. The owner picks the answers; retake it if 
 - Stealing: players take silly loot from each other's bases. Cartoonish, no real crime shown.
 - Random loot: each smashed safe rolls an item. Safes cost cash earned in the game.
 - Gambling: no slots, cards, dice or betting.
-- Spending: three game passes and eight vault boxes for Robux, once they have their ids. 2x Cash, VIP and the vault are not random. 2x Luck changes the odds of random loot, which Roblox counts as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items), so answer yes to that. The game shows the odds of every item before it can be bought, and hides the pass where Roblox restricts it. Cash itself is never sold.
+- Spending: three game passes and eight vault boxes for Robux, once they have their ids. 2x Cash, VIP and the vault are not random. 2x Luck changes the odds of random loot, which Roblox counts as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items), so answer yes to that. The game shows the odds of every item before it can be bought, and hides the pass where Roblox restricts it. Roblox Plus and Premium members get a free safe a day; its loot is random too, so its odds are shown and it is swapped for 2x cash where Roblox restricts it. Cash itself is never sold.
 - Chat: only Roblox's own chat.
 - One item is a toilet and another is Grandpa's false teeth, in case it asks about crude humor.
 
@@ -83,7 +83,7 @@ These describe the game as it is now. The owner picks the answers; retake it if 
 
 Under Roblox's 1,000 characters. The first line matters most, since it is what people see before opening the rest.
 
-> Haul a safe up the tower, shove it off the edge, and grab whatever falls out before somebody else does.
+> Haul a safe up the tower, shove it off the edge, and take home whatever falls out.
 >
 > Higher drops are luckier. You might get a lost sock. You might get a solid gold toilet.
 >
@@ -93,6 +93,8 @@ Under Roblox's 1,000 characters. The first line matters most, since it is what p
 > - Rob your neighbours, then lock your own base
 > - Buy better safes: Steel, Gold, Diamond, Lava, Void
 > - Look out below. Seriously.
+>
+> Roblox Plus and Premium members get +10% cash, a free safe every day and a gold nametag.
 >
 > Plays on computer, phone, tablet and controller. Your progress saves.
 

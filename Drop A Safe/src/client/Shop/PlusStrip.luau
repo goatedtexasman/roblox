@@ -5,7 +5,10 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config.Plus)
 local Plus = require(Shared.Util.Plus)
 local Remotes = require(Shared.Remotes)
+local Safes = require(Shared.Config.Safes)
+local Models = require(Shared.Util.Models)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local Showcase = require(script.Parent.Parent.UI.Showcase)
 
 local PlusStrip = {}
 local player = Players.LocalPlayer
@@ -19,6 +22,8 @@ function PlusStrip.New(parent, showOdds)
 		Name = "Odds", Parent = frame, Text = "ODDS", FontFace = Theme.Font, TextColor3 = Theme.White, BackgroundColor3 = Theme.Steel, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0.5),
 	}, { Theme.Corner() })
 	local button = Theme.Button({ Name = "Go", Parent = frame, AnchorPoint = Vector2.new(1, 0.5) })
+	local picture = Showcase.New({ Name = "Picture", Parent = frame })
+	Showcase.Set(picture, Models.Safe(Safes[2], true), 0.5)
 	local strip = { Frame = frame, Button = button }
 
 	odds.Activated:Connect(showOdds)
@@ -32,12 +37,14 @@ function PlusStrip.New(parent, showOdds)
 
 	function strip.Layout(small)
 		local wide, oddsWide, tall = if small then 104 else 160, if small then 46 else 66, if small then 34 else 46
-		frame.Size = UDim2.new(1, -8, 0, if small then 46 else 70)
-		button.Size, button.Position, button.TextSize = UDim2.fromOffset(wide, tall), UDim2.new(1, -8, 0.5, 0), if small then 14 else 21
+		frame.Size = UDim2.new(1, -2, 0, if small then 46 else 70)
+		local left = if small then 44 else 70
+		picture.Position, picture.Size = UDim2.fromOffset(4, 3), UDim2.new(0, left - 4, 1, -6)
+		button.Size, button.Position, button.TextSize = UDim2.fromOffset(wide, tall), UDim2.new(1, -8, 0.5, 0), if small then 14 else 25
 		odds.Size, odds.Position, odds.TextSize = UDim2.fromOffset(oddsWide, tall - 8), UDim2.new(1, -wide - 14, 0.5, 0), if small then 13 else 18
-		local words = UDim2.new(1, -wide - oddsWide - 30, 0, if small then 16 else 26)
-		title.Position, title.Size, title.TextSize = UDim2.fromOffset(10, if small then 3 else 6), words, if small then 15 else 24
-		line.Position, line.Size, line.TextSize = UDim2.fromOffset(10, if small then 19 else 32), words + UDim2.fromOffset(0, if small then 8 else 8), if small then 10 else 14
+		local words = UDim2.new(1, -left - wide - oddsWide - 22, 0, if small then 16 else 26)
+		title.Position, title.Size, title.TextSize = UDim2.fromOffset(left + 4, if small then 3 else 8), words, if small then 15 else 24
+		line.Position, line.Size, line.TextSize = UDim2.fromOffset(left + 4, if small then 19 else 35), words + UDim2.fromOffset(0, if small then 8 else 8), if small then 10 else 17
 	end
 
 	function strip.Refresh()

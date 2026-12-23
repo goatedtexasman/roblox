@@ -12,7 +12,7 @@ local Passes = {
 	Shop = { "Cash", "Luck", "Vip" },
 	Cash = { Id = 0, Price = 199, Name = "2x Cash", Line = "Everything pays double", Multiplier = 2 },
 	Luck = { Id = 0, Price = 249, Name = "2x Luck", Line = "Every safe you drop", Multiplier = 2, ChangesOdds = true },
-	Vip = { Id = 0, Price = 299, Name = "VIP", Line = "Gold pan and sign, chat tag, 2x away cash", AwayMultiplier = 2 },
+	Vip = { Id = 0, Price = 299, Name = "VIP", Line = "Gold pan and sign, chat tag, 2x cash while offline", AwayMultiplier = 2 },
 }
 
 Passes.Order = table.clone(Passes.Shop)

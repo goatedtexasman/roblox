@@ -15,7 +15,10 @@ local PassPage = {}
 local player = Players.LocalPlayer
 
 function PassPage.New(parent, board)
-	local odds = OddsPage.New(parent) -- the only place luck can be bought
+	local page = {}
+	local odds = OddsPage.New(parent, function() -- the only place luck can be bought
+		board.Show(page)
+	end)
 	local frame = Theme.New("Frame", { Name = "Passes", Parent = parent, Visible = false, BackgroundTransparency = 1 })
 	local row = Theme.New("Frame", { Name = "Cards", Parent = frame, BackgroundTransparency = 1 }, {
 		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -25,7 +28,7 @@ function PassPage.New(parent, board)
 		local pass = Config[id]
 		local card = Theme.New("Frame", { Name = id, Parent = row, LayoutOrder = i, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, Size = UDim2.new(1 / 3, -6, 1, 0) }, { Theme.Corner() })
 		local picture = Showcase.New({ Name = "Picture", Parent = card })
-		Showcase.Set(picture, PassModels[id]())
+		Showcase.Set(picture, PassModels[id](), 0.3)
 		local title = Theme.Text({ Name = "Title", Parent = card, FontFace = Theme.Font, Text = string.upper(pass.Name), TextXAlignment = Enum.TextXAlignment.Center })
 		local line = Theme.Text({ Name = "Line", Parent = card, Text = pass.Line, TextColor3 = Theme.Muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top })
 		local buy = Theme.Button({ Name = "Buy", Parent = card, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10) })
@@ -39,7 +42,7 @@ function PassPage.New(parent, board)
 		cards[id] = { Frame = card, Picture = picture, Title = title, Line = line, Buy = buy }
 	end
 
-	local page = { Frame = frame }
+	page.Frame = frame
 	board.Add(odds, page)
 	local plus = PlusStrip.New(frame, function()
 		board.Show(odds)
@@ -48,7 +51,7 @@ function PassPage.New(parent, board)
 	function page.Layout(small)
 		plus.Layout(small)
 		row.Size = UDim2.new(1, 0, 1, if small then -52 else -78)
-		local titleHeight, lineHeight, buyHeight = if small then 24 else 40, if small then 32 else 60, if small then 36 else 54
+		local titleHeight, lineHeight, buyHeight = if small then 24 else 40, if small then 32 else 48, if small then 36 else 54
 		for _, card in cards do
 			local words = titleHeight + lineHeight + buyHeight + (if small then 16 else 26)
 			card.Picture.Position, card.Picture.Size = UDim2.fromOffset(6, 6), UDim2.new(1, -12, 1, -words - 6)
@@ -70,11 +73,12 @@ function PassPage.New(parent, board)
 				card.Buy.TextColor3 = if Config[id].ChangesOdds then Theme.Ink else Theme.Muted
 				card.Buy.Active = Config[id].ChangesOdds == true
 			elseif state and frame.Visible then
-				card.Buy.BackgroundColor3, card.Buy.TextColor3, card.Buy.Active = Theme.Green, Theme.Ink, true
+				-- Green always buys. Luck opens its odds first, so it is gold
+				card.Buy.BackgroundColor3, card.Buy.TextColor3, card.Buy.Active = if Config[id].ChangesOdds then Theme.Gold else Theme.Green, Theme.Ink, true
 				task.spawn(function()
 					local price = PassPrice.Text(id)
 					if Passes.State(player, id) == "ForSale" then
-						card.Buy.Text = price
+						card.Buy.Text = if Config[id].ChangesOdds then "ODDS  " .. price else price
 					end
 				end)
 			end

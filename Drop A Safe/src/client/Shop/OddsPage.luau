@@ -34,7 +34,7 @@ local function percent(chance)
 	return string.format("%." .. math.max(0, 4 - math.floor(math.log10(value))) .. "f%%", value)
 end
 
-function OddsPage.New(parent)
+function OddsPage.New(parent, onBack)
 	local frame = Theme.New("Frame", { Name = "Odds", Parent = parent, Visible = false, BackgroundTransparency = 1 })
 	local picks = Theme.New("Frame", { Name = "Picks", Parent = frame, BackgroundTransparency = 1 }, {
 		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -48,7 +48,7 @@ function OddsPage.New(parent)
 
 	local rows = {} -- { Frame, Name, Now, With }
 	local function row(target, order, name, color, font)
-		local line = Theme.New("Frame", { Name = name, Parent = target, LayoutOrder = order, BackgroundTransparency = 1 })
+		local line = Theme.New("Frame", { Name = name, Parent = target, LayoutOrder = order, BackgroundTransparency = 1, BorderSizePixel = 0 })
 		local entry = { Frame = line, Big = font == Theme.Font }
 		for key, props in {
 			Name = { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.44, -10, 1, 0), Text = name },
@@ -67,9 +67,15 @@ function OddsPage.New(parent)
 	for _, rarity in LootConfig.Rarities do
 		order += 1
 		rarityRows[rarity.Id] = row(list, order, string.upper(rarity.Id), rarity.Color, Theme.Font)
-		for _, item in LootConfig.ByRarity[rarity.Id] do
+		local strip = rarityRows[rarity.Id].Frame
+		strip.BackgroundColor3, strip.BackgroundTransparency = rarity.Color, 0.82
+		Theme.New("Frame", { Name = "Bar", Parent = strip, BackgroundColor3 = rarity.Color, BorderSizePixel = 0, Size = UDim2.new(0, 4, 1, 0) })
+		for i, item in LootConfig.ByRarity[rarity.Id] do
 			order += 1
-			itemRows[item] = row(list, order, item.Name, Theme.White, Theme.Body)
+			local entry = row(list, order, item.Name, Theme.White, Theme.Body)
+			entry.Frame.BackgroundColor3, entry.Frame.BackgroundTransparency = Theme.White, if i % 2 == 0 then 0.95 else 1
+			entry.Now.TextColor3, entry.With.TextColor3 = Theme.Muted, Theme.Muted
+			itemRows[item] = entry
 		end
 	end
 	local note = Theme.Text({
@@ -84,33 +90,62 @@ function OddsPage.New(parent)
 	local safe, floor, lucky = 1, 1, false
 	local page = { Frame = frame, First = function() return buy end }
 
-	local pickButtons = {}
-	local function pick(index, width, onPress)
+	local texts = {} -- everything in the top row, to size its words
+	local function pick(order, width, words, onPress)
 		local button = Theme.New("TextButton", {
-			Name = "Pick" .. index, Parent = picks, LayoutOrder = index, FontFace = Theme.Font, TextColor3 = Theme.White, BackgroundColor3 = Theme.Steel, BorderSizePixel = 0, Size = UDim2.new(width, -4, 1, 0),
+			Name = "Pick" .. order, Parent = picks, LayoutOrder = order, Text = words, FontFace = Theme.Font, TextColor3 = Theme.White, BackgroundColor3 = Theme.Steel, BorderSizePixel = 0, Size = UDim2.new(width, -5, 1, 0),
 		}, { Theme.Corner() })
-		button.Activated:Connect(function()
-			onPress()
-			page.Draw()
-		end)
-		pickButtons[index] = button
+		button.Activated:Connect(onPress)
+		table.insert(texts, button)
+		return button
 	end
-	pick(1, 0.36, function() safe = safe % #Safes + 1 end)
-	pick(2, 0.24, function() floor = floor % #Tower.Heights + 1 end)
-	pick(3, 0.4, function() lucky = not lucky end)
+	-- "<  RUSTY SAFE  >", each arrow its own button
+	local function stepper(order, width, step)
+		local box = Theme.New("Frame", { Name = "Pick" .. order, Parent = picks, LayoutOrder = order, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, Size = UDim2.new(width, -5, 1, 0) }, { Theme.Corner() })
+		for side, arrow in { [0] = "<", [1] = ">" } do
+			local button = Theme.New("TextButton", {
+				Name = if side == 0 then "Less" else "More", Parent = box, Text = arrow, FontFace = Theme.Font, TextColor3 = Theme.White, BackgroundColor3 = Theme.Steel, BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(side, 0), Position = UDim2.fromScale(side, 0), Size = UDim2.new(0, 30, 1, 0),
+			}, { Theme.Corner() })
+			button.Activated:Connect(function()
+				step(side * 2 - 1)
+				page.Draw()
+			end)
+			table.insert(texts, button)
+		end
+		local label = Theme.Text({ Name = "Value", Parent = box, FontFace = Theme.Font, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -60, 1, 0) })
+		table.insert(texts, label)
+		return label
+	end
+	local back = pick(0, 0.15, "< BACK", function()
+		onBack()
+	end)
+	back.BackgroundColor3, back.TextColor3 = Theme.Inset, Theme.Gold
+	Theme.Stroke(2, Theme.Gold, true).Parent = back
+	local safeLabel = stepper(1, 0.32, function(by) safe = (safe - 1 + by) % #Safes + 1 end)
+	local floorLabel = stepper(2, 0.24, function(by) floor = (floor - 1 + by) % #Tower.Heights + 1 end)
+	local switch = pick(3, 0.29, "", function()
+		lucky = not lucky
+		page.Draw()
+	end)
+	local switchWords = Theme.Text({ Name = "Words", Parent = switch, FontFace = Theme.Font, Text = "LUCKY MINUTE", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -40, 1, 0) })
+	table.insert(texts, switchWords)
+	local track = Theme.New("Frame", { Name = "Track", Parent = switch, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(32, 16), BorderSizePixel = 0 }, { Theme.Corner(8) })
+	local knob = Theme.New("Frame", { Name = "Knob", Parent = track, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Theme.White, BorderSizePixel = 0 }, { Theme.Corner(6) })
 
 	local function draw()
 		if not frame.Visible then
 			return
 		end
 		local owned = Passes.Has(player, "Luck")
-		pickButtons[1].Text = string.upper(Safes[safe].Name) .. "  >"
-		pickButtons[2].Text = "FLOOR " .. floor .. "  >"
-		pickButtons[3].Text = if lucky then "LUCKY MINUTE: ON" else "LUCKY MINUTE: OFF"
-		pickButtons[3].TextColor3 = if lucky then Theme.Gold else Theme.White
+		safeLabel.Text = string.upper(Safes[safe].Name)
+		floorLabel.Text = "FLOOR " .. floor
+		track.BackgroundColor3 = if lucky then Theme.Gold else Theme.Inset
+		knob.Position = UDim2.new(if lucky then 0.5 else 0, 2, 0.5, 0)
 		-- For someone who has the pass, "with" is what they get now
-		head.Now.Text = "WITHOUT"
-		head.With.Text = if owned then "YOU, 2X LUCK" else "WITH 2X LUCK"
+		head.Now.Text = "NO PASS"
+		head.With.Text = if owned then "YOU, 2X LUCK" else "2X LUCK"
+		head.With.TextColor3 = Theme.Gold
 		local luck = Stats.SafeLuck(player, Safes[safe].Luck, { NoPass = true }) * Luck.ForFall(Tower.Heights[floor]) * (if lucky then Game.LuckyMultiplier else 1)
 		local now, with = Luck.Chances(luck), Luck.Chances(luck * PASS.Multiplier)
 		for _, rarity in LootConfig.Rarities do
@@ -156,8 +191,8 @@ function OddsPage.New(parent)
 	function page.Layout(small)
 		local pickHeight, headHeight, buyHeight = if small then 28 else 38, if small then 18 else 26, if small then 34 else 50
 		picks.Size = UDim2.new(1, -10, 0, pickHeight)
-		for _, button in pickButtons do
-			button.TextSize = if small then 15 else 21
+		for _, words in texts do
+			words.TextSize = if small then 13 else 21
 		end
 		heads.Position, heads.Size = UDim2.fromOffset(0, pickHeight + 4), UDim2.new(1, -10, 0, headHeight)
 		list.Position, list.Size = UDim2.fromOffset(0, pickHeight + headHeight + 6), UDim2.new(1, -10, 1, -pickHeight - headHeight - buyHeight - 14)

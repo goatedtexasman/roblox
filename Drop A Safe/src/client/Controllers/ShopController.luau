@@ -60,7 +60,7 @@ function ShopController.Start()
 
 	local function sizeBoard()
 		local wide, small = current ~= nil and current.Wide, Layout.Small
-		limit.MaxSize = if wide then Vector2.new(math.huge, math.huge) else Vector2.new(580, 486)
+		limit.MaxSize = if wide then Vector2.new(math.huge, math.huge) else Vector2.new(820, 620)
 		if small and not wide then
 			-- Between the thumbs, and above the hotbar
 			panel.AnchorPoint, panel.Position, panel.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8), UDim2.new(0.64, 0, 1, -78)
