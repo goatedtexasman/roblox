@@ -137,6 +137,44 @@ class ReelControllerTests(unittest.TestCase):
         self.assertLessEqual(abs(c.v_fish), 4.0)
 
 
+class SuddenTinyBarTests(unittest.TestCase):
+    """2026-12-23 log, 1420 px strip: the real bar (555 px) dimmed at the left wall, and a bright
+    patch beside the fish line was read as a 15-30 px bar on the fish, so the mouse was let go."""
+    W = 1420
+
+    def setUp(self):
+        self.c = ReelController(Config())
+
+    def s(self, fish, left, right):
+        return st(fish, left, right, width=self.W)
+
+    def test_tiny_patch_beside_the_fish_is_not_the_bar(self):
+        c = self.c
+        self.assertTrue(c.update(self.s(584, 16, 567), 0.0))
+        t = DT
+        for fish, l, r in [(688, 694, 710), (720, 726, 744), (934, 952, 974), (959, 976, 1002),
+                           (878, 830, 856), (819, 822, 835)]:
+            self.assertTrue(c.update(self.s(fish, l, r), t), (fish, l, r))
+            t += 0.25
+
+    def test_gradual_shrink_is_followed(self):
+        c = self.c
+        t, l, r = 0.0, 432, 987
+        while r - l > 160:
+            c.update(self.s((l + r) / 2, l, r), t)
+            t, l, r = t + DT, l + 1, r - 1
+        # Bar now ~160 px wide at the centre; a fish left of it lets go.
+        self.assertFalse(c.update(self.s(l - 100, l, r), t))
+        self.assertAlmostEqual(c.bar_w * self.W, r - l, delta=1)
+
+    def test_tiny_reading_believed_after_a_while(self):
+        c = self.c
+        c.update(self.s(584, 16, 567), 0.0)
+        # Nothing of the usual width for longer than BAR_JUMP_TRUST_S: the old width may be wrong.
+        self.assertFalse(c.update(self.s(700, 705, 725), 3.5))
+        self.assertAlmostEqual(c.bar_w * self.W, 20, delta=1)
+
+
 class ExtremeBarTests(unittest.TestCase):
     """Control sets the bar size: the whole track from Control 0.7, ~1% at very negative Control."""
 

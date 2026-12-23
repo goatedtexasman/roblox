@@ -34,6 +34,14 @@ MAX_SPEED = 4.0
 MAX_GAP_S = 0.25
 # dt below this is treated as a duplicate frame (no new information).
 MIN_DT_S = 1e-4
+# The bar's width changes only gradually during a reel (it shrinks over seconds). A "bar" under
+# this fraction of the last seen width is something else: with the Luminescent Oath rod a bright
+# patch 15-30 px wide beside the fish line was read as the bar while the real 555 px bar sat
+# dimmed at the left wall, so the bar was "on" the fish, the mouse was let go and the fish got
+# away (2026-12-23 log). Such a reading is ignored, unless no reading of the usual width has come
+# for BAR_JUMP_TRUST_S (the width seen before may itself have been wrong).
+BAR_JUMP_MIN_FRAC = 0.4
+BAR_JUMP_TRUST_S = 3.0
 
 
 def _norm(value: Any, width: float) -> float | None:
@@ -64,6 +72,7 @@ class ReelController:
         self.signal = 0.0                   # last control signal (for debugging)
         self._t_fish: float | None = None   # time of last fish observation
         self._t_bar: float | None = None
+        self._t_bar_w: float | None = None  # time bar_w was last confirmed
 
     # -- estimation ---------------------------------------------------------
     @staticmethod
@@ -85,11 +94,17 @@ class ReelController:
         a = 1.0 - math.exp(-dt / tau)
         return v_old + a * (inst - v_old), True
 
-    def _bar_center(self, left: float | None, right: float | None) -> float | None:
+    def _bar_center(self, left: float | None, right: float | None,
+                    t: float | None = None) -> float | None:
         if left is not None and right is not None:
             if right < left:
                 left, right = right, left
-            self.bar_w = right - left
+            w = right - left
+            if (self.bar_w is not None and w < BAR_JUMP_MIN_FRAC * self.bar_w
+                    and t is not None and self._t_bar_w is not None
+                    and 0 <= t - self._t_bar_w < BAR_JUMP_TRUST_S):
+                return None                  # not the bar: keep the last known one
+            self.bar_w, self._t_bar_w = w, t
             return (left + right) * 0.5
         # One edge hidden (e.g. behind the fish icon): use the last known width.
         if self.bar_w is not None:
@@ -114,7 +129,7 @@ class ReelController:
 
         fish = _norm(getattr(state, "fish_x", None), width)
         bar = self._bar_center(_norm(getattr(state, "bar_left", None), width),
-                               _norm(getattr(state, "bar_right", None), width))
+                               _norm(getattr(state, "bar_right", None), width), t)
 
         if fish is not None:
             self.v_fish, _ = self._smooth(self.v_fish, self.fish, fish, self._t_fish, t,
