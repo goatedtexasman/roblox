@@ -160,6 +160,9 @@ function ShopController.Start()
 	end)
 
 	local function toggle()
+		if player:GetAttribute("Cutscene") then
+			return
+		end
 		panel.Visible = not panel.Visible
 		Sounds.Cue(if panel.Visible then "Open" else "Close")
 		if panel.Visible then

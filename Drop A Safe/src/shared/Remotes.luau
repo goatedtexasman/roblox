@@ -2,7 +2,8 @@
 	Every RemoteEvent in the game.
 	Client to server: DropSafe(), BuyUpgrade(id), Rebirth(), BuyPass(id), OpenVault(), ChoosePan(id)
 	Server to client: Toast(text, color?)
-	                  Smashed({ Position, SafeId, Fall, Luck, LootId?, OwnerId?, Wrecked = {Vector3} })
+	                  Smashed({ Position, SafeId, Fall, Luck, LootId?, OwnerId?, Wrecked = {Vector3},
+	                            LootPosition, RevealAt? })  RevealAt is server time, nil when nobody owns the loot
 	                  Bonked(velocity, seconds)
 	                  Sound(name, position?)  names are in client Effects/Sounds
 ]]
