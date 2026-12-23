@@ -73,10 +73,15 @@ local function run()
 		return found
 	end
 	local function heard(player, words)
-		for _, text in (ask(player, "heard")) do
-			if text:find(words, 1, true) then return true end
-		end
-		return false
+		-- The message can arrive a moment after what caused it
+		local all = {}
+		return waitFor(2, function()
+			for _, text in (ask(player, "heard")) do
+				table.insert(all, text)
+				if text:find(words, 1, true) then return true end
+			end
+			return false
+		end) == true, table.concat(all, " / ")
 	end
 	local function loot(id) ServerStorage.Debug:Invoke("Loot", id) end
 
