@@ -41,4 +41,5 @@ Safes are paid for on every drop. After the first few minutes permanent upgrades
 3. Better models for the map and safes, which are still plain parts. The loot is modelled in Blender (`assets/loot`), and every interaction has its own sound from the Roblox audio library.
 4. Publish privately with max players set to 6 (there are 6 player bases), then test saving and quick rejoins. Session locking is written but has never run against a real DataStore.
 5. Collection book and mutations (gold, rainbow) for long-term goals.
-6. Game passes, codes, icon and thumbnail.
+6. Game passes and codes.
+7. Icon and thumbnails are made (`assets/store`) but not uploaded. `docs/PUBLISHING.md` has the steps to go public.

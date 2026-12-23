@@ -30,6 +30,8 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | `tools/simulate.js` | Pretend players that show how long each purchase takes. Run it after changing prices. |
 | `tools/studio.js` | Pushes code into an open Studio, plays, stops, reads the log |
 | `assets/loot`, `assets/safes` | The loot and the six safes, made in Blender. After an upload, `node assets/loot/import.js build` (or `build safes`) puts them in the open place; then `push`, so the map uses them |
+| `assets/store` | Icon and thumbnails as Blender scenes; start with its README |
+| `docs/PUBLISHING.md` | The game description and the steps to go public |
 
 | Service | Does |
 |---|---|
