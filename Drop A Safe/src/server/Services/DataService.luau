@@ -62,6 +62,15 @@ function DataService.CanSave(player)
 	return profile ~= nil and profile.CanSave
 end
 
+-- Studio gets its own stores, so playtests and cheats never touch real saves. "tools/studio.js
+-- saved" adds a TestStore name, so tests of saving leave your Studio save alone too.
+function DataService.StoreName(name)
+	if not RunService:IsStudio() then
+		return name
+	end
+	return name .. "_Studio" .. (game:GetService("ServerStorage"):GetAttribute("TestStore") or "")
+end
+
 function DataService.SavingIsOn()
 	return store ~= nil
 end
@@ -198,8 +207,7 @@ function DataService.Init()
 		return
 	end
 	local ok, result = pcall(function()
-		-- Studio gets its own store, so playtests and cheats never touch real saves
-		return DataStoreService:GetDataStore(Game.DataStoreName .. (if RunService:IsStudio() then "_Studio" else ""))
+		return DataStoreService:GetDataStore(DataService.StoreName(Game.DataStoreName))
 	end)
 	if ok then
 		store = result

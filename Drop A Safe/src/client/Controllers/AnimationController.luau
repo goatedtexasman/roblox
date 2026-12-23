@@ -26,9 +26,10 @@ local PARTS = {
 }
 
 -- Hands flat under whatever is over the head. A safe is wider than loot.
+-- The waist stays straight, or Roblox's idle moves lean the hands away from the load.
 local CARRY = {
-	Safe = { RightShoulder = angles(174, 0, 8), LeftShoulder = angles(174, 0, -8), RightElbow = angles(6, 0, 0), LeftElbow = angles(6, 0, 0) },
-	Loot = { RightShoulder = angles(172, 0, -5), LeftShoulder = angles(172, 0, 5), RightElbow = angles(8, 0, 0), LeftElbow = angles(8, 0, 0) },
+	Safe = { RightShoulder = angles(174, 0, 8), LeftShoulder = angles(174, 0, -8), RightElbow = angles(6, 0, 0), LeftElbow = angles(6, 0, 0), Waist = CFrame.identity },
+	Loot = { RightShoulder = angles(172, 0, -5), LeftShoulder = angles(172, 0, 5), RightElbow = angles(8, 0, 0), LeftElbow = angles(8, 0, 0), Waist = CFrame.identity },
 }
 
 -- One-off moves: { seconds, pose } steps. The first step starts from wherever the body is and

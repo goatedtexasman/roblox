@@ -1,6 +1,6 @@
 --[[
 	The whole look of the light, in one place. LightingSetup puts it on the map and
-	LightingController swaps in the Phone values on touch screens.
+	LightingController turns the Phone list off on touch screens.
 	Goal: soft, bright cartoon daylight. Shadows are blue and never black, and only the sky,
 	neon and sparks are bright enough to bloom.
 ]]
@@ -44,8 +44,8 @@ return {
 	-- Too far away, or too big, for a shadow to help
 	NoShadow = { Cloud = true, Mountain = true, Hill = true, Meadow = true, Boundary = true },
 
+	-- Touch screens also lose the shadows of small decoration
 	Phone = {
-		Base = { LightingStyle = Enum.LightingStyle.Soft },
 		Off = { "SunRaysEffect" },
 	},
 }
