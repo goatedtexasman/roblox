@@ -41,4 +41,8 @@ return {
 	AutosaveSeconds = 90,
 	OfflineShare = 0.1, -- 8 hours away = 48 minutes of income, about half a rebirth
 	OfflineMaxHours = 8,
+
+	-- Leaderboard
+	BoardDrawSeconds = 3,
+	BoardSaveSeconds = 60,
 }

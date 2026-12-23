@@ -15,6 +15,7 @@ local function swing(player, tool)
 	if not root or not humanoid or humanoid.Health <= 0 or CarryService.Get(player) or CarryService.IsBlocked(player) then
 		return
 	end
+	tool:SetAttribute("Swings", (tool:GetAttribute("Swings") or 0) + 1) -- other clients move the arm
 	Remotes.Sound:FireAllClients("PanSwing", root.Position)
 	for _, other in Players:GetPlayers() do
 		local target = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart")
@@ -33,7 +34,7 @@ local function givePan(player)
 	local tool = Instance.new("Tool")
 	tool.Name = "Frying Pan"
 	tool.CanBeDropped = false
-	tool.Grip = CFrame.new(0, -0.6, 0) * CFrame.Angles(math.rad(90), 0, 0)
+	tool.Grip = CFrame.new(0, 0, 0.8) * CFrame.Angles(math.rad(-90), 0, 0) -- held by the end, pan up
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.4, 0.4, 2.4)

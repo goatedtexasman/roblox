@@ -23,7 +23,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
 | `src/server/Services` | One file per system (below) |
-| `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects |
+| `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects. `AnimationController` moves arms and bodies in code, with no uploaded animations |
 | `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `Layout` (phone or desktop) |
 | `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of every effect; music has its own in `Controllers/MusicController.luau`) |
 | `tests` | Scripts that play the game inside a running playtest |
@@ -42,6 +42,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | TowerService, UpgradeService | Lifts; upgrades and rebirth |
 | PropService, EventService | Smashable cars and stalls; Lucky Minute and airdrops |
 | DebugService | Studio-only cheats, listed at the top of the file |
+| LeaderboardService | Fills Map.Leaderboard: most cash held at once and rebirths, saved in two OrderedDataStores |
 
 ## How the GUI should look
 
@@ -68,6 +69,6 @@ Soft, bright cartoon daylight: blue shadows that are never black, strong colours
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent; `tests/edges.client.lua` (run `tests/cash.server.lua` first) and `tests/sounds.client.lua` cover the rest.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

@@ -4,6 +4,7 @@
 	Services find things by name and attribute, so pieces can be restyled as long as these stay:
 	  Map.Tower.Floor<n>, Map.Tower.Lift<n> (n = floor it starts from, 0 = ground)
 	  Map.Yard.<SafeId>                      Map.Plots.Plot<n> (Pad, Slot1..10, Spawn, LockPad, Shield, Sign)
+	  Map.Leaderboard.Board (see LeaderboardBuilder)
 	  Map.Props.<model>                      Map.Ground (parts loot can land on)
 	Everything else (Map.Scenery and every Decor folder) is only for looks.
 ]]
@@ -22,6 +23,7 @@ function MapBuilder.Build()
 	require(Modules.GroundBuilder).Build(map)
 	TowerBuilder.Build(map)
 	require(Modules.YardBuilder).Build(map)
+	require(Modules.LeaderboardBuilder).Build(map)
 	require(Modules.PlotBuilder).Build(map)
 	require(Modules.PropBuilder).Build(map)
 	require(Modules.SceneryBuilder).Build(map)

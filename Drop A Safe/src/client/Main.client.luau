@@ -8,6 +8,7 @@ local Controllers = script.Parent.Controllers
 for _, name in {
 	"HudController", "ShopController", "DropController", "GuideController", "PromptController", "PromptSignController", -- screens
 	"RevealController", "SmashController", "FallingController", "BonkController", -- safes landing
+	"AnimationController",
 	"SoundController", "MusicController", "LootController", "AlertController", "LuckyController", "LightingController",
 } do
 	task.spawn(function()

@@ -30,6 +30,7 @@ local LOCK_WAIT = 30 -- how long a joining player waits for their last server
 local function newData()
 	return {
 		Cash = 0, Rebirths = 0,
+		BestCash = 0, -- the most ever held at once, for the leaderboard
 		Strength = Upgrades.Strength.Start, Lift = Upgrades.Lift.Start, Slots = Upgrades.Slots.Start,
 		Loot = {}, -- [slot number as string] = loot id
 		LastSeen = 0,
@@ -55,10 +56,23 @@ function DataService.Get(player)
 	return profile and profile.Data
 end
 
+-- false if this player's save could not be loaded, so what Get returns is not the real thing
+function DataService.CanSave(player)
+	local profile = profiles[player]
+	return profile ~= nil and profile.CanSave
+end
+
+function DataService.SavingIsOn()
+	return store ~= nil
+end
+
 function DataService.Set(player, key, value)
 	local data = DataService.Get(player)
 	if data then
 		data[key] = value
+		if key == "Cash" then
+			data.BestCash = math.max(data.BestCash, value)
+		end
 		mirror(player, key)
 	end
 end
@@ -224,6 +238,7 @@ function DataService.PlayerAdded(player)
 			end
 		end
 	end
+	data.BestCash = math.max(data.BestCash, data.Cash) -- saves from before the leaderboard
 	profiles[player] = { Data = data, CanSave = canSave, Session = session }
 
 	local stats = Instance.new("Folder")
