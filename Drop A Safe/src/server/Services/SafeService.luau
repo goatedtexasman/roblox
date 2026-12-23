@@ -114,9 +114,10 @@ local function smash(model, state, position)
 	end
 	local fall = math.max(state.StartY - position.Y, 0)
 	local luck = state.Tier.Luck * Luck.ForFall(fall) * (workspace:GetAttribute("LuckMultiplier") or 1)
-	local item = Luck.Roll(luck, rng)
+	local item = SafeService.NextLoot or Luck.Roll(luck, rng) -- NextLoot is only set by DebugService, in Studio
+	SafeService.NextLoot = nil
 	local wrecked = PropService.Smash(position)
-	LootService.Spawn(item, position, owner)
+	local loot = LootService.Spawn(item, position, owner)
 	if owner and #wrecked > 0 then
 		local cash = math.floor(#wrecked * Game.PropCash * luck)
 		DataService.AddCash(owner, cash)
@@ -126,6 +127,7 @@ local function smash(model, state, position)
 	Remotes.Smashed:FireAllClients({
 		Position = position, SafeId = state.Tier.Id, Fall = fall, Luck = luck,
 		LootId = item.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked,
+		LootPosition = loot.PrimaryPart.Position, RevealAt = loot:GetAttribute("RevealAt"),
 	})
 end
 

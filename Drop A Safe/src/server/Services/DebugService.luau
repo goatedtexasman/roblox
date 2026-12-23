@@ -3,12 +3,14 @@
 	  game.ServerStorage.Debug:Invoke("Cash", 1e6)      give every player cash
 	  game.ServerStorage.Debug:Invoke("Loot", "Dino")   put loot in every player's hands
 	  game.ServerStorage.Debug:Invoke("Airdrop")        or "Lucky"
+	  game.ServerStorage.Debug:Invoke("NextLoot", "Dino")  the next safe that smashes holds this
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LootConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Loot)
 local DataService = require(script.Parent.DataService)
 local LootService = require(script.Parent.LootService)
+local SafeService = require(script.Parent.SafeService)
 local StunService = require(script.Parent.StunService)
 local EventService = require(script.Parent.EventService)
 
@@ -29,6 +31,10 @@ function DebugService.Init()
 	bindable.OnInvoke = function(command, value)
 		if command == "Airdrop" or command == "Lucky" then
 			task.spawn(EventService[command])
+			return
+		end
+		if command == "NextLoot" then
+			SafeService.NextLoot = LootConfig.ById[value]
 			return
 		end
 		for _, player in Players:GetPlayers() do

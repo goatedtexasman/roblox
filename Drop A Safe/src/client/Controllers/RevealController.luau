@@ -1,4 +1,4 @@
--- For the player who dropped the safe: a safe door swings open on the loot. The rarer it is, the
+-- For a player who skipped the drop cutscene: a safe door swings open on the loot. The rarer it is, the
 -- longer the roll. Confetti and the screen glow are saved for Legendary and up. A new reveal replaces the old one.
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -35,6 +35,19 @@ local function confetti(parent, color, count)
 		TweenService:Create(star, TweenInfo.new(rng:NextNumber(0.6, 1.2), Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Position = UDim2.new(0.5, math.cos(angle) * distance, 0.4, math.sin(angle) * distance * 0.7), ImageTransparency = 1, Rotation = rng:NextNumber(-180, 180),
 		}):Play()
+	end
+end
+
+-- Screen effects for good loot, also used by the cutscene. Confetti flies out of parent.
+function RevealController.Celebrate(parent, rarity, rank)
+	if rank >= 5 then
+		confetti(parent, rarity.Color, if Layout.Touch then rank * 3 else rank * 5)
+		edge:SetColor(rarity.Color)
+		edge:Flash(0.5 + rank * 0.15, 0.4 + rank * 0.07)
+		CameraFx.Shake(0.25 * (rank - 3))
+	end
+	if rank >= 4 then
+		CameraFx.Fov(rank * 2)
 	end
 end
 
@@ -100,17 +113,7 @@ local function play(item, luck)
 	detail.Text = string.format("%.1fx LUCK", luck)
 	Sounds.Cue(item.Rarity)
 	-- Everything below is only for the good stuff, so it means something
-	if rank >= 5 then
-		confetti(frame, rarity.Color, if Layout.Touch then rank * 3 else rank * 5)
-		edge:SetColor(rarity.Color)
-		edge:Flash(0.5 + rank * 0.15, 0.4 + rank * 0.07)
-	end
-	if rank >= 4 then
-		CameraFx.Fov(rank * 2)
-	end
-	if rank >= 5 then
-		CameraFx.Shake(0.25 * (rank - 3))
-	end
+	RevealController.Celebrate(frame, rarity, rank)
 
 	task.wait(1.8 + rank * 0.25)
 	if current == frame then

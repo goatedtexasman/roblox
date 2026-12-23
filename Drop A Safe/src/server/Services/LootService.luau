@@ -1,12 +1,13 @@
 --[[
 	Loot lying on the ground. Whoever dropped the safe gets it to themselves for a few
-	seconds, then anyone can grab it.
-	Ground models carry attributes OwnerId, FreeAt (server time) and LootId for the client.
+	seconds, then anyone can grab it. After a smash those seconds start once the reveal is over.
+	Ground models carry attributes OwnerId, FreeAt and RevealAt (server time) and LootId for the client.
 ]]
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local LootConfig = require(Shared.Config.Loot)
+local Reveal = require(Shared.Config.Reveal)
 local Models = require(Shared.Util.Models)
 local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
@@ -25,10 +26,17 @@ function LootService.GroundPoint(position)
 	return if hit then hit.Position else flat
 end
 
--- owner gets it to themselves first. droppedBy is who had it knocked out of their hands.
+-- owner gets it to themselves first, and every screen keeps it a mystery until RevealAt.
+-- droppedBy is who had it knocked out of their hands.
 function LootService.Spawn(item, position, owner, droppedBy)
 	local model = Models.Loot(item)
-	local freeAt = workspace:GetServerTimeNow() + (if owner then Game.OwnerGrabSeconds else 0)
+	local freeAt = workspace:GetServerTimeNow()
+	if owner then
+		local times = Reveal.Times(item.Rarity)
+		local revealAt = freeAt + times.Roll + times.Launch
+		model:SetAttribute("RevealAt", revealAt)
+		freeAt = revealAt + times.Hold + Game.OwnerGrabSeconds
+	end
 	model:SetAttribute("LootId", item.Id)
 	model:SetAttribute("OwnerId", owner and owner.UserId)
 	model:SetAttribute("FreeAt", freeAt)

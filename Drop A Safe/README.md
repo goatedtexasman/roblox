@@ -18,13 +18,13 @@ Saving only works once the place is published and Game Settings > Security > Ena
 
 | Folder | What is in it |
 |---|---|
-| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Game` (everything else). Balance changes only touch this folder. |
+| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Reveal` (how long the drop cutscene lasts), `Game` (everything else). Balance changes only touch this folder. |
 | `src/shared/Util` | Luck rolls, safe and loot models and their tags, the two fonts, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
 | `src/server/Services` | One file per system (below) |
 | `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects. `AnimationController` moves arms and bodies in code, with no uploaded animations |
-| `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `Layout` (phone or desktop) |
+| `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `RollPlate` (the sign and film bars in the drop cutscene), `Layout` (phone or desktop) |
 | `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of every effect; music has its own in `Controllers/MusicController.luau`) |
 | `tests` | Scripts that play the game inside a running playtest |
 | `tools/simulate.js` | Pretend players that show how long each purchase takes. Run it after changing prices. |
@@ -59,6 +59,14 @@ Menus are built like the signs and safes on the map, not like a stock Roblox men
 - Two pieces of code read toast text: `AlertController` ("... is stealing your ...!") and `HudController` ("LUCKY MINUTE!" at the start). Don't reword those starts.
 
 After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/agents`) to roast them.
+
+## The drop cutscene
+
+Pressing DROP over the edge sends the camera down beside the safe. In the wreck something flickers between random loot, slower and slower, and shakes harder the rarer it is. Legendary and up shoots into the air and crashes back down; Mythic and Secret are rainbow. SKIP (Space, or A on a gamepad) ends it at any point.
+
+- `Controllers/CutsceneController` has the camera and decides when it ends, `Effects/LootRoll` is what happens in the wreck (players nearby see that part too), `UI/RollPlate` is the screen. `RevealController` shows the loot to anyone who skipped.
+- `LootService` marks the loot with `RevealAt`. Until then every screen keeps it invisible, and the dropper's 6 seconds alone with it only start after the cutscene. Airdrops have no owner, so no mystery.
+- To see a certain item: `game.ServerStorage.Debug:Invoke("NextLoot", "Universe")` on the server, then drop a safe.
 
 ## How the light should look
 

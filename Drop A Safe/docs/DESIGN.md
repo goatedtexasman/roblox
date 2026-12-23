@@ -11,7 +11,7 @@ Based on Roblox's Most Popular row and guides to those games, December 2026.
 | Real Plane Damage, Voxel Wars | Watching things break | Safes smash, cars and stalls get wrecked for bonus cash |
 | DON'T TRUST YOUR FRIENDS | Players are the danger | A falling safe flattens whoever is under it and makes them drop their loot |
 
-The twist: the drop that makes you lucky also puts your loot far below you, next to everyone else. You get 6 seconds alone with it. Higher is luckier but takes longer to climb.
+The twist: the drop that makes you lucky also puts your loot far below you, next to everyone else. You get 6 seconds alone with it, counted from the end of the drop cutscene. Higher is luckier but takes longer to climb.
 
 Searching for "Drop A Safe" and close names found no game with this loop. The nearest was Break and Steal, where you open safes at pedestals. Search Roblox itself before settling on the name.
 
@@ -21,7 +21,7 @@ Roblox says its recommendations look at engagement, retention and monetization (
 
 1. Take a safe from the yard. Rusty is free.
 2. Ride the lifts. Each floor must be unlocked.
-3. Face over the edge and drop. Luck = safe luck x (1 + fall / 60) x Lucky Minute.
+3. Face over the edge and drop. A cutscene follows the safe down and rolls through the rarities. Luck = safe luck x (1 + fall / 60) x Lucky Minute.
 4. Jump down and grab the loot. There is no fall damage.
 5. Bring it home. It pays every second.
 6. Buy floors, strength, pedestals and better safes. Rebirth for +50% income.
@@ -30,7 +30,7 @@ Side action: rob Grandpa's Garage (an NPC base, so stealing works in an empty se
 
 ## Numbers
 
-Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:38, floor 2 at 3:50, Gold Safe 6:50, floor 3 at 7:37, first rebirth 12:57, and rebirths 2 to 4 at 28, 46 and 69 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
+Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:38, floor 2 at 4:04, Gold Safe 7:02, floor 3 at 8:05, first rebirth 13:28, and rebirths 2 to 4 at 29, 49 and 72 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
 
 Safes are paid for on every drop. After the first few minutes permanent upgrades come about 3 minutes apart, so a fourth upgrade (such as + income) would help.
 
