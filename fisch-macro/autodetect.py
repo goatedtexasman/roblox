@@ -166,10 +166,11 @@ MARKER_MAX_BOX_FRAC = 0.035
 
 
 def detect_reel_at(img: np.ndarray, markers, fish_hint=DEFAULT_FISH, fish_tol: int = 18,
-                   bright_min: int = 170) -> ReelGeometry | None:
+                   bright_min: int = 170, region=None) -> ReelGeometry | None:
     """The reel UI at a place it was found before. markers: its marker boxes [lx0, lx1, rx0, rx1,
-    y0, y1] (ReelGeometry.markers, cfg.reel_markers) in img's coordinates. None unless the bar and
-    a dark track are there."""
+    y0, y1] (ReelGeometry.markers, cfg.reel_markers) in img's coordinates; region: the strip
+    [x, y, w, h] found with them (cfg.reel_region), if known. None unless the bar and a dark track
+    are there, and the bar is as high and at the same height as before."""
     if not markers or len(markers) != 6:
         return None
     lx0, lx1, rx0, rx1, my0, my1 = (int(v) for v in markers)
@@ -179,8 +180,17 @@ def detect_reel_at(img: np.ndarray, markers, fish_hint=DEFAULT_FISH, fish_tol: i
         return None
     if tr - tl + 1 < 0.15 * W:
         return None
-    return _reel_between(img, tl, tr, my0, my1, [lx0, lx1, rx0, rx1, my0, my1], fish_hint,
+    geom = _reel_between(img, tl, tr, my0, my1, [lx0, lx1, rx0, rx1, my0, my1], fish_hint,
                          fish_tol, bright_min, known_place=True)
+    if geom is not None and region is not None and len(region) == 4:
+        # The bar never moves or changes height. A caught fish held over the reel's place during
+        # SHAKE (purple, red, white stripes) passed every other test, its "bar" 10-35 px lower
+        # than the real one's 14 px strip at y 1180, 10-23 px high (2026-12-23 log).
+        ry, rh = int(region[1]), int(region[3])
+        y, h = geom.region[1], geom.region[3]
+        if abs(y - ry) > max(3, 0.25 * rh) or abs(h - rh) > max(2, 0.25 * rh):
+            return None
+    return geom
 
 
 def _reel_between(img: np.ndarray, tl: int, tr: int, my0: int, my1: int, boxes,

@@ -347,6 +347,31 @@ class TestKnownPlace(unittest.TestCase):
         full[1080 - 648:1080 - 648 + img.shape[0], 940:940 + img.shape[1]] = img
         return full
 
+    def test_reel_found_where_it_was_before_with_its_strip(self):
+        geom = autodetect.detect_reel_at(_load_rgb("red_ground_reel.png"), RED_MARKERS,
+                                         region=[1011 - 940, 1180 - 1150, 1419, 14])
+        self.assertIsNotNone(geom)
+
+    def held_fish(self, n):
+        # Half-size captures (client x 960.., y 1120.. of a 3440x1417 client) taken while 1.0.8
+        # "reeled" a caught fish held up over the reel's place, with SHAKE up.
+        import cv2
+        img = _load_rgb("fish_held_over_reel_%d.png" % n)
+        img = cv2.resize(img, (img.shape[1] * 2, img.shape[0] * 2),
+                         interpolation=cv2.INTER_NEAREST)
+        full = np.zeros((1417, 3440, 3), np.uint8)
+        full[1120:1120 + img.shape[0], 960:960 + img.shape[1]] = img
+        return full
+
+    def test_fish_held_over_the_reel_is_not_the_reel(self):
+        markers = [984, 1010, 2430, 2455, 1196, 1222]     # the user's saved place
+        region = [1011, 1180, 1419, 14]
+        for n in (1, 2, 3):
+            img = self.held_fish(n)
+            # Without the saved strip these pass (that is what 1.0.8 did).
+            self.assertIsNotNone(autodetect.detect_reel_at(img, markers), n)
+            self.assertIsNone(autodetect.detect_reel_at(img, markers, region=region), n)
+
     def test_caught_fish_is_not_the_reel(self):
         good = [984, 1009, 2430, 2455, 1218 - 648, 1242 - 648]
         bad = [946, 1024, 2430, 2455, 1158 - 648, 1291 - 648]    # boxes 1.0.6 saved there

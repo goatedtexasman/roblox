@@ -759,12 +759,22 @@ class TestAutoFindKnownPlace(ControlBase):
         img[1150:1150 + crop.shape[0], 940:940 + crop.shape[1]] = crop
         return img
 
-    def find(self, name, markers):
+    def find(self, name, markers, region=None):
         m = self.make(auto_detect=True)
         m.client = (0, 0, 3440, 1417)
         m.cfg.reel_markers = markers
+        m.cfg.reel_region = region
         frame = self.frame(name)
         return m, [m.auto_find_reel(frame) for _ in range(3)]
+
+    def test_found_where_it_was_before_with_its_strip(self):
+        m, found = self.find("red_ground_reel.png", list(self.MARKERS), [1010, 1180, 1420, 14])
+        self.assertTrue(found[-1])
+
+    def test_not_found_where_the_strip_was_elsewhere(self):
+        # The saved strip says the bar was 20 px higher: whatever is there now is not the reel.
+        _, found = self.find("red_ground_reel.png", list(self.MARKERS), [1010, 1160, 1420, 14])
+        self.assertFalse(any(found))
 
     def test_found_where_it_was_before(self):
         m, found = self.find("red_ground_reel.png", list(self.MARKERS))
