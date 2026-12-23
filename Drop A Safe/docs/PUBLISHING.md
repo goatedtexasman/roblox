@@ -32,7 +32,7 @@ Everything starts at [Creator Hub > Creations](https://create.roblox.com/dashboa
 
 ## Game passes
 
-Checked on 2026-12-23. Creating them and choosing prices is the owner's to do. The game must be published first (private is fine to try; Roblox says it has to be accessible).
+Created on 2026-12-23 at the owner's request: 2x Cash (2132437103) and VIP (2132485551) are on sale, 2x Luck (2130073267) is off sale. Managed pricing and free trials are off. The steps below are for making more.
 
 1. [Creator Hub > Creations](https://create.roblox.com/dashboard/creations) > the game > Monetization > Passes > Create pass. Pictures are in `assets/store/final`.
 
@@ -44,13 +44,12 @@ Checked on 2026-12-23. Creating them and choosing prices is the owner's to do. T
 
 2. Put each one on sale at its price. The owner approved these prices on 2026-12-23. Roblox keeps 30%.
 3. On each pass: ⋯ > Copy Asset ID. Put it in `Id` in `src/shared/Config/Passes.luau`, push, and publish. Until then the pass is hidden from players.
-   The four pets are passes too: names, suggested prices and boosts are in `docs/DESIGN.md` under Pets, and their ids go in `src/shared/Config/Pets.luau`. Upload the pet models first (`assets/pets/README.md`).
-4. **Leave 2x Luck unlisted** in Monetization > Shop. A listed pass can be bought outside the game, where nobody sees the odds and the game can't hide it from players who may not have it. The other two can be listed.
+4. **Keep 2x Luck off sale for now.** Roblox always lists passes ("Passes are always listed and cannot be removed"), so on sale it could be bought outside the game, where nobody sees the odds and the game can't hide it from players who may not have it. Its `Id` stays 0, which hides it in the live game, until the owner picks how to sell it.
 5. Prices in the game follow Creator Hub by themselves.
 
 ## The vault
 
-Eight developer products: Monetization > Developer Products > Create developer product. Prices are below; all of them together cost 343 Robux. Copy each id into `src/shared/Config/Vault.luau`. The vault stays hidden from players until all eight have one. Leave them unlisted, because they are meant to be opened in order.
+Created on 2026-12-23 and in `src/shared/Config/Vault.luau`: eight developer products, all unlisted, with managed pricing off. All of them together cost 343 Robux. The vault stays hidden from players until all eight have an id. Leave them unlisted, because they are meant to be opened in order.
 
 | Box | Name | Price | Description to paste |
 |---|---|---|---|
@@ -63,6 +62,19 @@ Eight developer products: Monetization > Developer Products > Create developer p
 | 7 | Vault Box 7 | 59 | The Lava Pan, a new look for your Frying Pan. |
 | 8 | Vault Box 8 | 79 | 2 hours of 2x cash while you play. |
 | 9 | Vault Box 9 | 99 | The Void Pan, a new look for your Frying Pan. |
+
+## The pets
+
+Four developer products, not made yet. Products instead of passes because the owner wants pets sold only inside the game, and Roblox always lists passes. Keep each one unlisted, with managed pricing off. The owner approved the prices on 2026-12-23. Put each id in `src/shared/Config/Pets.luau`; until then that pet is hidden from players.
+
+| Name | Price | Description to paste |
+|---|---|---|
+| Gym Hamster | 49 | +8 Strength for hauling safes. Yours forever. One pet follows you at a time. |
+| Getaway Raccoon | 79 | +50% speed while carrying your own loot. Yours forever. One pet follows you at a time. |
+| Guard Bulldog | 79 | Your base lock lasts 30s longer and thieves take 1.5s longer. Yours forever. One pet follows you at a time. |
+| Piggy Banker | 99 | +$40 every second. Yours forever. One pet follows you at a time. |
+
+The pet models are only in the place, in `ReplicatedStorage.PetModels`, so save the place after importing them.
 
 ## Facts for the questionnaire
 

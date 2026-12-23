@@ -1,6 +1,6 @@
 --[[
-	Pets, bought for pretend: they come out, follow, boost, and go home. Only works while the pets in
-	Config/Pets have no Id. While a "fresh" playtest runs:
+	Pets, bought for pretend: they come out, follow, boost, and go home. Purchases are only pretend in
+	"fresh" (Util/TestMode), so this skips itself in "play". While a "fresh" playtest runs:
 	  node tools/studio.js run Client tests/pets.client.lua
 ]]
 local player = game.Players.LocalPlayer
@@ -34,11 +34,11 @@ local function model(id)
 	return workspace:FindFirstChild(Config[id].Name) or workspace:FindFirstChild(id)
 end
 local function buy(id)
-	remotes.BuyPass:FireServer("Pet_" .. id)
+	remotes.BuyPet:FireServer(id)
 	return waitFor(3, function() return pet() == id end)
 end
 for _, id in Config.Order do
-	if Config[id].Id ~= 0 then return "SKIPPED: " .. id .. " is a real pass now" end
+	if Config[id].Id ~= 0 then return "SKIPPED: buying " .. id .. " would be real" end
 end
 waitFor(40, function() return player:GetAttribute("Plot") end)
 local plot = map.Plots[player:GetAttribute("Plot")]

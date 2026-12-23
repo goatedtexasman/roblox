@@ -14,12 +14,13 @@ local Debris = game:GetService("Debris")
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local TestMode = require(game:GetService("ReplicatedStorage").Shared.Util.TestMode)
 
 local Sounds = { Master = 0.3 }
 
 local group = Instance.new("SoundGroup")
 group.Name = "Effects"
-group.Volume = if game:GetService("RunService"):IsStudio() and game:GetService("ReplicatedStorage"):GetAttribute("Muted") then 0 else Sounds.Master -- muted in "studio.js fresh"
+group.Volume = if TestMode then 0 else Sounds.Master
 group.Parent = SoundService
 Sounds.Group = group
 

@@ -23,7 +23,7 @@ local busy = 0 -- loads and saves in progress; the server stays open until they 
 local closing = false
 local store
 
-local MIRRORED = { "Cash", "Rebirths", "Vault", "CashBoost", "Pan", "PlusDay", "PetChoice", table.unpack(Upgrades.Order) }
+local MIRRORED = { "Cash", "Rebirths", "Vault", "CashBoost", "Pan", "PlusDay", "PetChoice", "Pet_Hamster", "Pet_Raccoon", "Pet_Bulldog", "Pet_Pig", table.unpack(Upgrades.Order) }
 local LOCK_SECONDS = Game.AutosaveSeconds * 2 + 30 -- every autosave refreshes the lock
 local LOCK_WAIT = 30 -- how long a joining player waits for their last server
 
@@ -33,6 +33,7 @@ local function newData()
 		BestCash = 0, -- the most ever held at once, for the leaderboard
 		Loot = {}, -- [slot number as string] = loot id
 		PetChoice = "", -- the pet they want out, a key of Config/Pets
+		Pet_Hamster = false, Pet_Raccoon = false, Pet_Bulldog = false, Pet_Pig = false, -- bought? PetService
 		Vault = 0, CashBoost = 0, Pan = "", -- VaultService
 		PlusDay = 0, -- PlusService
 		Receipts = {}, -- Robux purchases already given, ProductService

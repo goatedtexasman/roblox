@@ -7,9 +7,9 @@
 	Creator Store under Audio > Music.
 ]]
 local ContentProvider = game:GetService("ContentProvider")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local TestMode = require(game:GetService("ReplicatedStorage").Shared.Util.TestMode)
 
 local MusicController = {
 	Master = 0.004, -- about a third as loud as a typical sound effect
@@ -28,7 +28,7 @@ local GAP = 4 -- seconds of quiet between tracks
 function MusicController.Start()
 	local group = Instance.new("SoundGroup")
 	group.Name = "Music"
-	group.Volume = if game:GetService("RunService"):IsStudio() and ReplicatedStorage:GetAttribute("Muted") then 0 else 1 -- muted in "studio.js fresh"
+	group.Volume = if TestMode then 0 else 1
 	group.Parent = SoundService
 
 	local sound = Instance.new("Sound")

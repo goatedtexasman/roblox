@@ -39,7 +39,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 |---|---|
 | DataService | Load, save, the only place player values change |
 | PassService | Game passes: asks Roblox who owns what, opens the purchase window |
-| PetService | Which owned pet follows each player |
+| PetService | Selling pets, and which one follows each player |
 | ProductService | Developer products: the one receipt handler |
 | PlusService | Roblox Plus perks: daily safe, gold name |
 | VaultService | Opening vault boxes, timed 2x cash, chosen pan |
@@ -75,7 +75,7 @@ After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/
 
 ## Pets
 
-Four pets, each a game pass with one boost, all in `Config/Pets`. One follows at a time. `Util/Pets.Boost(player, name)` gives the boost on either side. `PetController` draws the hopping, `Shop/PetsPage` sells them, and the models are in `assets/pets`. Boosts are fixed amounts so they fade as a player grows: check with `node tools/simulate.js --pets`, and in a playtest with `tests/pets.client.lua`.
+Four pets, each bought once with Robux and giving one boost, all in `Config/Pets`. They are developer products, so `PetService` saves who owns them. One follows at a time. `Util/Pets.Boost(player, name)` gives the boost on either side. `PetController` draws the hopping, `Shop/PetsPage` sells them, and the models are in `assets/pets`. Boosts are fixed amounts so they fade as a player grows: check with `node tools/simulate.js --pets`, and in a playtest with `tests/pets.client.lua` and `tests/petsave.server.lua`.
 
 ## Game passes
 
@@ -117,6 +117,6 @@ Soft, bright cartoon daylight: blue shadows that are never black, strong colours
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/wreck.client.lua` (aiming at props and what they pay), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent, and buys everything for pretend. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/wreck.client.lua` (aiming at props and what they pay), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

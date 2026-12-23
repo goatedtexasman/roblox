@@ -16,4 +16,4 @@ From this folder:
 
 ## Into Roblox
 
-The owner approved one upload on 2026-12-23. Until it is done the game draws a round stand-in (`Models.Pet`). Uploads are permanent, so ask the owner first. Then, from `assets/loot`, `node import.js upload pets` and `node import.js build pets` make `ReplicatedStorage.PetModels.<Id>`. Studio must allow this folder's `models` under MCP Permissions > Local file access.
+The owner approved one upload on 2026-12-23. It is done: the id is in `roblox.json`. Without `PetModels` the game draws a round stand-in (`Models.Pet`). Another upload is permanent and separate, so ask the owner first. Then, from `assets/loot`, `node import.js upload pets` and `node import.js build pets` make `ReplicatedStorage.PetModels.<Id>`. Studio must allow this folder's `models` under MCP Permissions > Local file access.

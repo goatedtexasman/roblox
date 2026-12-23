@@ -65,7 +65,9 @@ Permanent passes, not timed boosts: one price, nothing to run out, and no pressu
 
 For new players who want a shorter grind. Known pets, never random ones, and one out at a time. All boosts are fixed amounts, so they shrink next to what a player earns. None adds luck, hands out cash at once, or helps against other players.
 
-| Pet | Suggested price | Gives |
+Developer products, bought once and saved with the player. Paying again for one you own gives 30 minutes of 2x cash.
+
+| Pet | Price | Gives |
 |---|---|---|
 | Gym Hamster | 49 | 8 free Strength levels, under the normal maximum |
 | Getaway Raccoon | 79 | Carry your own loot at 130% of walking speed instead of 80%. Not stolen loot |

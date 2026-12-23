@@ -7,7 +7,7 @@ local PassPrice = {}
 local ROBUX = utf8.char(0xE002)
 local known = {} -- [Roblox id] = Robux
 
--- item is a row of Config/Passes or a box of Config/Vault. May wait. "BUY" if Roblox does not
+-- item is a row of Config/Passes or Config/Pets, or a box of Config/Vault. May wait. "BUY" if Roblox does not
 -- answer; asking again tries again.
 function PassPrice.Of(item, infoType)
 	if item.Id == 0 then
