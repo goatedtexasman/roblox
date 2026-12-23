@@ -41,6 +41,16 @@ function PetsPage.New(parent)
 
 	local page = { Frame = frame }
 
+	-- Hidden until at least one pet is for sale
+	function page.Ready()
+		for _, id in Config.Order do
+			if state(id) then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- Two by two, the pet on the left of its card
 	function page.Layout(small)
 		grid.CellPadding = UDim2.fromOffset(8, 8)

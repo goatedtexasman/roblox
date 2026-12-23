@@ -121,7 +121,7 @@ for s, flop in ((-1, 0.1), (1, 1.0)):
             v.co.z -= flop * 0.62 * t * t
 
 # Coin slot and the coin that never went in
-i.box((1.5, 0.5, 0.3), (0, 0.82, 2.32), "rose", rot=(-6, 0, 12), bevel=0.1, segments=1)
+i.box((1.5, 0.5, 0.52), (0, 0.82, 2.21), "rose", rot=(-6, 0, 12), bevel=0.1, segments=1)
 i.box((1.22, 0.24, 0.3), (0, 0.82, 2.3), "plum", rot=(-6, 0, 12), bevel=0.03, segments=1)
 R = (90 - 6, 0, 12)
 i.cyl(0.74, 0.22, (0, 0.84, 3.0), "gold", rot=R, sides=17, bevel=0.05, segments=1)
@@ -131,8 +131,8 @@ i.plate(star, 0.38, (0, 0.84, 3.0), "palegold", rot=(-6, 0, 12), bevel=0)
 
 # Curly tail
 P = [(0, 1.45, 1.42), (0, 1.68, 1.45)]
-P += [(0.24 * math.sin(a), 1.76 + 0.04 * k, 1.68 - 0.24 * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 406, 45))]
-i.tube(P, [0.14] * (len(P) - 3) + [0.13, 0.11, 0.06], color="rose", sides=5, steps=1, smooth=80)
+P += [((0.29 - 0.024 * k) * math.sin(a), 1.76 + 0.03 * k, 1.72 - (0.29 - 0.024 * k) * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 451, 50))]
+i.tube(P, [0.13] * (len(P) - 4) + [0.12, 0.11, 0.09, 0.05], color="rose", sides=5, steps=1, smooth=80)
 
 # Cracked rump, patched with a plaster
 crack = [(-0.62, 0, 0.02), (-0.45, 0.06, 0.16), (-0.25, -0.1, 0.02), (0, 0.02, 0.16), (0.25, -0.12, 0), (0.45, 0.02, 0.14), (0.66, -0.06, -0.04)]

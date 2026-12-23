@@ -44,6 +44,7 @@ Checked on 2026-12-23. Creating them and choosing prices is the owner's to do. T
 
 2. Put each one on sale at its price. The prices are guesses: guides put 2x passes at about 100 to 250. Roblox keeps 30%.
 3. On each pass: ⋯ > Copy Asset ID. Put it in `Id` in `src/shared/Config/Passes.luau`, push, and publish. Until then the pass is hidden from players.
+   The four pets are passes too: names, suggested prices and boosts are in `docs/DESIGN.md` under Pets, and their ids go in `src/shared/Config/Pets.luau`. Upload the pet models first (`assets/pets/README.md`).
 4. **Leave 2x Luck unlisted** in Monetization > Shop. A listed pass can be bought outside the game, where nobody sees the odds and the game can't hide it from players who may not have it. The other two can be listed.
 5. Prices in the game follow Creator Hub by themselves.
 

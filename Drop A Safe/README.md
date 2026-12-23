@@ -18,7 +18,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 
 | Folder | What is in it |
 |---|---|
-| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `Passes` (game passes), `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Game` (everything else). Balance changes only touch this folder. |
+| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `Passes` (game passes), `Pets`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Game` (everything else). Balance changes only touch this folder. |
 | `src/shared/Util` | Luck rolls and odds, who has which game pass, safe and loot models and their tags, the two fonts, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
@@ -39,6 +39,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 |---|---|
 | DataService | Load, save, the only place player values change |
 | PassService | Game passes: asks Roblox who owns what, opens the purchase window |
+| PetService | Which owned pet follows each player |
 | CarryService | The safe or loot over a player's head |
 | SafeService | Buying, dropping, falling, smashing |
 | LootService | Loot on the ground and who may grab it |
@@ -61,6 +62,10 @@ Menus are built like the signs and safes on the map, not like a stock Roblox men
 - Two pieces of code read toast text: `AlertController` ("... is stealing your ...!") and `HudController` ("LUCKY MINUTE!" at the start). Don't reword those starts.
 
 After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/agents`) to roast them.
+
+## Pets
+
+Four pets, each a game pass with one boost, all in `Config/Pets`. One follows at a time. `Util/Pets.Boost(player, name)` gives the boost on either side. `PetController` draws the hopping, `Shop/PetsPage` sells them, and the models are in `assets/pets`. Boosts are fixed amounts so they fade as a player grows: check with `node tools/simulate.js --pets`, and in a playtest with `tests/pets.client.lua`.
 
 ## Game passes
 

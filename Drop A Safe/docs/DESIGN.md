@@ -44,6 +44,19 @@ Safes are paid for on every drop. After the first few minutes permanent upgrades
 
 Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 12:57 without passes (unchanged), 9:29 with cash, 10:34 with luck, 7:46 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
 
+## Pets
+
+For new players who want a shorter grind. Known pets, never random ones, and one out at a time. All boosts are fixed amounts, so they shrink next to what a player earns. None adds luck, hands out cash at once, or helps against other players.
+
+| Pet | Suggested price | Gives |
+|---|---|---|
+| Gym Hamster | 49 | 8 free Strength levels, under the normal maximum |
+| Getaway Raccoon | 79 | Carry your own loot at 130% of walking speed instead of 80%. Not stolen loot |
+| Guard Bulldog | 79 | Base lock 75 s instead of 45, thieves hold 4 s instead of 2.5 |
+| Piggy Banker | 99 | $40 a second, not multiplied by rebirths or passes |
+
+Simulated with the pig from the first second: Gold Safe at 4:31 instead of 6:50, first rebirth 11:20 instead of 12:57 (12% sooner), sixth rebirth 5% sooner. The hamster and raccoon save 4% or less overall; you feel them in how fast you move. The simulator has no thieves, so the bulldog is untested.
+
 ## Not done yet, in suggested order
 
 1. Play with real people over the internet. Two simulated players already pass every stealing, pan, flattening, lock and race check (`node tools/studio.js two`), but without real lag.
