@@ -336,6 +336,31 @@ class TestKnownPlace(unittest.TestCase):
         self.assertIsNotNone(again)
         self.assertEqual(again.region, geom.region)
 
+    def caught_fish(self, n):
+        # Half-size captures (client x 940.., y 1080.. of a 3440x1440 client) taken while 1.0.6
+        # "reeled" a caught fish's model shown over the reel's place, with SHAKE up.
+        import cv2
+        img = _load_rgb("caught_fish_over_reel_%d.png" % n)
+        img = cv2.resize(img, (img.shape[1] * 2, img.shape[0] * 2),
+                         interpolation=cv2.INTER_NEAREST)
+        full = np.zeros((1440 - 648, 3440, 3), np.uint8)     # bottom of the client (y 648..)
+        full[1080 - 648:1080 - 648 + img.shape[0], 940:940 + img.shape[1]] = img
+        return full
+
+    def test_caught_fish_is_not_the_reel(self):
+        good = [984, 1009, 2430, 2455, 1218 - 648, 1242 - 648]
+        bad = [946, 1024, 2430, 2455, 1158 - 648, 1291 - 648]    # boxes 1.0.6 saved there
+        for n in (1, 2, 3):
+            img = self.caught_fish(n)
+            self.assertIsNone(autodetect.detect_reel_ui(img, y0=0), n)
+            for m in (good, bad):
+                self.assertIsNone(autodetect.detect_reel_at(img, m), (n, m))
+
+    def test_bad_saved_fish_colour_heals(self):
+        img, info = make_frame()
+        geom = autodetect.detect_reel_ui(img, fish_hint=(132, 133, 135))
+        self.assertEqual(geom.fish_color, list(FISH))
+
     def test_known_place_bad_boxes(self):
         img, _ = make_frame()
         for m in (None, [], [1, 2, 3], [10, 20, 15, 30, 5, 9], [0, 5, 10, 5000, 5, 9],

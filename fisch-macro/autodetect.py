@@ -161,6 +161,8 @@ def detect_reel_ui(img: np.ndarray, y0: int | None = None,
 # vouch for it the track must be really dark: red-brown ground passes the usual < 110 test (73% of
 # a row of it, measured), the reel's track is mostly < 40.
 KNOWN_PLACE_DARK = 70
+BAR_MIN_HEIGHT_FRAC = 0.035
+MARKER_MAX_BOX_FRAC = 0.035
 
 
 def detect_reel_at(img: np.ndarray, markers, fish_hint=DEFAULT_FISH, fish_tol: int = 18,
@@ -249,6 +251,17 @@ def _reel_between(img: np.ndarray, tl: int, tr: int, my0: int, my1: int, boxes,
     bh = bot - top + 1
     if bh < 6 or bh > 0.25 * tw:
         return None
+    # The bar is ~5% of the track wide in height at every window size (72 of 1420 px, 37 of 711).
+    # A caught fish's model shown over the reel's place (bright stripes on dark ground) passed
+    # every other test, at 1-3%.
+    if bh < BAR_MIN_HEIGHT_FRAC * tw:
+        return None
+    # Marker boxes are ~1.8% of the track in size (25 of 1420, 13 of 711). Boxes grown over
+    # red-brown ground, which is nearly the markers' colour, came out 6-9%.
+    if boxes and len(boxes) == 6:
+        bw = max(boxes[1] - boxes[0], boxes[3] - boxes[2]) + 1
+        if max(bw, boxes[5] - boxes[4] + 1) > MARKER_MAX_BOX_FRAC * tw:
+            return None
 
     # Strip through the upper part of the bar: clear of the arrow icons in the middle and the
     # progress bar below, but still crossed by the fish line (which spans the whole bar height).
@@ -260,6 +273,12 @@ def _reel_between(img: np.ndarray, tl: int, tr: int, my0: int, my1: int, boxes,
     notes: list[str] = []
     fish = list(fish_hint)
     fish_found = bool(color_mask(strip, fish, fish_tol).any())
+    if not fish_found and tuple(fish) != DEFAULT_FISH and color_mask(strip, DEFAULT_FISH,
+                                                                      fish_tol).any():
+        # A saved colour from an earlier guess (1.0.6 once took the arrow icons' grey) that isn't
+        # here, while the usual fish line is: go back to the usual colour.
+        fish, fish_found = list(DEFAULT_FISH), True
+        notes.append("saved fish colour not seen; back to the usual one")
     if not fish_found:
         guess = _guess_fish_color(strip, bar)
         if guess is not None:
