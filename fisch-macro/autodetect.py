@@ -272,13 +272,12 @@ def _reel_between(img: np.ndarray, tl: int, tr: int, my0: int, my1: int, boxes,
 
     notes: list[str] = []
     fish = list(fish_hint)
+    if tuple(fish) != DEFAULT_FISH and _has_line(strip, DEFAULT_FISH, fish_tol, edge):
+        # The usual fish line is right here, so a different saved colour is a stale guess: 1.0.6
+        # saved the bar's grey arrow icons (which also show in the strip) and then followed them.
+        fish = list(DEFAULT_FISH)
+        notes.append("usual fish line seen; saved fish colour replaced")
     fish_found = bool(color_mask(strip, fish, fish_tol).any())
-    if not fish_found and tuple(fish) != DEFAULT_FISH and color_mask(strip, DEFAULT_FISH,
-                                                                      fish_tol).any():
-        # A saved colour from an earlier guess (1.0.6 once took the arrow icons' grey) that isn't
-        # here, while the usual fish line is: go back to the usual colour.
-        fish, fish_found = list(DEFAULT_FISH), True
-        notes.append("saved fish colour not seen; back to the usual one")
     if not fish_found:
         guess = _guess_fish_color(strip, bar)
         if guess is not None:
@@ -288,6 +287,19 @@ def _reel_between(img: np.ndarray, tl: int, tr: int, my0: int, my1: int, boxes,
             notes.append("fish line not visible in this frame; using the default fish colour")
     return ReelGeometry(region, bar, fish, (int(tl), int(tr)), (int(top), int(bot)),
                         fish_found, notes, list(boxes))
+
+
+ARROW_GREY = (133, 134, 136)      # the grey arrow icons drawn in the bar's middle rows
+
+
+def _has_line(strip: np.ndarray, rgb, tol: int, edge: int) -> bool:
+    """A fish line of colour rgb: a run of columns, clear of the end zones, each of that colour in
+    at least 70% of the strip's rows."""
+    h, w = strip.shape[:2]
+    cols = color_mask(strip, rgb, tol).sum(axis=0) >= max(1, int(np.ceil(0.7 * h)))
+    cols[:edge] = False
+    cols[w - edge:] = False
+    return bool(cols.any())
 
 
 def _guess_fish_color(strip: np.ndarray, bar) -> list[int] | None:
@@ -300,6 +312,8 @@ def _guess_fish_color(strip: np.ndarray, bar) -> list[int] | None:
     for v, c in zip(vals.tolist(), counts.tolist()):
         if c < 2 * h:
             continue
+        if max(abs(x - y) for x, y in zip(_unpack(v), ARROW_GREY)) <= 16:
+            continue                     # the bar's arrow icons, never the fish
         full = (packed == v).all(axis=0)
         n = int(full.sum())
         if 2 <= n <= max(3, int(0.05 * w)):
