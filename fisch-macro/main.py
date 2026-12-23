@@ -197,9 +197,18 @@ class Macro:
             img = frame[y_off:]
         else:
             img = self.grabber.grab((cl, ct + y_off, cw, ch - y_off))
-        geom = self.finder.update(autodetect.detect_reel_ui(
-            img, y0=0, fish_hint=self.cfg.fish_color, fish_tol=self.cfg.fish_tol,
-            bright_min=self.cfg.bar_min_bright))
+        cfg = self.cfg
+        found = autodetect.detect_reel_ui(img, y0=0, fish_hint=cfg.fish_color,
+                                          fish_tol=cfg.fish_tol, bright_min=cfg.bar_min_bright)
+        if found is None and cfg.reel_markers:
+            # The markers can blend into red-brown ground: look where the reel was last time.
+            known = list(cfg.reel_markers)
+            known[4] -= y_off
+            known[5] -= y_off
+            found = autodetect.detect_reel_at(img, known, fish_hint=cfg.fish_color,
+                                              fish_tol=cfg.fish_tol,
+                                              bright_min=cfg.bar_min_bright)
+        geom = self.finder.update(found)
         if geom is None:
             return False
         self.finder.reset()

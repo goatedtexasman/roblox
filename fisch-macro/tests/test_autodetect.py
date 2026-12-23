@@ -297,5 +297,51 @@ class TestAutodetect(unittest.TestCase):
               % (geom.region, geom.markers, st.fish_x, st.bar_left, st.bar_right))
 
 
+def _load_rgb(name):
+    import cv2
+    data = np.fromfile(os.path.join(HERE, "tests", "data", name), np.uint8)
+    return cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+
+
+# tests/data/red_ground_*.png: client x 940.., y 1150.. of a 3440x1417 client standing on red-brown
+# ground (Luminescent Oath). The macro had found the reel there before at these marker boxes.
+RED_MARKERS = [984 - 940, 1009 - 940, 2430 - 940, 2455 - 940, 1197 - 1150, 1221 - 1150]
+
+
+class TestKnownPlace(unittest.TestCase):
+    def test_reel_found_where_it_was_before(self):
+        geom = autodetect.detect_reel_at(_load_rgb("red_ground_reel.png"), RED_MARKERS)
+        self.assertIsNotNone(geom)
+        x, y, w, h = geom.region
+        self.assertEqual((x, w, h), (1010 - 940, 1420, 14))
+        self.assertLessEqual(abs(y - (1180 - 1150)), 3)     # bar height read off red ground
+        self.assertEqual(geom.markers, RED_MARKERS)
+        self.assertEqual(geom.bar_color, [241, 241, 241])
+
+    def test_no_reel_on_red_ground(self):
+        self.assertIsNone(autodetect.detect_reel_at(_load_rgb("red_ground_no_reel.png"),
+                                                    RED_MARKERS))
+
+    def test_known_place_needs_a_really_dark_track(self):
+        # A white bar on plain pinkish ground (brightest channel ~120-200, not a dark track).
+        img, info = make_frame(ui=False)
+        lx0 = 400
+        img[690:710, 500:700] = BAR
+        self.assertIsNone(autodetect.detect_reel_at(img, [lx0, lx0 + 9, 800, 809, 695, 705]))
+
+    def test_known_place_synthetic(self):
+        img, info = make_frame()
+        geom = autodetect.detect_reel_ui(img)
+        again = autodetect.detect_reel_at(img, geom.markers)
+        self.assertIsNotNone(again)
+        self.assertEqual(again.region, geom.region)
+
+    def test_known_place_bad_boxes(self):
+        img, _ = make_frame()
+        for m in (None, [], [1, 2, 3], [10, 20, 15, 30, 5, 9], [0, 5, 10, 5000, 5, 9],
+                  [0, 5, 100, 110, 5, 5000]):
+            self.assertIsNone(autodetect.detect_reel_at(img, m))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
