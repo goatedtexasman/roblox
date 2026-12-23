@@ -27,6 +27,19 @@ local ORDERS = {
 		connection:Disconnect()
 		prompt:InputHoldEnd()
 	end,
+	hold = function(prompt, seconds) -- let go after this long
+		prompt:InputHoldBegin()
+		task.wait(seconds)
+		prompt:InputHoldEnd()
+	end,
+	seconds = function(prompt) return prompt.HoldDuration end,
+	pet = function(id) -- buys it if needed; "" sends it home
+		if id ~= "" and player:GetAttribute("Pet_" .. id) ~= true then
+			remotes.BuyPet:FireServer(id)
+		else
+			remotes.ChoosePet:FireServer(id)
+		end
+	end,
 	force = function(prompt) -- like a cheater, who can switch on a prompt that isn't for them
 		prompt.Enabled = true
 		prompt:InputHoldBegin()

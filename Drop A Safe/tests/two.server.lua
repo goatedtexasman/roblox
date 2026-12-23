@@ -1,5 +1,5 @@
 --[[
-	Two real clients against one server: stealing, the pan, flattening, locks and whose loot it is.
+	Two real clients against one server: stealing, the pan, flattening, locks, the Guard Bulldog and whose loot it is.
 	    node tools/studio.js two
 	Opens two extra Studio windows for about a minute and prints one PASS / FAIL line per step.
 ]]
@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local StudioTestService = game:GetService("StudioTestService")
 local Players = game:GetService("Players")
+local Game = require(ReplicatedStorage.Shared.Config.Game)
+local Pets = require(ReplicatedStorage.Shared.Config.Pets)
 local remote = Instance.new("RemoteFunction")
 remote.Name = "TwoPlayerTest"
 local readyEvent = Instance.new("RemoteEvent")
@@ -122,6 +124,35 @@ local function run()
 	goHome(b)
 	check("B keeps it", waitFor(3, function() return holding(b) == nil and #shown(b) == before + 1 and #shown(a) == 1 end), #shown(a) .. " " .. #shown(b))
 	check("A is told", heard(a, "got away with your"))
+
+	-- A's Guard Bulldog: B has to hold twice as long
+	local plain = Game.StealHoldSeconds
+	local slow = plain * (1 + Pets.Bulldog.Boost.StealTime)
+	local guarded = shown(a)[1].PrimaryPart.StealPrompt
+	ask(a, "pet", "Bulldog")
+	check("A gets the bulldog", waitFor(3, function() return a:GetAttribute("Pet") == "Bulldog" end), a:GetAttribute("Pet"))
+	check("B sees the longer hold", waitFor(3, function() return math.abs(ask(b, "seconds", guarded) - slow) < 0.01 end), ask(b, "seconds", guarded))
+	local place = guarded.Parent.Position
+	go(b, place + V(0, 1, 5), place)
+	ask(b, "hold", guarded, plain + 1)
+	task.wait(0.5)
+	check("the usual hold is not enough", holding(b) == nil and #shown(a) == 1, holding(b))
+	local began = os.clock()
+	ask(b, "use", guarded)
+	local took = waitFor(2, function() return holding(b) == "Loot" end) and os.clock() - began
+	check("the full hold still steals", took and took > slow - 0.5, took and string.format("%.1f s, usually %.1f", took, plain))
+	if took then
+		local thief = b.Character:GetPivot().Position
+		go(a, thief + V(5, 0, 0), thief)
+		ask(a, "swing")
+		check("A hits B and gets it back", waitFor(3, function() return holding(b) == nil and #shown(a) == 1 end), #shown(a))
+		task.wait(3)
+	end
+	ask(a, "pet", "") -- or the lock below lasts twice as long too
+	check("without the bulldog it is quick again", waitFor(3, function()
+		local loot = shown(a)[1]
+		return loot and math.abs(ask(b, "seconds", loot.PrimaryPart.StealPrompt) - plain) < 0.01
+	end))
 
 	-- Locked base
 	go(a, home[a].LockPad.Position + V(0, 3, 0))
