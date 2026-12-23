@@ -11,7 +11,7 @@ import kit
 loot = kit.loot
 
 source = open(os.path.join(HERE, "../../src/shared/Config/Pets.luau"), encoding="utf8").read()
-rows = re.findall(r'Id = "(\w+)", Name = "([^"]+)"', source)
+rows = re.findall(r'(\w+) = \{ Id = \d+, Name = "([^"]+)"', source)
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 loot.material("body")
 pets, info = {}, {}

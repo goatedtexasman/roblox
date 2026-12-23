@@ -7,6 +7,7 @@
 	  node tools/simulate.js --config <folder>   use another copy of Config (to compare)
 	  node tools/simulate.js --players 1000
 	  node tools/simulate.js --pets              how much each pet in Config/Pets helps, and nothing else
+	  node tools/simulate.js --quick --cash 2 --luck 2   everyone owns those passes
 
 	What the player does is in "Player choices"; what I guessed about people is in GUESS.
 */
@@ -18,6 +19,7 @@ const arg = (name, fallback) => {
 	return at < 0 ? fallback : process.argv[at + 1];
 };
 const PLAYERS = Number(arg('players', 600));
+const PASS = { Cash: Number(arg('cash', 1)), Luck: Number(arg('luck', 1)) }; // Config/Passes multipliers
 const CONFIG = arg('config', path.join(__dirname, '..', 'src', 'shared', 'Config'));
 
 // ---------------------------------------------------------------- Guesses that are not in Config
@@ -88,7 +90,7 @@ function load() {
 	const S = [...safes.matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Cost: field(m[0], 'Cost'), Luck: field(m[0], 'Luck') }));
 	if (!S.length || !rarities.length || rarities.some((r) => !items.some((i) => i.Rarity === r.Id))) throw new Error('Every rarity needs an item');
 	const boost = (row, key) => (new RegExp('\\b' + key + '\\s*=').test(row) ? field(row, key) : 0);
-	const pets = [...read('Pets').matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Strength: boost(m[0], 'Strength'), Income: boost(m[0], 'Income'), LootSpeed: boost(m[0], 'LootSpeed') }));
+	const pets = [...read('Pets').matchAll(/(\w+) = (\{ Id = [^\n]*)/g)].map((m) => ({ Id: m[1], Strength: boost(m[2], 'Strength'), Income: boost(m[2], 'Income'), LootSpeed: boost(m[2], 'LootSpeed') }));
 	return { G, S, T, U, W, rarities, items, pets };
 }
 const { G, S, T, U, W, rarities, items, pets } = load();
@@ -159,7 +161,7 @@ function trip(plot, strength, floor, pet) {
 // Every safe from every floor, remembering outlooks already worked out
 const drops = T.Heights.map((height) => S.map((safe) => {
 	const known = new Map();
-	const luck = safe.Luck * forFall(height);
+	const luck = safe.Luck * forFall(height) * PASS.Luck;
 	return { safe, luck, outlook: (worst) => {
 		let o = known.get(worst);
 		if (!o) known.set(worst, o = outlook(luck, worst));
@@ -203,13 +205,13 @@ function play(seed, opts) {
 	const reset = () => { level = { Lift: U.Lift.Start, Strength: U.Strength.Start, Slots: U.Slots.Start }; shelf = []; cash = 0; };
 	reset();
 
-	const bonus = () => 1 + rebirths * U.Rebirth.IncomeBonus;
+	const bonus = () => (1 + rebirths * U.Rebirth.IncomeBonus) * PASS.Cash;
 	const income = () => shelf.reduce((a, b) => a + b, 0) * bonus() + pet.Income;
 	const wait = (seconds) => { cash += income() * seconds; now += seconds; };
 	const luckNow = () => ((now + lucky) % (G.LuckyEvery + G.LuckySeconds) >= G.LuckyEvery ? G.LuckyMultiplier : 1);
 	const worst = () => (shelf.length < level.Slots ? 0 : shelf[shelf.length - 1]);
 	const keep = (item) => { // sell the worst one if it is full, like walking in with a full base
-		if (shelf.length >= level.Slots) cash += shelf.pop() * G.SellSeconds;
+		if (shelf.length >= level.Slots) cash += shelf.pop() * G.SellSeconds * PASS.Cash;
 		shelf.push(item);
 		shelf.sort((a, b) => b - a);
 	};
@@ -230,7 +232,7 @@ function play(seed, opts) {
 				if (safe.Cost > budget || ban[safe.Id]) continue;
 				const { gain, keep: kept } = look(bar);
 				const seconds = t.fixed + clumsy * (t.up + t.toLoot + kept * (t.fromHome + t.back) + (1 - kept) * t.again);
-				const earned = eager * gain * bonus() * ahead / 2 + kept * bar * G.SellSeconds + GUESS.PropsPerSmash * G.PropCash * luck;
+				const earned = eager * gain * bonus() * ahead / 2 + (kept * bar * G.SellSeconds + GUESS.PropsPerSmash * G.PropCash * luck) * PASS.Cash;
 				const value = (earned - safe.Cost) / seconds;
 				if (value > best.value) best = { value, safe, floor, luck, ratio: safe.Cost ? earned / safe.Cost : Infinity };
 			}
@@ -313,7 +315,7 @@ function play(seed, opts) {
 		wait(t.fixed + clumsy * ((log.away ? t.again : t.fromHome) + t.up));
 		mark('smash');
 		const luck = drop.luck * luckNow();
-		cash += Math.floor(rng() * 2 * GUESS.PropsPerSmash + 0.5) * Math.floor(G.PropCash * luck);
+		cash += Math.floor(rng() * 2 * GUESS.PropsPerSmash + 0.5) * Math.floor(G.PropCash * luck * PASS.Cash);
 		let item = roll(luck, rng);
 		wait(clumsy * t.toLoot);
 

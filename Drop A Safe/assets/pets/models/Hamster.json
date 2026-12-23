@@ -1,0 +1,20 @@
+{
+ "id": "Hamster",
+ "size": [
+  3.0,
+  1.87,
+  2.54
+ ],
+ "meshes": [
+  {
+   "name": "Hamster",
+   "kind": "body",
+   "color": null,
+   "triangles": 2126
+  }
+ ],
+ "triangles": 2126,
+ "problems": [
+  "2126 triangles, limit 2000"
+ ]
+}

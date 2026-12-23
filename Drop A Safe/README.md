@@ -18,12 +18,13 @@ Saving only works once the place is published and Game Settings > Security > Ena
 
 | Folder | What is in it |
 |---|---|
-| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Game` (everything else). Balance changes only touch this folder. |
-| `src/shared/Util` | Luck rolls, safe and loot models and their tags, the two fonts, number formatting |
+| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `Passes` (game passes), `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Game` (everything else). Balance changes only touch this folder. |
+| `src/shared/Util` | Luck rolls and odds, who has which game pass, safe and loot models and their tags, the two fonts, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
 | `src/server/Services` | One file per system (below) |
 | `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects. `AnimationController` moves arms and bodies in code, with no uploaded animations |
+| `src/client/Shop` | The PASSES tab of the shop board: cards, prices, 3D pictures, and the odds page Roblox requires for selling luck |
 | `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `Layout` (phone or desktop) |
 | `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of every effect; music has its own in `Controllers/MusicController.luau`) |
 | `tests` | Scripts that play the game inside a running playtest |
@@ -37,6 +38,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | Service | Does |
 |---|---|
 | DataService | Load, save, the only place player values change |
+| PassService | Game passes: asks Roblox who owns what, opens the purchase window |
 | CarryService | The safe or loot over a player's head |
 | SafeService | Buying, dropping, falling, smashing |
 | LootService | Loot on the ground and who may grab it |
@@ -60,6 +62,15 @@ Menus are built like the signs and safes on the map, not like a stock Roblox men
 
 After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/agents`) to roast them.
 
+## Game passes
+
+2x Cash, 2x Luck and VIP, all in `Config/Passes`. A pass with `Id = 0` is hidden in the live game and free to "buy" in Studio. How to create them is in [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
+- Read them with `Util/Passes` (`Has`, `Multiplier`), on either side. Never save who owns one: free trials and refunds end.
+- Anything that uses or shows luck multiplies by `Luck.Boosts(player)`, which covers Lucky Minute and the pass.
+- `Luck.Chances` must match `Luck.Roll`, because the odds page shows it to people paying. `tests/passes.client.lua` checks.
+- 2x Luck counts as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items): sold only from the odds page, and hidden and switched off for players Roblox says can't have those. A new thing that changes luck must be added to that page.
+
 ## How the light should look
 
 Soft, bright cartoon daylight: blue shadows that are never black, strong colours, very little bloom. All numbers are in `Config/Lighting`.
@@ -72,6 +83,6 @@ Soft, bright cartoon daylight: blue shadows that are never black, strong colours
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

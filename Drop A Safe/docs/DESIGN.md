@@ -34,6 +34,16 @@ Tuned with `node tools/simulate.js`, which reads the Config files and plays hund
 
 Safes are paid for on every drop. After the first few minutes permanent upgrades come about 3 minutes apart, so a fourth upgrade (such as + income) would help.
 
+## Game passes
+
+| Pass | Gives | Why it is fair |
+|---|---|---|
+| 2x Cash | Double income, sales and wreckage cash | Faster, not stronger. Loot can still be robbed. |
+| 2x Luck | Double luck on every safe you drop | Every item can still drop for everyone. Airdrops ignore it. |
+| VIP | Gold pan and base sign, [VIP] in chat, 2x cash while away | Looks, plus something that only counts when not playing |
+
+Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 12:57 without passes (unchanged), 9:29 with cash, 10:34 with luck, 7:46 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
+
 ## Not done yet, in suggested order
 
 1. Test with 2+ players (Studio: Test tab, server with 2 players): stealing from a person, Frying Pan hits, flattening, two people racing for loot.
@@ -41,5 +51,5 @@ Safes are paid for on every drop. After the first few minutes permanent upgrades
 3. Try the new map on a phone. Loot, safes and the map are all Blender models now, and the map draws about twice as many calls as the old one (60 fps on a PC). The menus were checked on simulated iPhones and an iPad, but speed and touch need a real phone.
 4. Publish privately with max players set to 6 (there are 6 player bases), then test saving and quick rejoins. Saving and the leaderboard survive a rejoin in Studio; two servers fighting over one save is untested.
 5. Collection book and mutations (gold, rainbow) for long-term goals.
-6. Game passes and codes.
+6. Codes. The game passes are built and wait for their ids (`docs/PUBLISHING.md`).
 7. Icon and thumbnails are made (`assets/store`) but not uploaded. `docs/PUBLISHING.md` has the steps to go public.

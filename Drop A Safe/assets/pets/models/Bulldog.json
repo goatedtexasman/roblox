@@ -1,0 +1,20 @@
+{
+ "id": "Bulldog",
+ "size": [
+  2.23,
+  2.73,
+  3.0
+ ],
+ "meshes": [
+  {
+   "name": "Bulldog",
+   "kind": "body",
+   "color": null,
+   "triangles": 2255
+  }
+ ],
+ "triangles": 2255,
+ "problems": [
+  "2255 triangles, limit 2000"
+ ]
+}
