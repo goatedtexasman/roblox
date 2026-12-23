@@ -52,6 +52,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | TowerService, UpgradeService | Lifts; the upgrade tree and rebirth |
 | SprintService, ZipService | Sprinting and its stamina meter; the Zip Home ability |
 | PropService, EventService | Smashable cars and stalls; Lucky Minute and airdrops |
+| CodeService, FriendService | Promo codes (the list is `src/server/Codes`); rewards for inviting friends |
 | DebugService | Studio-only cheats, listed at the top of the file |
 | LeaderboardService | Fills Map.Leaderboard: most cash held at once and rebirths, saved in two OrderedDataStores |
 

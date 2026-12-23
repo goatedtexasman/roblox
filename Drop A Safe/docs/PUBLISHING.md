@@ -69,6 +69,13 @@ Created on 2026-12-23 and in `src/shared/Config/Pets.luau`: four developer produ
 
 The pet models are only in the place, in `ReplicatedStorage.PetModels`, so save the place after importing them.
 
+## Promo codes, invites and alerts
+
+- **Codes** are in `src/server/Codes.luau`. Add one per video, post or creator, push and publish. How often each was used: Creator Hub > the game > Analytics > Custom events > CodeUsed, split by its custom field. New events can take a day to show.
+- **Invite banner** (once the game has been live for a day): Creator Hub > the game > Engagement > Referral Rewards > Add Reward Details. Name: `5 minutes of 2x cash`. Description: `For each friend who is new to the game and plays for a minute. Your friend starts with $500.` Limit: 5 per inviter. It must match `Config/Friends`.
+- **Alerts**: players can say yes in the CODES tab. Sending one needs 100 visits, a message made in Creator Hub and an API key, which is not set up ([Roblox's guide](https://create.roblox.com/docs/production/promotion/experience-notifications)).
+- Don't put signs in the game that send players to TikTok or Discord. Roblox only allows those as Social Links on the game or group page.
+
 ## Facts for the questionnaire
 
 These describe the game as it is now. The owner picks the answers; retake it if a change alters one.

@@ -76,6 +76,14 @@ Developer products, bought once and saved with the player. Paying again for one 
 
 Simulated with the pig from the first second: Gold Safe at 6:00 instead of 7:44, first rebirth 11:34 instead of 12:57 (11% sooner), sixth rebirth 5% sooner. The raccoon brings the first rebirth to 12:09; the hamster saves 3% or less, and you feel it in how fast you haul. The simulator has no thieves among players, so it says nothing about the bulldog.
 
+## Free rewards
+
+The CODES tab has everything that costs nothing. All of it is worth little on purpose: a new player who uses all six codes and came through an invite has $2,000 to start with, and their simulated first rebirth is 12:50 instead of 13:13.
+
+- Promo codes (`src/server/Codes`): $250 each, once per player.
+- Friends (`Config/Friends`): 5 minutes of 2x cash for each friend who is new to the game and stays a minute, 5 friends at most. The friend starts with $500. After Legendary or better loot a sign offers to invite someone.
+- Update alerts: asks permission only. Nothing sends an alert yet.
+
 ## Not done yet, in suggested order
 
 1. Play with real people over the internet. Two simulated players already pass every stealing, pan, flattening, lock and loot ownership check (`node tools/studio.js two`), but without real lag.
@@ -83,5 +91,5 @@ Simulated with the pig from the first second: Gold Safe at 6:00 instead of 7:44,
 3. Try the new map on a phone. Loot, safes and the map are all Blender models now, and the map draws about twice as many calls as the old one (60 fps on a PC). The menus were checked on simulated iPhones and an iPad, but speed and touch need a real phone.
 4. Publish privately with max players set to 6 (there are 6 player bases), then test saving and quick rejoins. Saving and the leaderboard survive a rejoin in Studio; two servers fighting over one save is untested.
 5. Collection book and mutations (gold, rainbow) for long-term goals.
-6. Codes. The game passes are built and wait for their ids (`docs/PUBLISHING.md`).
+6. The game passes are built and wait for their ids (`docs/PUBLISHING.md`).
 7. Icon and thumbnails are made (`assets/store`) but not uploaded. `docs/PUBLISHING.md` has the steps to go public.

@@ -9,6 +9,7 @@
     node tools/studio.js play | stop | log [id]
     node tools/studio.js fresh [id]                   play from zero, silent, without loading or saving (for tests)
     node tools/studio.js saved [id]                   play silent with a separate test save that does load and save
+    node tools/studio.js click Shop.Panel.Tabs.CODES  press real buttons in a playtest, one after another
     node tools/studio.js two [id]                     two players against each other; opens extra windows (tests/two.server.lua)
     node tools/studio.js shot <file.png> [id]         picture of the viewport
 
@@ -176,7 +177,7 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
   }
   if (command === "list") return console.log(studios);
 
-  const id = args[{ run: 2, shot: 1 }[command] || 0] || (studios.length === 1 && studios[0].id);
+  const id = command !== "click" && args[{ run: 2, shot: 1 }[command] || 0] || (studios.length === 1 && studios[0].id);
   if (!id) throw new Error(studios.length ? "Several Studio windows are open. Pass an id from: list" : "No Studio window is connected.");
   const mode = (studios.find((s) => s.id === id) || {}).mode;
   if (["push", "play", "fresh", "saved", "two"].includes(command) && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
@@ -217,6 +218,10 @@ return tostring(result)` }));
     if (!image) throw new Error(JSON.stringify(result.content));
     fs.writeFileSync(args[0], Buffer.from(image.data, "base64"));
     console.log("saved " + args[0]);
+  } else if (command === "click") {
+    // Inside the game view only: the PC's own mouse does not move
+    const actions = args.flatMap((p) => [{ action: "mouseButtonClick", mouse_button: "left", instance_path: "LocalPlayer.PlayerGui." + p }, { action: "wait", wait_time_ms: 700 }]);
+    console.log(await call("user_mouse_input", { studio_id: id, datamodel_type: "Client", actions }));
   } else if (command === "log") console.log(await call("get_console_output", { studio_id: id }));
   else throw new Error("Unknown command. See the top of tools/studio.js");
 })().catch((error) => { console.error(error.message); process.exitCode = 1; }).finally(() => { child.kill(); setTimeout(() => process.exit(), 100); });
