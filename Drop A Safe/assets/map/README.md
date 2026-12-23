@@ -1,6 +1,6 @@
 # Map models
 
-The 95 pieces the map is built from, modelled in Blender. `overview.jpg` shows some of them in place.
+The 95 pieces the map is built from, modelled in Blender. `in-game.jpg` shows them in Roblox, `overview.jpg` in a Blender preview.
 
 | Here | What it is |
 |---|---|
@@ -27,6 +27,8 @@ From this folder, with Blender 5.2 or newer on the PATH:
     blender -b --factory-startup -P holes.py -- CandyDecorA
     blender -b --factory-startup -P build.py           all of them; NORENDER=1 skips the pictures
     blender -b --factory-startup -P assemble.py
+
+If the upload is refused, the folder has to be allowed in Studio (Assistant settings > MCP Permissions > Local file access); only the owner can. `MODELS` points import.js at another copy of it.
 
 Then move `roblox.json` aside, `node import.js upload` (a permanent asset on the owner's account: ask first),
 `node import.js build`, and push the code, which rebuilds the map.

@@ -99,12 +99,16 @@ function Kit.Hull(p, piece)
 	return p
 end
 
+-- Placed many times, and nobody misses their shadow. It would cost phones a lot.
+local SHADOWLESS = { Pedestal = true, LuckBoard = true, CoreSign = true, TitleSign = true }
+
 --[[
 	Places a Blender piece and the hidden shapes that belong to it. cframe is the piece's origin.
 	options (all optional): Scale (number or Vector3), Name for the parts, NoShadow, NoHulls
 ]]
 function Kit.Piece(parent, name, cframe, options)
 	options = options or {}
+	local noShadow = options.NoShadow or SHADOWLESS[name] or name:match("Truss$") ~= nil
 	local scale = options.Scale or 1
 	if type(scale) == "number" then
 		scale = Vector3.new(scale, scale, scale)
@@ -116,8 +120,8 @@ function Kit.Piece(parent, name, cframe, options)
 		p.Size = mesh.Size * scale
 		p.CFrame = cframe * CFrame.new(mesh.Position * scale) * mesh.CFrame.Rotation
 		-- Small ones are left to LightingSetup, which lets phones skip their shadow
-		p.CastShadow = not options.NoShadow and p.Material ~= M.Neon and math.max(p.Size.X, p.Size.Y, p.Size.Z) > 7
-		if options.NoShadow then
+		p.CastShadow = not noShadow and p.Material ~= M.Neon and math.max(p.Size.X, p.Size.Y, p.Size.Z) > 7
+		if noShadow then
 			p:SetAttribute("NoShadow", true)
 		end
 		p.Parent = parent

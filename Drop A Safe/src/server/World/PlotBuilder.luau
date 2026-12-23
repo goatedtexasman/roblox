@@ -65,7 +65,7 @@ local function buildPlot(plots, i)
 		pedestal:SetAttribute("Slot", slot)
 	end
 
-	local spawn = Kit.Solid(Kit.Block(plot, "Spawn", V(8, 0.4, 8), frame * CFrame.new(0, 0.6, -13), color, M.Neon))
+	local spawn = Kit.Solid(Kit.Block(plot, "Spawn", V(8, 0.4, 8), frame * CFrame.new(0, 0.35, -13), color, M.Neon)) -- almost flush, so feet do not sink in
 	spawn.CanCollide = false
 	spawn.CastShadow = false
 	local lock = Kit.Solid(Kit.Block(plot, "LockPad", V(7, 0.5, 7), frame * CFrame.new(22, 0.7, -17), C(255, 70, 70), M.Neon))
@@ -81,7 +81,7 @@ local function buildPlot(plots, i)
 
 	local decor = Kit.Folder("Decor", plot)
 	Kit.Piece(decor, piece, floor)
-	Kit.Piece(decor, "SpawnPad", frame * CFrame.new(0, 0.4, -13))
+	Kit.Piece(decor, "SpawnPad", frame * CFrame.new(0, 0.17, -13))
 	Kit.Piece(lock, "LockPad", frame * CFrame.new(22, 0.45, -17)) -- in the pad, so it goes when the pad goes
 	if isGarage then
 		decorateGarage(decor, floor)
