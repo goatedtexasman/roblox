@@ -25,18 +25,17 @@ for a in range(4):
         p.box((6.3, 6.3, .5), (3.25 + a * 6.5, -3.25 - b * 6.5, -.25), c, bevel=.14, segments=1, shade=False)
 hazard(p)
 p.box((28, 28, 1.5), (14, -14, -2.4), "cream", bevel=.3, segments=1)     # cake layer
-p.box((28.3, 1.2, 1.5), (14.15, -27.7, -1.3), "white", bevel=.45, segments=2)
+p.box((28.3, 1.2, 1.5), (14.15, -27.75, -1.3), "white", bevel=.45, segments=2)
 p.box((1.2, 28.3, 1.5), (27.7, -14.15, -1.3), "white", bevel=.45, segments=2)
-for k, (length, r) in enumerate([(3.4, 1.0), (6.2, 1.3), (2.4, .9), (4.6, 1.2), (7, 1.1)]):
+for k, (length, r) in enumerate([(3.4, 1.0), (6.2, 1.3), (2.4, .9), (4.6, 1.2), (6.6, 1.1)]):
     for side in (0, 1):
         t = 3.2 + k * 5.4
-        at = (t, -27.4) if side == 0 else (27.4, -t)
+        at = (t, -27.15) if side == 0 else (27.15, -t)
         L = length if side == 0 else [4.8, 2.6, 6.4, 3.2, 5.2][k]
         p.lathe([(0, -L - r), (r * .8, -L - r * .55), (r, -L), (r * .8, -L * .5), (r * .95, 0)], (*at, -1.2), "white", sides=9)
 for k in range(3):                                                            # wafer ribs seen from below
     p.box((24, 1.4, .8), (13, -5 - k * 8, -3.3), "pink", bevel=.2, segments=1)
 p.cull(lambda c, n: c.z > -1.2 and c.z < -.2 and abs(n.z) < .1 and c.x < 25 and c.y > -25)
-p.cull(lambda c, n: max(abs(c.x), abs(c.y)) < 4.6 and n.z > .5)
 p.cull(lambda c, n: (c.x < .02 and n.x < -.9) or (c.y > -.02 and n.y > .9))
 p.finish()
 

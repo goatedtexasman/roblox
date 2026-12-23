@@ -66,7 +66,7 @@ p.finish()
 p = Piece("SpaceDecorA", budget=1600)
 p.lathe([(1.45, 2.3), (2.25, 3.8), (2.5, 5.8), (2.3, 7.8), (1.75, 9.5)], color="white", sides=16, smooth=50)
 p.lathe([(1.95, 9.2), (1.95, 9.55), (1.45, 10.6), (.75, 11.6), (0, 12.1)], color="red", sides=16, smooth=50)
-p.lathe([(2.2, 3.0), (2.45, 3.05), (2.66, 4.1), (2.4, 4.1)], color="red", sides=16)
+p.lathe([(1.8, 3.0), (2.45, 3.05), (2.66, 4.1), (2.1, 4.15)], color="red", sides=14)
 p.ball(1.0, (0, 0, 12.3), "yellow", detail=2)
 p.lathe([(1.0, 2.6), (1.5, 1.7), (1.3, 1.7), (.9, 2.1)], color="darkgrey", sides=12)
 p.lathe([(0, .1), (.6, .7), (1.05, 1.5), (.9, 2.2)], color="orange", glow=True, sides=9)
@@ -77,11 +77,11 @@ p.cyl(1.35, .5, (0, -2.25, 6.9), "navy", rot=(86, 0, 0), sides=14, bevel=0, shad
 p.ball((1.9, .9, 1.7), (0, -2.3, 6.6), "lime", detail=2)
 for s in (1, -1): p.ball((.75, .45, .85), (s * .42, -2.68, 6.95), "white", detail=2, shade=False); p.ball((.32, .25, .36), (s * .4, -2.87, 6.88), "black", detail=1, shade=False)
 p.tube([(-.35, -2.72, 6.2), (0, -2.75, 6.32), (.35, -2.72, 6.2)], .09, color="forest", sides=5, steps=2, shade=False)
-p.cyl(.35, 1.2, (0, 2.7, 6.3), "darkgold", rot=(90, 0, 0), sides=8, bevel=0)                  # wind-up key
+p.cyl(.35, 1.2, (0, 2.7, 6.3), "darkgold", rot=(90, 0, 0), sides=6, bevel=0)                  # wind-up key
 for s in (1, -1): p.torus(.72, .3, (s * .95, 3.12, 6.3), "gold", rot=(90, 0, 0), sides=10, ring=6)
 p.box((1.5, .3, .6), (-1.35, -1.95, 4.75), "skin", rot=(-8, 28, -34), bevel=.1, segments=1)
 p.box((1.5, .34, .6), (-1.35, -1.95, 4.75), "skinshade", rot=(-8, -40, -34), bevel=.1, segments=1)
-p.cull(lambda c, n: 2.8 < c.z < 9.1 and math.hypot(c.x, c.y) < 1.85)
+p.cull(lambda c, n: 3.7 < c.z < 9.1 and math.hypot(c.x, c.y) < 1.85)
 p.cull(lambda c, n: math.hypot(c.x, c.z - 6.9) < 1.3 and -2.4 < c.y < 0)
 p.hull("cyl", (4.8, 9.6), (0, 0, 4.8), color="white"); p.hull("cyl", (2.8, 2.6), (0, 0, 10.9), color="red")
 p.finish()
@@ -95,10 +95,13 @@ def zone(lats, color, lift=0):                                              # st
     bmesh.ops.delete(bm, geom=[q for q in bm.faces if len(q.verts) > 4], context="FACES"); bm.to_mesh(o.data); bm.free()
     if sum(q.normal.dot(q.center) for q in o.data.polygons) < 0: o.data.flip_normals()
 zone((-90, -58, -40), "coral"); zone((-40, -18), "amber"); zone((-18, 6, 30), "coral"); zone((30, 58, 90), "orange")
-zone((28, 40, 52), "cyan", .16)                                             # sweatband
+p.lathe([(Q * math.cos(R(a)) + d, Q * math.sin(R(a)) + d * .5) for a, d in ((26, -.1), (28, .15), (40, .15), (52, .15), (55, -.1))], (0, 0, 6.6), "cyan", sides=16, smooth=50)                                             # sweatband
 ringat = dict(at=(0, 0, 5.6), rot=(9, 14, 0), sides=20, smooth=30)
 p.lathe([(2.45, -.16), (3.48, -.2), (3.48, .2), (2.45, .16), (2.45, -.16)], color="yellow", **ringat)
 p.lathe([(2.75, -.24), (3.1, -.24), (3.1, .24), (2.75, .24), (2.75, -.24)], color="purple", **ringat)
+for a, b, r in ((-52, 2, .5), (62, 14, .42), (165, 4, .62)):      # craters
+    x, y, z = math.cos(R(b)) * math.sin(R(a)), -math.cos(R(b)) * math.cos(R(a)), math.sin(R(b))
+    p.cyl(r, .16, (x * 2.18, y * 2.18, 6.6 + z * 2.18), "rose", rot=(90 - b, 0, a), sides=8, bevel=0)
 p.eyes(.72, -1.98, 7.1, size=1.15, look=(.5, .3))
 p.tube([(-.7, -2.1, 6.3), (0, -2.25, 5.98), (.75, -2.08, 6.4)], .15, color="darkred", sides=5, steps=2, shade=False)
 for s, k in ((1, 0), (-1, .5)):

@@ -81,7 +81,7 @@ def buried(c, balls):
 
 
 def drip(p, at, L, r, **kw):
-    return p.lathe([(0, -L - r), (r * .85, -L - r * .5), (r, -L), (r * .72, -L * .45), (r * .9, 0)], at, "lava", glow=True, sides=8, **kw)
+    return p.lathe([(0, -L - r), (r * .85, -L - r * .5), (r, -L), (r * .72, -L * .45), (r * .78, 0)], at, "lava", glow=True, sides=8, **kw)
 
 
 # ---- floor: rock plates floating on lava that runs over the edge
@@ -93,12 +93,12 @@ for i, j, q in slabs(4, 26, .2, 11, 1.5):
 hazard(p)
 p.box((28, 28, 2.4), (14, -14, -1.85), "darkbrown", bevel=.3, segments=1)
 p.box((27, 27, .3), (13.5, -13.5, -3.0), "lava", glow=True, bevel=0)
-for i, j, q in slabs(3, 27.6, .3, 5, 1.6):                              # plates seen from below
-    p.plate(q, .6, (0, 0, -3.2), "plum" if (i + j) % 2 else "brown", rot=(-90, 0, 0), bevel=0)
+for i, j, q in slabs(3, 27.6, .45, 5, 1.6):                              # plates seen from below
+    p.plate(q, .5, (0, 0, -3.1), "plum" if (i + j) % 2 else "brown", rot=(-90, 0, 0), bevel=0)
 rnd = random.Random(3)
 for side in (0, 1):
     put = (lambda t, o=27.2: (t, -o)) if side == 0 else (lambda t, o=27.2: (o, -t))
-    p.box((28.3, .9, .9) if side == 0 else (.9, 28.3, .9), (14.2, -27.95, -1.05) if side == 0 else (27.95, -14.2, -1.05), "lava", glow=True, bevel=.25, segments=1)
+    p.box((28.3, .9, 1.1) if side == 0 else (.9, 28.3, 1.1), (14.2, -27.95, -1.03) if side == 0 else (27.95, -14.2, -1.03), "lava", glow=True, bevel=.25, segments=1)
     for k in range(5):
         t = 2.9 + k * 5.6
         L = ([2.6, 5.9, 2.2, 6.6, 3.6] if side == 0 else [4.6, 2.2, 6.4, 3.0, 5.0])[k]
@@ -109,7 +109,7 @@ for side in (0, 1):
                   rot=(180, rnd.uniform(-6, 6), 0), taper=.5, bevel=0)
 p.cull(lambda c, n: -1.9 < c.z < -.12 and abs(n.z) < .3 and c.x < 25.9 and c.y > -25.9)
 p.cull(lambda c, n: c.z < -.3 and c.z > -.6 and n.z < -.5)
-p.cull(lambda c, n: -3.12 < c.z < -.6 and abs(n.z) > .9 and c.x < 26 and c.y > -26 and not (-3.2 < c.z < -3.1))
+p.cull(lambda c, n: -3.0 < c.z < -.6 and abs(n.z) > .9 and c.x < 26 and c.y > -26 and not (-3.2 < c.z < -3.1))
 p.cull(lambda c, n: max(abs(c.x), abs(c.y)) < 4.6 and n.z > .5)
 p.cull(lambda c, n: (c.x < .02 and n.x < -.9) or (c.y > -.02 and n.y > .9))
 p.finish()
@@ -170,25 +170,30 @@ p.finish()
 
 # ---- A: grumpy volcano that has caught a fever
 p = Piece("VolcanoDecorA", budget=1600)
-p.lathe([(3.45, 0), (3.3, 1.2), (2.65, 3.6), (2.0, 6.2), (1.75, 7.7), (1.95, 8.2), (1.75, 8.6), (1.25, 8.4), (1.1, 7.6), (0, 7.6)], color="brown", sides=12, smooth=45)
-p.lathe([(1.3, 8.1), (.95, 8.9), (.75, 9.9), (.85, 10.6), (0, 11.0)], color="lava", glow=True, sides=9, smooth=60)
+cone = [(3.45, 0), (3.3, 1.2), (2.65, 3.6), (2.0, 6.2), (1.75, 7.7), (1.95, 8.2)]
+p.lathe(cone + [(1.75, 8.6), (1.25, 8.4), (1.1, 7.7)], color="brown", sides=12, smooth=45)
+p.lathe([(1.3, 8.1), (.95, 8.9), (.75, 9.9), (.85, 10.6), (0, 11.0)], color="lava", glow=True, sides=6, smooth=60)
 puffs = ((0, 0, 11.3, 2.6), (1.35, .1, 10.5, 1.7), (-1.4, -.1, 10.7, 1.9), (.4, -.9, 10.4, 1.5), (-.2, .9, 10.6, 1.7))
 for x, y, z, d in puffs:
     p.ball(d, (x, y, z), "lava", glow=True, detail=2)
+def radius(z):
+    for (r0, z0), (r1, z1) in zip(cone, cone[1:]):
+        if z <= z1: return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+    return cone[-1][0]
 def slope(a, z, lift=0):
-    r = 3.45 + (1.95 - 3.45) * min(z, 8.2) / 8.2 + lift
+    r = radius(z) + lift
     return (r * math.sin(R(a)), -r * math.cos(R(a)), z)
-for a, z1 in ((62, 2.6), (118, 4.6), (180, 1.6), (243, 4.0), (300, 3.2)):
-    pts = [(1.0 * math.sin(R(a)), -1.0 * math.cos(R(a)), 8.5), slope(a, 8.35, -.25), slope(a + 3, (7.6 + z1) / 2, -.3), slope(a + 7, z1 + .4, -.35), slope(a + 7, z1 - .3, -.4)]
-    p.tube(pts, [.5, .62, .62, .92, .45], color="lava", glow=True, sides=6, steps=2)
+for a, z1 in ((62, 2.6), (118, 4.6), (180, 2.7), (243, 4.0), (300, 3.2)):
+    pts = [(1.0 * math.sin(R(a)), -1.0 * math.cos(R(a)), 8.5), slope(a, 8.3, -.1), slope(a + 2, 7.2, -.05), slope(a + 4, (7.4 + z1) / 2, -.1), slope(a + 7, z1 + .4, -.2), slope(a + 7, z1 - .3, -.3)]
+    p.tube(pts, [.5, .6, .5, .6, .9, .45], color="lava", glow=True, sides=6, steps=2)
 p.eyes(.95, -2.55, 5.3, size=1.55, look=(0, -.35))
 for s in (1, -1): p.box((1.9, .7, .55), (s * 1.0, -2.8, 6.2), "darkbrown", rot=(0, -s * 24, 0), bevel=.12, segments=1)
-p.tube([(-1.2, -3.0, 2.9), (-.6, -3.15, 3.5), (.6, -3.15, 3.5), (1.2, -3.0, 2.9)], .24, color="darkbrown", sides=6, steps=2, shade=False)
-p.tube([(.35, -2.9, 3.3), (2.7, -3.15, 4.7)], .3, color="white", sides=8, steps=1)      # thermometer
+p.tube([(-1.2, -3.0, 2.9), (-.6, -3.15, 3.5), (.6, -3.15, 3.5), (1.2, -3.0, 2.9)], .24, color="darkbrown", sides=5, steps=2, shade=False)
+p.tube([(.62, -2.85, 3.42), (2.7, -3.15, 4.7)], .3, color="white", sides=7, steps=1)      # thermometer
 p.tube([(.7, -3.14, 3.51), (2.3, -3.32, 4.46)], .14, color="red", sides=5, steps=1, shade=False)
 p.ball(.75, (2.75, -3.1, 4.73), "red", detail=1)
-p.cull(lambda c, n: buried(c, puffs) or n.z < -.9 and c.z < .05)
-p.cull(lambda c, n: c.z < 8.1 and math.hypot(c.x, c.y) < 3.2 - 1.5 * c.z / 8.2)
+p.cull(lambda c, n: buried(c, [(x, y, z, d * .68) for x, y, z, d in puffs]) or n.z < -.9 and c.z < .05)
+p.cull(lambda c, n: c.z < 8.1 and math.hypot(c.x, c.y) < radius(c.z) * .96 - .2)
 p.hull("cyl", (6.4, 4), (0, 0, 2), color="brown"); p.hull("cyl", (4.4, 4.6), (0, 0, 6.3), color="brown")
 p.finish()
 
@@ -218,7 +223,7 @@ p.ball((1.25, 1.5, .95), (.2, -1.95, 3.2), "yellow", detail=2)                  
 p.ball(.85, (.2, -2.35, 3.95), "yellow", detail=2); p.ball((.5, .5, .22), (.2, -2.8, 3.88), "orange", detail=1, smooth=80)
 for s in (1, -1): p.ball(.2, (.2 + s * .22, -2.7, 4.12), "black", detail=1, shade=False)
 p.cull(lambda c, n: c.z < .05 and n.z < -.9 or c.z < 2.7 and math.hypot(c.x, c.y) < 2.6)
-p.cull(lambda c, n: buried(c, [(0, .5, 8.5, 3.4), (.2, -1.95, 3.2, 1.1)]))
+p.cull(lambda c, n: buried(c, [(0, .5, 8.5, 3.4)]))
 p.cull(lambda c, n: buried(c, [(.72, -1.05, 6.7, 1.7)]) and n.y > .3)
 p.cull(lambda c, n: 2.9 < c.z < 8.0 and math.hypot(c.x, c.y - .5) < 1.35)
 p.hull("cyl", (6.6, 3.2), (0, 0, 1.6), color="wood"); p.hull("cyl", (3.6, 6), (0, .5, 6), color="orange")

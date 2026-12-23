@@ -1,0 +1,1862 @@
+{
+ "Barrels": {
+  "item": "Barrels",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   4.1966,
+   -0.0711
+  ],
+  "size": [
+   7.0,
+   8.3932,
+   6.0378
+  ]
+ },
+ "Barrels_glow_slime": {
+  "item": "Barrels",
+  "kind": "glow",
+  "color": "8CFF3C",
+  "offset": [
+   -0.104,
+   5.495,
+   0.0692
+  ],
+  "size": [
+   3.348,
+   2.75,
+   3.3731
+  ]
+ },
+ "BaseBlue": {
+  "item": "BaseBlue",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.2,
+   -0.525
+  ],
+  "size": [
+   70.4,
+   28.4,
+   53.25
+  ]
+ },
+ "BaseGreen": {
+  "item": "BaseGreen",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.2,
+   -0.525
+  ],
+  "size": [
+   70.4,
+   28.4,
+   53.25
+  ]
+ },
+ "BaseOrange": {
+  "item": "BaseOrange",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.2,
+   -0.525
+  ],
+  "size": [
+   70.4,
+   28.4,
+   53.25
+  ]
+ },
+ "BasePurple": {
+  "item": "BasePurple",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.2,
+   -0.525
+  ],
+  "size": [
+   70.4,
+   28.4,
+   53.25
+  ]
+ },
+ "BaseRed": {
+  "item": "BaseRed",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.2,
+   -0.525
+  ],
+  "size": [
+   70.4,
+   28.4,
+   53.25
+  ]
+ },
+ "BaseYellow": {
+  "item": "BaseYellow",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.2,
+   -0.525
+  ],
+  "size": [
+   70.4,
+   28.4,
+   53.25
+  ]
+ },
+ "Bench": {
+  "item": "Bench",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   3.4481,
+   6.005
+  ],
+  "size": [
+   11.0,
+   7.0962,
+   14.79
+  ]
+ },
+ "Bush": {
+  "item": "Bush",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0562,
+   1.9637,
+   -0.1127
+  ],
+  "size": [
+   8.0824,
+   4.0726,
+   5.5253
+  ]
+ },
+ "CandyColumn": {
+  "item": "CandyColumn",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0042,
+   7.5041,
+   -0.0204
+  ],
+  "size": [
+   3.4618,
+   15.5134,
+   3.4391
+  ]
+ },
+ "CandyCore": {
+  "item": "CandyCore",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   10.0,
+   -0.0
+  ],
+  "size": [
+   10.7,
+   20.0,
+   10.7
+  ]
+ },
+ "CandyCore_glow_lemon": {
+  "item": "CandyCore",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   10.24,
+   9.5,
+   10.24
+  ]
+ },
+ "CandyDecorA": {
+  "item": "CandyDecorA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0918,
+   5.6,
+   0.298
+  ],
+  "size": [
+   6.3204,
+   12.2,
+   5.5
+  ]
+ },
+ "CandyDecorB": {
+  "item": "CandyDecorB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0805,
+   5.6931,
+   -0.1714
+  ],
+  "size": [
+   6.4446,
+   11.4139,
+   6.4973
+  ]
+ },
+ "CandySlab": {
+  "item": "CandySlab",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -14.225,
+   -4.4175,
+   -14.2151
+  ],
+  "size": [
+   28.45,
+   8.965,
+   28.4303
+  ]
+ },
+ "CandyTruss": {
+  "item": "CandyTruss",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   15.4042,
+   0.0
+  ],
+  "size": [
+   47.9977,
+   30.8085,
+   2.34
+  ]
+ },
+ "CarBlue": {
+  "item": "CarBlue",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0075,
+   2.9,
+   -0.0332
+  ],
+  "size": [
+   6.0149,
+   5.8,
+   12.0164
+  ]
+ },
+ "CarPurple": {
+  "item": "CarPurple",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   2.9,
+   -0.0332
+  ],
+  "size": [
+   6.0,
+   5.8,
+   12.0164
+  ]
+ },
+ "CarRed": {
+  "item": "CarRed",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   2.9,
+   -0.0332
+  ],
+  "size": [
+   6.0,
+   5.8,
+   12.0164
+  ]
+ },
+ "CloudA": {
+  "item": "CloudA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0407,
+   2.82,
+   -0.0817
+  ],
+  "size": [
+   82.7605,
+   30.36,
+   35.1635
+  ]
+ },
+ "CloudB": {
+  "item": "CloudB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.1984,
+   2.29,
+   0.0
+  ],
+  "size": [
+   81.2684,
+   27.42,
+   34.0
+  ]
+ },
+ "CoreSign": {
+  "item": "CoreSign",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   1.1,
+   -0.09
+  ],
+  "size": [
+   10.0,
+   9.4,
+   0.78
+  ]
+ },
+ "Crates": {
+  "item": "Crates",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0426,
+   3.9784,
+   0.0324
+  ],
+  "size": [
+   7.9991,
+   7.9568,
+   4.5491
+  ]
+ },
+ "DiscoColumn": {
+  "item": "DiscoColumn",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   7.5,
+   0.0
+  ],
+  "size": [
+   3.7,
+   15.0,
+   3.7
+  ]
+ },
+ "DiscoColumn_glow_hotpink": {
+  "item": "DiscoColumn",
+  "kind": "glow",
+  "color": "FF3D8B",
+  "offset": [
+   -0.0,
+   7.5,
+   0.0
+  ],
+  "size": [
+   2.24,
+   15.0,
+   2.24
+  ]
+ },
+ "DiscoCore": {
+  "item": "DiscoCore",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   10.0,
+   -0.0
+  ],
+  "size": [
+   10.2,
+   20.0,
+   10.2
+  ]
+ },
+ "DiscoCore_glow_cyan": {
+  "item": "DiscoCore",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -0.0,
+   11.7,
+   0.0
+  ],
+  "size": [
+   9.8,
+   9.0,
+   9.8
+  ]
+ },
+ "DiscoDecorA": {
+  "item": "DiscoDecorA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0138,
+   5.7486,
+   -0.702
+  ],
+  "size": [
+   6.9659,
+   11.4973,
+   4.7041
+  ]
+ },
+ "DiscoDecorB": {
+  "item": "DiscoDecorB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0103,
+   6.1106,
+   -0.2409
+  ],
+  "size": [
+   6.9206,
+   12.2212,
+   5.8182
+  ]
+ },
+ "DiscoDecorB_glow_cyan": {
+  "item": "DiscoDecorB",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -0.0,
+   2.05,
+   -2.85
+  ],
+  "size": [
+   5.7,
+   2.5,
+   0.4
+  ]
+ },
+ "DiscoSlab": {
+  "item": "DiscoSlab",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -14.1858,
+   -4.4425,
+   -14.2206
+  ],
+  "size": [
+   28.3716,
+   9.015,
+   28.4411
+  ]
+ },
+ "DiscoSlab_glow_lemon": {
+  "item": "DiscoSlab",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -14.7006,
+   -1.8,
+   -14.7049
+  ],
+  "size": [
+   27.4639,
+   1.2,
+   27.4157
+  ]
+ },
+ "DiscoTruss": {
+  "item": "DiscoTruss",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   14.991,
+   0.0
+  ],
+  "size": [
+   47.4,
+   29.982,
+   1.8
+  ]
+ },
+ "DiscoTruss_glow_yellow": {
+  "item": "DiscoTruss",
+  "kind": "glow",
+  "color": "FFDC3C",
+  "offset": [
+   -0.0,
+   19.353,
+   0.0
+  ],
+  "size": [
+   39.618,
+   5.1412,
+   1.48
+  ]
+ },
+ "Garage": {
+  "item": "Garage",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   17.5792,
+   -0.025
+  ],
+  "size": [
+   67.3519,
+   37.1584,
+   51.35
+  ]
+ },
+ "Garage_glow_lemon": {
+  "item": "Garage",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   16.0,
+   6.0
+  ],
+  "size": [
+   37.5,
+   1.7,
+   1.5
+  ]
+ },
+ "GarageJunk": {
+  "item": "GarageJunk",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   1.711,
+   4.0088,
+   -10.462
+  ],
+  "size": [
+   85.2136,
+   10.8249,
+   44.3667
+  ]
+ },
+ "HelpSign": {
+  "item": "HelpSign",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.5891,
+   11.2168,
+   -0.4126
+  ],
+  "size": [
+   21.1948,
+   22.4337,
+   3.7252
+  ]
+ },
+ "Hill": {
+  "item": "Hill",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   25.0,
+   0.0
+  ],
+  "size": [
+   100.0,
+   50.0,
+   98.4808
+  ]
+ },
+ "HotDogStand": {
+  "item": "HotDogStand",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0057,
+   5.5619,
+   0.0147
+  ],
+  "size": [
+   8.0731,
+   11.1238,
+   3.9294
+  ]
+ },
+ "IceColumn": {
+  "item": "IceColumn",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   7.5,
+   0.0
+  ],
+  "size": [
+   3.7,
+   15.0,
+   3.7
+  ]
+ },
+ "IceCore": {
+  "item": "IceCore",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   10.19,
+   20.0,
+   10.19
+  ]
+ },
+ "IceCore_glow_amber": {
+  "item": "IceCore",
+  "kind": "glow",
+  "color": "FFB02E",
+  "offset": [
+   -0.0,
+   9.775,
+   0.0
+  ],
+  "size": [
+   9.56,
+   10.75,
+   9.56
+  ]
+ },
+ "IceCreamVan": {
+  "item": "IceCreamVan",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.2854,
+   7.2125,
+   0.0
+  ],
+  "size": [
+   7.2709,
+   14.425,
+   12.0
+  ]
+ },
+ "IceDecorA": {
+  "item": "IceDecorA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0192,
+   6.5463,
+   -0.2593
+  ],
+  "size": [
+   6.9275,
+   12.8886,
+   6.2814
+  ]
+ },
+ "IceDecorB": {
+  "item": "IceDecorB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   6.0478,
+   -0.034
+  ],
+  "size": [
+   5.6217,
+   12.0956,
+   6.6321
+  ]
+ },
+ "IceSlab": {
+  "item": "IceSlab",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -14.235,
+   -4.2845,
+   -14.2149
+  ],
+  "size": [
+   28.47,
+   8.719,
+   28.4299
+  ]
+ },
+ "IceTruss": {
+  "item": "IceTruss",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   14.913,
+   0.0
+  ],
+  "size": [
+   47.4,
+   29.826,
+   1.8
+  ]
+ },
+ "JungleColumn": {
+  "item": "JungleColumn",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   7.5,
+   0.0
+  ],
+  "size": [
+   3.5189,
+   15.0,
+   3.7
+  ]
+ },
+ "JungleCore": {
+  "item": "JungleCore",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   10.12,
+   20.0,
+   10.12
+  ]
+ },
+ "JungleCore_glow_amber": {
+  "item": "JungleCore",
+  "kind": "glow",
+  "color": "FFB02E",
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   9.76,
+   9.4,
+   9.76
+  ]
+ },
+ "JungleDecorA": {
+  "item": "JungleDecorA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0121,
+   6.175,
+   0.2169
+  ],
+  "size": [
+   6.6359,
+   12.35,
+   6.1187
+  ]
+ },
+ "JungleDecorB": {
+  "item": "JungleDecorB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   6.0778,
+   -0.1813
+  ],
+  "size": [
+   6.5964,
+   12.1556,
+   6.4627
+  ]
+ },
+ "JungleSlab": {
+  "item": "JungleSlab",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -14.1974,
+   -4.33,
+   -14.2489
+  ],
+  "size": [
+   28.3948,
+   8.8201,
+   28.4977
+  ]
+ },
+ "JungleTruss": {
+  "item": "JungleTruss",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   14.9931,
+   0.0
+  ],
+  "size": [
+   47.4,
+   29.9861,
+   1.78
+  ]
+ },
+ "Lamp": {
+  "item": "Lamp",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.1494,
+   8.2631,
+   0.0
+  ],
+  "size": [
+   3.3672,
+   16.5262,
+   3.4384
+  ]
+ },
+ "Lamp_glow_lemon": {
+  "item": "Lamp",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   14.5,
+   0.0
+  ],
+  "size": [
+   3.3287,
+   2.552,
+   3.5
+  ]
+ },
+ "LiftGate": {
+  "item": "LiftGate",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   12.9932,
+   0.0
+  ],
+  "size": [
+   18.0,
+   25.9864,
+   3.5
+  ]
+ },
+ "LiftGate_glow_lime": {
+  "item": "LiftGate",
+  "kind": "glow",
+  "color": "A6E83A",
+  "offset": [
+   -0.0,
+   8.675,
+   0.0
+  ],
+  "size": [
+   15.36,
+   6.95,
+   2.2
+  ]
+ },
+ "LiftPad": {
+  "item": "LiftPad",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.285,
+   0.0
+  ],
+  "size": [
+   10.6,
+   0.57,
+   10.6
+  ]
+ },
+ "LiftPad_glow_cyan": {
+  "item": "LiftPad",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -0.0,
+   0.45,
+   0.0
+  ],
+  "size": [
+   10.0,
+   0.3,
+   10.0
+  ]
+ },
+ "LobbyCore": {
+  "item": "LobbyCore",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   10.16,
+   20.0,
+   10.16
+  ]
+ },
+ "LobbyCore_glow_lemon": {
+  "item": "LobbyCore",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   8.15,
+   0.0
+  ],
+  "size": [
+   9.8,
+   9.9,
+   9.8
+  ]
+ },
+ "LockPad": {
+  "item": "LockPad",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.425,
+   0.0
+  ],
+  "size": [
+   8.4,
+   0.77,
+   8.4
+  ]
+ },
+ "LuckBoard": {
+  "item": "LuckBoard",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.0,
+   -0.198
+  ],
+  "size": [
+   33.0,
+   13.0,
+   1.396
+  ]
+ },
+ "LuckBoard_glow_lemon": {
+  "item": "LuckBoard",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   0.0,
+   -0.638
+  ],
+  "size": [
+   24.9212,
+   12.8587,
+   0.516
+  ]
+ },
+ "Mountain": {
+  "item": "Mountain",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   58.1746,
+   -5.2393
+  ],
+  "size": [
+   197.4225,
+   83.6508,
+   194.9568
+  ]
+ },
+ "Path": {
+  "item": "Path",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.15,
+   0.0
+  ],
+  "size": [
+   14.0,
+   0.7,
+   34.5
+  ]
+ },
+ "Pedestal": {
+  "item": "Pedestal",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   1.25,
+   0.0
+  ],
+  "size": [
+   5.0,
+   2.5,
+   5.0
+  ]
+ },
+ "PhoneBox": {
+  "item": "PhoneBox",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0102,
+   4.6663,
+   0.0
+  ],
+  "size": [
+   4.6204,
+   9.3325,
+   4.6
+  ]
+ },
+ "PlazaWedge": {
+  "item": "PlazaWedge",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -1.9938,
+   0.28,
+   -69.0
+  ],
+  "size": [
+   65.4035,
+   0.76,
+   138.0
+  ]
+ },
+ "PortaLoo": {
+  "item": "PortaLoo",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   4.3975,
+   -0.0
+  ],
+  "size": [
+   4.6,
+   8.805,
+   4.6
+  ]
+ },
+ "PropPiano": {
+  "item": "PropPiano",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   2.7466,
+   0.024
+  ],
+  "size": [
+   8.4,
+   5.4932,
+   5.548
+  ]
+ },
+ "Rock": {
+  "item": "Rock",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.066,
+   2.0987,
+   -0.1801
+  ],
+  "size": [
+   7.0469,
+   4.7974,
+   5.6929
+  ]
+ },
+ "SiteColumn": {
+  "item": "SiteColumn",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   7.5,
+   -0.0
+  ],
+  "size": [
+   3.51,
+   15.0,
+   3.51
+  ]
+ },
+ "SiteCore": {
+  "item": "SiteCore",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   10.1,
+   20.0,
+   10.2
+  ]
+ },
+ "SiteCore_glow_lemon": {
+  "item": "SiteCore",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   9.82,
+   9.5,
+   9.82
+  ]
+ },
+ "SiteDecorA": {
+  "item": "SiteDecorA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   6.436,
+   0.0381
+  ],
+  "size": [
+   6.3,
+   12.872,
+   6.6238
+  ]
+ },
+ "SiteDecorB": {
+  "item": "SiteDecorB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0015,
+   6.3615,
+   -0.058
+  ],
+  "size": [
+   6.843,
+   12.723,
+   6.6841
+  ]
+ },
+ "SiteSlab": {
+  "item": "SiteSlab",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -14.25,
+   -4.376,
+   -14.225
+  ],
+  "size": [
+   28.5,
+   8.882,
+   28.45
+  ]
+ },
+ "SiteSlab_glow_lemon": {
+  "item": "SiteSlab",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -26.1,
+   -6.35,
+   -26.0
+  ],
+  "size": [
+   4.0286,
+   2.15,
+   4.1782
+  ]
+ },
+ "SiteTruss": {
+  "item": "SiteTruss",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   14.9523,
+   0.0
+  ],
+  "size": [
+   47.4,
+   29.9046,
+   1.8
+  ]
+ },
+ "Skip": {
+  "item": "Skip",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   3.921,
+   0.0
+  ],
+  "size": [
+   10.6,
+   7.8419,
+   6.0
+  ]
+ },
+ "SpaceDecorA": {
+  "item": "SpaceDecorA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   6.4,
+   0.2368
+  ],
+  "size": [
+   6.2989,
+   12.8,
+   6.4263
+  ]
+ },
+ "SpaceDecorA_glow_orange": {
+  "item": "SpaceDecorA",
+  "kind": "glow",
+  "color": "FF8424",
+  "offset": [
+   -0.0317,
+   1.15,
+   0.0
+  ],
+  "size": [
+   2.0367,
+   2.1,
+   2.0681
+  ]
+ },
+ "SpaceDecorB": {
+  "item": "SpaceDecorB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   5.5625,
+   0.0
+  ],
+  "size": [
+   6.8488,
+   11.125,
+   6.9369
+  ]
+ },
+ "SpaceSlab": {
+  "item": "SpaceSlab",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -14.175,
+   -3.1675,
+   -14.175
+  ],
+  "size": [
+   28.35,
+   6.465,
+   28.35
+  ]
+ },
+ "SpaceSlab_glow_cyan": {
+  "item": "SpaceSlab",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -15.162,
+   -4.32,
+   -15.1654
+  ],
+  "size": [
+   24.7761,
+   8.76,
+   24.7216
+  ]
+ },
+ "SpawnPad": {
+  "item": "SpawnPad",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.31,
+   0.0
+  ],
+  "size": [
+   9.4,
+   0.54,
+   9.4
+  ]
+ },
+ "StallGreen": {
+  "item": "StallGreen",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   3.9839,
+   0.04
+  ],
+  "size": [
+   10.0,
+   7.9678,
+   6.86
+  ]
+ },
+ "StallRed": {
+  "item": "StallRed",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   3.9839,
+   0.04
+  ],
+  "size": [
+   10.0,
+   7.9678,
+   6.86
+  ]
+ },
+ "StartArrow": {
+  "item": "StartArrow",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   5.5,
+   0.0
+  ],
+  "size": [
+   11.0,
+   11.0,
+   1.8
+  ]
+ },
+ "Taxi": {
+  "item": "Taxi",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.5253,
+   4.0448,
+   0.0
+  ],
+  "size": [
+   7.0505,
+   8.0895,
+   11.99
+  ]
+ },
+ "TitleSign": {
+  "item": "TitleSign",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.0,
+   -0.3
+  ],
+  "size": [
+   48.0,
+   16.0,
+   1.8
+  ]
+ },
+ "TitleSign_glow_lemon": {
+  "item": "TitleSign",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   0.0,
+   -0.7433
+  ],
+  "size": [
+   47.8532,
+   15.8532,
+   0.8265
+  ]
+ },
+ "TopCrane": {
+  "item": "TopCrane",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.5,
+   -0.343
+  ],
+  "size": [
+   69.0,
+   39.0,
+   7.1141
+  ]
+ },
+ "TopCrane_glow_red": {
+  "item": "TopCrane",
+  "kind": "glow",
+  "color": "E8383D",
+  "offset": [
+   -0.0,
+   33.95,
+   0.0
+  ],
+  "size": [
+   1.9,
+   2.1,
+   1.807
+  ]
+ },
+ "TopSafe": {
+  "item": "TopSafe",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0,
+   24.0,
+   0.0
+  ],
+  "size": [
+   26.8813,
+   48.0,
+   28.8
+  ]
+ },
+ "TopSafe_glow_cyan": {
+  "item": "TopSafe",
+  "kind": "glow",
+  "color": "43DDF5",
+  "offset": [
+   -0.0,
+   19.85,
+   0.0
+  ],
+  "size": [
+   20.9,
+   33.5,
+   30.1
+  ]
+ },
+ "TreePineA": {
+  "item": "TreePineA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.2723,
+   9.15,
+   0.0
+  ],
+  "size": [
+   10.4553,
+   19.3,
+   10.7242
+  ]
+ },
+ "TreePineB": {
+  "item": "TreePineB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.272,
+   9.1799,
+   0.0
+  ],
+  "size": [
+   10.441,
+   19.3598,
+   10.7242
+  ]
+ },
+ "TreeRoundA": {
+  "item": "TreeRoundA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0107,
+   8.7,
+   0.1418
+  ],
+  "size": [
+   12.3697,
+   18.4,
+   11.4997
+  ]
+ },
+ "TreeRoundB": {
+  "item": "TreeRoundB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   8.8,
+   0.0
+  ],
+  "size": [
+   11.0323,
+   18.6,
+   11.6
+  ]
+ },
+ "TreeRoundC": {
+  "item": "TreeRoundC",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0604,
+   8.7,
+   0.0
+  ],
+  "size": [
+   12.4708,
+   18.4,
+   9.4
+  ]
+ },
+ "Tuft": {
+  "item": "Tuft",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   0.0146,
+   0.8424,
+   0.1
+  ],
+  "size": [
+   2.6299,
+   1.6848,
+   2.8327
+  ]
+ },
+ "VendingMachines": {
+  "item": "VendingMachines",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   3.75,
+   -0.0124
+  ],
+  "size": [
+   8.94,
+   7.5,
+   4.0248
+  ]
+ },
+ "VolcanoColumn": {
+  "item": "VolcanoColumn",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   7.5,
+   0.0
+  ],
+  "size": [
+   3.6236,
+   14.45,
+   3.6236
+  ]
+ },
+ "VolcanoColumn_glow_lava": {
+  "item": "VolcanoColumn",
+  "kind": "glow",
+  "color": "FF5A1C",
+  "offset": [
+   -0.0,
+   7.5,
+   0.0
+  ],
+  "size": [
+   3.5791,
+   15.0,
+   3.6151
+  ]
+ },
+ "VolcanoCore": {
+  "item": "VolcanoCore",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   10.2,
+   20.0,
+   10.2
+  ]
+ },
+ "VolcanoCore_glow_lava": {
+  "item": "VolcanoCore",
+  "kind": "glow",
+  "color": "FF5A1C",
+  "offset": [
+   -0.0,
+   10.0,
+   0.0
+  ],
+  "size": [
+   9.74,
+   20.0,
+   9.74
+  ]
+ },
+ "VolcanoDecorA": {
+  "item": "VolcanoDecorA",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   4.3,
+   -0.0032
+  ],
+  "size": [
+   6.9,
+   8.6,
+   6.9064
+  ]
+ },
+ "VolcanoDecorA_glow_lava": {
+  "item": "VolcanoDecorA",
+  "kind": "glow",
+  "color": "FF5A1C",
+  "offset": [
+   -0.1776,
+   7.4311,
+   0.5438
+  ],
+  "size": [
+   6.16,
+   10.3378,
+   5.8159
+  ]
+ },
+ "VolcanoDecorB": {
+  "item": "VolcanoDecorB",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0016,
+   5.5245,
+   0.0
+  ],
+  "size": [
+   7.025,
+   11.049,
+   6.7075
+  ]
+ },
+ "VolcanoDecorB_glow_lava": {
+  "item": "VolcanoDecorB",
+  "kind": "glow",
+  "color": "FF5A1C",
+  "offset": [
+   0.3542,
+   2.2878,
+   0.0492
+  ],
+  "size": [
+   6.3083,
+   2.6048,
+   6.5936
+  ]
+ },
+ "VolcanoSlab": {
+  "item": "VolcanoSlab",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -14.1,
+   -2.5913,
+   -14.075
+  ],
+  "size": [
+   28.2,
+   5.3127,
+   28.15
+  ]
+ },
+ "VolcanoSlab_glow_lava": {
+  "item": "VolcanoSlab",
+  "kind": "glow",
+  "color": "FF5A1C",
+  "offset": [
+   -14.225,
+   -4.535,
+   -14.225
+  ],
+  "size": [
+   28.45,
+   8.83,
+   28.45
+  ]
+ },
+ "VolcanoTruss": {
+  "item": "VolcanoTruss",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   14.9945,
+   0.0
+  ],
+  "size": [
+   47.4,
+   29.9879,
+   1.8
+  ]
+ },
+ "VolcanoTruss_glow_lava": {
+  "item": "VolcanoTruss",
+  "kind": "glow",
+  "color": "FF5A1C",
+  "offset": [
+   -0.0,
+   15.45,
+   0.0
+  ],
+  "size": [
+   4.6,
+   5.5,
+   1.76
+  ]
+ },
+ "YardAwning": {
+  "item": "YardAwning",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   13.35,
+   0.0
+  ],
+  "size": [
+   84.0,
+   26.7,
+   8.0
+  ]
+ },
+ "YardAwning_glow_lemon": {
+  "item": "YardAwning",
+  "kind": "glow",
+  "color": "FFF08A",
+  "offset": [
+   -0.0,
+   21.5,
+   0.0
+  ],
+  "size": [
+   46.2699,
+   9.92,
+   3.396
+  ]
+ },
+ "YardFence": {
+  "item": "YardFence",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   2.4975,
+   0.0
+  ],
+  "size": [
+   1.2,
+   4.995,
+   19.0
+  ]
+ },
+ "YardFloor": {
+  "item": "YardFloor",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.025,
+   0.0
+  ],
+  "size": [
+   84.0,
+   0.25,
+   22.0
+  ]
+ },
+ "YardStand": {
+  "item": "YardStand",
+  "kind": "body",
+  "color": null,
+  "offset": [
+   -0.0,
+   0.75,
+   0.0
+  ],
+  "size": [
+   9.6,
+   1.5,
+   9.6
+  ]
+ }
+}

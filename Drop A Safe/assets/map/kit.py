@@ -135,6 +135,7 @@ class Piece(loot.Item):
         sc.render.engine = "BLENDER_WORKBENCH"; sc.view_settings.view_transform = "Standard"; sc.view_settings.exposure = 0.6
         sh = sc.display.shading
         sh.light, sh.color_type, sh.show_shadows, sh.shadow_intensity = "STUDIO", "TEXTURE", True, 0.35
+        sh.show_backface_culling = True     # Roblox draws no back faces, so holes must show here
         sh.show_cavity, sh.cavity_type, sh.show_specular_highlight = True, "WORLD", False
         sc.display.render_aa = "FXAA"; sc.display.light_direction = (-0.45, 0.65, 0.6)
         world = bpy.data.worlds.new("w"); sc.world = world; world.color = (0.36, 0.56, 0.82)

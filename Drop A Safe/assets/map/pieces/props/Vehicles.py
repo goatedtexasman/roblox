@@ -12,9 +12,10 @@ def wheels(p, body, ys, r=1.25, x=2.5, hub="lightgrey", out=2.72, w=.8):
         for s in (-1, 1):
             p.plate([((r + .38) * math.cos(R(a)), (r + .38) * math.sin(R(a))) for a in range(0, 181, 30)], .8,
                     (s * (out - .4), y, r), body, rot=SIDE, bevel=0, smooth=40)
-            p.cyl(r, w, (s * x, y, r), "charcoal", rot=(0, 90, 0), sides=12, bevel=.18, segments=1)
+            p.lathe([(r, -w / 2), (r, w / 2 - .2), (r - .2, w / 2)], (s * x, y, r), "charcoal", rot=(0, 90 * s, 0), sides=12, smooth=35)
             p.cyl(r * .52, .2, (s * (x + w / 2), y, r), hub, rot=(0, 90, 0), sides=8, bevel=0)
-    p.cull(lambda c, n: n.x * c.x < 0 and abs(n.x) > .6 and c.z < 2.6 and 2 < abs(c.x) < 2.75)   # hidden inner sides
+    # hidden inner sides, but not those of the wheels: they show under the car
+    p.cull(lambda c, n: n.x * c.x < 0 and abs(n.x) > .9 and c.z < 2.6 and abs(c.x) > 1.5 and abs(abs(c.x) - x + w / 2) > .05)
 
 
 def pillars(p, color, w, d, z0, z1, k, y, mid=True):
@@ -62,7 +63,7 @@ for id, body, dark, look, gear in (("CarRed", "red", "darkred", (.1, .95), "pill
         for a in (40, -50):
             p.box((4.4, 1.25, .3), (0, 1, 5.28 + (a < 0) * .1), "skin", rot=(0, 0, a), bevel=.1, segments=1)
         p.box((1.15, 1.15, .4), (0, 1, 5.6), "cream", rot=(0, 0, -5), bevel=.08, segments=1)
-    p.cull(lambda c, n: (c.y < -4.9 and n.y > .35 and c.z < 2.9) or (c.y < -5.5 and n.y > .4 and c.z < 4.1) or (n.z < -.9 and c.z < 1 and abs(c.y) > 5))
+    p.cull(lambda c, n: (c.y < -4.9 and n.y > .35 and 1.6 < c.z < 2.6) or (c.y < -5.5 and n.y > .4 and 1.6 < c.z < 4.1) or (n.z < -.9 and c.z < 1 and abs(c.y) > 5))
     p.hull("box", (5.9, 11.8, 2.6), (0, 0, 1.9), color=body)
     p.hull("box", (4.4, 5.2, 2.4), (0, 1, 4.4), color="sky")
     p.finish()
@@ -94,7 +95,7 @@ p.tube([(-2.2, -.7, 4.4), (-3.3, -.8, 4.5), (-3.5, -.9, 5.7)], .42, color="blue"
 p.cyl(.5, .35, (-3.5, -.9, 5.75), "white", sides=8, bevel=0)
 p.box((1.05, 1.05, 1.0), (-3.5, -.95, 6.35), "skin", rot=(0, -8, 0), bevel=.28, segments=1)
 p.box((.35, .5, .85), (-3.2, -1.45, 6.35), "skinshade", rot=(0, 60, 0), bevel=.12, segments=1)
-p.cull(lambda c, n: (n.z < -.9 and c.z < 1 and abs(c.y) > 5) or (c.y < -5.3 and n.y > .6))
+p.cull(lambda c, n: (n.z < -.9 and c.z < 1 and abs(c.y) > 5) or (c.y < -5.3 and n.y > .6 and c.z > 1.6))
 p.cull(lambda c, n: 2.4 < c.z < 3.45 and abs(c.x) > 2.44 and abs(n.x) < .3 and abs(c.y - .9) < 3.8)   # rims of the checks
 p.hull("box", (5.8, 11.8, 2.8), (0, 0, 2), color="yellow")
 p.hull("box", (4.9, 7.2, 2.6), (0, 1, 4.65), color="navy")
@@ -119,7 +120,7 @@ for k in range(5):
 p.cyl(1.0, .3, (2.98, 2.3, 4.6), "mint", rot=(0, 90, 0), sides=8, bevel=0)             # a lolly on the other side
 p.box((.3, .4, 1.6), (2.95, 2.3, 3.3), "tan", bevel=0)
 p.lathe([(.7, 0), (1.75, 3.5), (1.6, 3.7), (0, 3.7)], (0, .6, 6.2), "bread", rot=(9, 0, 0), sides=10, smooth=30)
-for z, r in ((1.2, 1.1), (2.4, 1.44)): p.torus(r, .14, (0, .6 - z * .156, 6.2 + z), "crust", rot=(9, 0, 0), sides=10, ring=3)
+for z, r in ((1.2, 1.1), (2.4, 1.44)): p.torus(r, .14, (0, .6 - z * .156, 6.2 + z), "crust", rot=(9, 0, 0), sides=9, ring=3)
 p.lathe([(0, -1.4), (1.7, -1.1), (2.12, -.2), (1.95, .7), (1.3, 1.45), (0, 1.8)], (0, -.1, 10.8), "pink", sides=12, smooth=80)
 for a, L in ((-95, 2.4), (-25, 1.3), (45, 2.0), (120, 1.2), (195, 1.8)):
     x, y = 1.75 * math.cos(R(a)), 1.75 * math.sin(R(a)) - .1
@@ -134,7 +135,7 @@ p.cyl(.3, .9, (gx, -1.85, gz + .8), "orange", rot=(100, 0, 0), top=.05, sides=5,
 for s in (-1, 1):
     p.plate([(-1.0, .5), (.9, .35), (1.9, -.3), (.2, -.5)], .25, (gx + s * .82, .1, gz + .15), "grey", rot=SIDE, bevel=0)
     p.box((.2, .28, .3), (gx + s * .45, -1.32, gz + 1.15), "black", bevel=0, shade=False)
-p.cull(lambda c, n: (n.z < -.9 and c.z < 1 and abs(c.y) > 5) or (c.y < -5.2 and n.y > .5) or (9.5 < c.z < 10.6 and n.z > .9))
+p.cull(lambda c, n: (n.z < -.9 and c.z < 1 and abs(c.y) > 5) or (c.y < -5.2 and n.y > .5) or (9.5 < c.z < 10.6 and n.z > .9) or (6.3 < c.z < 6.4 and n.z < -.9))
 p.hull("box", (6.3, 11.6, 3), (0, 0, 2.0), color="pink"); p.hull("box", (6, 9.2, 3), (0, .8, 5), color="cream")
 p.hull("cyl", (3, 3.6), (0, .4, 8.2), color="bread"); p.hull("ball", 4, (0, -.1, 10.9), color="pink")
 p.finish()

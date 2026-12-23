@@ -1,1 +1,7 @@
+# Rebuilt by build.py and preview.py
 preview/
+blend/
+renders/
+models/*
+!models/AllMap.glb
+!models/AllMap.json

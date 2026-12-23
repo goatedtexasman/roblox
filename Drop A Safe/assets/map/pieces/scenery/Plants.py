@@ -117,7 +117,7 @@ def stone(p, at, size, color, seed, count=13, bevel=0, moss=None):
 p = Piece("Rock", budget=250)
 stone(p, (-.6, .5, 1.7), (5.6, 5.4, 6.4), "grey", 2, count=11, bevel=.4, moss=3.3)
 stone(p, (2.2, -1.4, .9), (3.3, 3.1, 3.2), "steel", 5, count=8, bevel=.22, moss=1.5)
-stone(p, (-2.6, -2.2, .4), (2, 1.8, 1.9), "steel", 8, count=9)
+stone(p, (-2.6, -2.2, .4), (2, 1.8, 1.9), "steel", 8, count=8)
 p.hull("box", (4.6, 4.4, 4.8), (-.6, .5, 2.2), color="grey"); p.hull("box", (2.6, 2.4, 2.6), (2.2, -1.4, 1.1), color="steel")
 p.cull(lambda c, n: c.z < .02 and n.z < -.3)
 p.finish()

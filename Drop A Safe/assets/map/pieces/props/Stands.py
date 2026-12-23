@@ -59,7 +59,7 @@ for id, main, dark in (("StallRed", "red", "darkred"), ("StallGreen", "green", "
             fruit(p, 1.25, (x, y, Z(y)), "yellow", tall=1.15)
     for o in p.pieces[first:]: o.location.y -= .6; o.location.z -= .15
     p.cull(lambda c, n: n.z < -.9 and (c.z < .15 or 2.8 < c.z < 4.2))
-    p.cull(lambda c, n: 3 < c.z < 5.6 and abs(c.x) < 4.2 and ((n.y > .95 and c.y < -.9) or (n.z < -.35 and c.x < -1.6)))   # backs and undersides of the goods
+    p.cull(lambda c, n: 3 < c.z < 5.6 and abs(c.x) < 4.2 and n.y > .95 and c.y < -.9)   # backs of the eyes
     p.cull(lambda c, n: c.z > 6.6 and ((abs(c.x) < 4.9 and abs(n.x) > .99) or (abs(c.y) > 3.15 and n.z > .99)))
     p.hull("box", (9.7, 4.1, 3.6), (0, -1.3, 1.8), color="wood"); p.hull("box", (10, 6.8, 1.5), (0, 0, 7.2), color=main)
     p.finish()
@@ -72,13 +72,13 @@ p.box((7.3, .2, .8), (0, -1.68, 2.3), "white", bevel=0, shade=False)
 for k in range(5): p.plate([(-.55, .38), (.55, .38), (0, -.45)], .2, (-2.8 + k * 1.4, -1.76, 2.3), "yellow", bevel=0, shade=False)
 for x in (-2.5, 2.5):
     for y in (-1.6, 1.6):
-        p.cyl(.95, .45, (x, y, .95), "charcoal", rot=(90, 0, 0), sides=10, bevel=0); p.cyl(.42, .6, (x, y, .95), "yellow", rot=(90, 0, 0), sides=6, bevel=0)
+        p.cyl(.95, .45, (x, y, .95), "charcoal", rot=(90, 0, 0), sides=8, bevel=0); p.cyl(.42, .6, (x, y, .95), "yellow", rot=(90, 0, 0), sides=6, bevel=0)
 for x in (-3.2, 3.2): p.box((.45, .45, 3.6), (x, 1.2, 5.4), "white", bevel=0)
 p.box((7.6, 2.2, .4), (0, .35, 7.05), "yellow", bevel=.12, segments=1)
 for x, c in ((-2.9, "red"), (-2.1, "yellow")):                                         # sauce bottles
     p.cyl(.36, 1.1, (x, -1.0, 4.4), c, sides=7, bevel=0); p.cyl(.2, .5, (x, -1.0, 5.2), c, top=.05, sides=6, bevel=0)
 p.box((2.2, 1.6, .6), (1.7, -.4, 4.15), "steel", bevel=0)
-for k in range(3): p.tube([(1.1 + k * .6, -1.0, 4.5), (1.1 + k * .6, .2, 4.5)], .24, color="terracotta", sides=6, steps=1)
+for k in range(3): p.tube([(1.1 + k * .6, -1.0, 4.5), (1.1 + k * .6, .2, 4.5)], .24, color="terracotta", sides=5, steps=1)
 for y, a in ((-.35, 12), (1.25, -12)): p.box((7.0, 1.3, 1.9), (0, y, 8.05), "bread", rot=(a, 0, 0), bevel=.5, segments=2)
 p.tube([(-3.8, .3, 9.35), (-3.4, .3, 8.8), (-1.2, .3, 8.6), (1.2, .3, 8.6), (3.4, .3, 8.8), (3.8, .3, 9.35)], [.3, .95, 1.0, 1.0, .95, .3], color="terracotta", sides=10, steps=1, smooth=80)
 p.tube([(-.6 + k * .72, .05 + (.38 if k % 2 else -.38), 9.62 - (0 if k % 2 else .06)) for k in range(6)], .19, color="yellow", sides=5, steps=1)
@@ -87,8 +87,8 @@ p.tube([(-2.85, -.98, 8.72), (-2.5, -1.08, 8.42), (-1.9, -1.08, 8.42), (-1.55, -
 p.tube([(3.0, -.1, 9.2), (3.65, -.2, 9.85), (3.0, -.2, 10.42)], .24, color="terracotta", sides=6, steps=2)      # arm with a bottle
 p.ball(.75, (2.95, -.2, 10.5), "white", detail=1)
 p.cyl(.4, 1.0, (2.5, -.2, 10.55), "yellow", rot=(0, -115, 0), sides=8, bevel=0); p.cyl(.24, .5, (1.86, -.2, 10.25), "red", rot=(0, -115, 0), top=.08, sides=6, bevel=0)
-p.tube([(1.8, -.2, 10.2), (1.55, -.1, 9.9), (1.5, 0, 9.5)], .13, color="yellow", sides=5, steps=1)
-p.cull(lambda c, n: (c.z < 2.8 and n.y * c.y < 0 and abs(n.y) > .99 and abs(c.y) > 1.2))
+p.tube([(1.8, -.2, 10.2), (1.55, -.1, 9.9), (1.5, 0, 9.5)], .14, color="yellow", sides=4, steps=1)
+p.cull(lambda c, n: (c.z < 2.8 and n.y * c.y < 0 and abs(n.y) > .99 and 1.2 < abs(c.y) < 1.34) or (3.5 < c.z < 3.9 and n.z < -.9 and abs(c.x) > .5) or (7.1 < c.z < 7.22 and n.z > .9 and abs(c.x) > 3))
 p.hull("box", (7.8, 3.8, 3.9), (0, 0, 1.95), color="red"); p.hull("box", (7.6, 2.6, 3.1), (0, .4, 8.4), color="terracotta")
 p.finish()
 

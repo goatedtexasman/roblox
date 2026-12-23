@@ -10,6 +10,7 @@ G = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 def at(x, y, z): return G @ Vector((x, y, z))
 # name: camera, target, field of view (Roblox studs)
 VIEWS = {
+    "whole": ((420, 420, 780), (0, 325, 0), 62), "bases": ((-60, 60, -40), (-150, 5, -130), 65),
     "overview": ((330, 330, 420), (0, 130, 0), 60), "arrive": ((8, 9, 138), (0, 34, 30), 75), "yard": ((-26, 14, 100), (6, 9, 60), 70),
     "tower": ((95, 75, 150), (0, 95, 0), 70), "tower2": ((-120, 330, 190), (0, 300, 0), 75), "top": ((70, 660, 95), (0, 630, 0), 70),
     "down": ((34, 330, 34), (0, 0, 60), 75), "base": ((0, 16, 122), (0, 6, 190), 75), "garage": ((-128, 14, 84), (-160, 8, 118), 80),
@@ -65,6 +66,7 @@ for p in json.load(open(os.path.join(HERE, "preview/layout.json"))):
     if not p["mesh"]:
         o.material_slots[0].link = "OBJECT"; o.material_slots[0].material = paint(p["color"], p["transparency"], p["material"] == "Neon")
 print("TRIANGLES IN THE WHOLE MAP", tris, "objects", len(sc.collection.objects))
+for m in bpy.data.materials: m.use_backface_culling = True     # as in Roblox
 try: sc.render.engine = "BLENDER_EEVEE"
 except TypeError: sc.render.engine = "BLENDER_EEVEE_NEXT"
 sc.eevee.taa_render_samples = 8; sc.view_settings.view_transform = "Standard"

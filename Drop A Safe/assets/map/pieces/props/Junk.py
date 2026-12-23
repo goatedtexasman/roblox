@@ -63,7 +63,7 @@ for x, a, l in ((-.5, -14, .85), (.05, 0, .9), (.6, 14, .85)): p.box((.42, .55, 
 p.box((.9, .55, .4), (-.9, .15, 7.3), "white", rot=(0, 30, 0), bevel=0)
 p.cull(lambda c, n: abs(n.z) > .9 and (c.z < .1 or any(abs(c.z - z) < .1 for z in (.68, 1.32, 1.98, 2.62, 3.9, 4.54, 5.2, 5.84))))
 p.cull(lambda c, n: (6.38 < c.z < 6.57 and n.z > .95) or (6 < c.z < 6.3 and n.z < -.95))   # under the slime
-p.cull(lambda c, n: (3.1 < c.z < 3.35 and n.z < -.9) or (c.y < -2.4 and n.y > .99 and abs(c.x) < .1))
+p.cull(lambda c, n: (3.1 < c.z < 3.35 and n.z < -.9) or (7.3 < c.z < 7.4 and n.z > .9) or (c.y < -2.4 and n.y > .99 and abs(c.x) < .1))
 p.hull("box", (6.8, 5.7, 3.3), (0, 0, 1.65), color="orange"); p.hull("cyl", (3.2, 3.5), (-.05, .15, 5.0), color="blue")
 p.finish()
 

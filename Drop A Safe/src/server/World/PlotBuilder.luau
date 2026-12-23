@@ -20,17 +20,20 @@ local function decorateGarage(decor, floor)
 	Kit.Piece(decor, "GarageJunk", floor)
 	local sign = Kit.Block(decor, "GarageSign", V(28, 5, 0.2), floor * CFrame.new(0, 20.5, -24.9) * CFrame.Angles(0, 0, math.rad(-2.5)), C(60, 45, 40))
 	Kit.Text(sign, Enum.NormalId.Front, "GRANDPA'S GARAGE", C(255, 215, 110), 25)
-	local warning = Kit.Block(decor, "WarningSign", V(9, 4.4, 0.2), floor * CFrame.new(-19, 6.4, -28.4), C(245, 235, 210))
+	local warning = Kit.Block(decor, "WarningSign", V(9, 4.4, 0.2), floor * CFrame.new(-19, 6.4, -28.48) * CFrame.Angles(0, 0, math.rad(4)), C(245, 235, 210))
 	Kit.Text(warning, Enum.NormalId.Front, "KEEP OUT\n(nap time)", C(210, 50, 50), 30)
 
+	-- Light from the bulbs in the model
 	for _, x in { -18, 0, 18 } do
-		Kit.Block(decor, "Cord", V(0.2, 5, 0.2), floor * CFrame.new(x, 18, 6), C(40, 35, 35))
-		local bulb = Kit.Ball(decor, "Bulb", 1.4, floor * CFrame.new(x, 15.1, 6), C(255, 230, 150), M.Neon)
+		local at = Instance.new("Attachment")
+		at.Name = "Bulb"
+		at.Parent = sign
+		at.WorldPosition = (floor * CFrame.new(x, 15, 6)).Position
 		local light = Instance.new("PointLight")
 		light.Range = 28
 		light.Brightness = 1.4
 		light.Color = C(255, 220, 160)
-		light.Parent = bulb
+		light.Parent = at
 	end
 end
 
