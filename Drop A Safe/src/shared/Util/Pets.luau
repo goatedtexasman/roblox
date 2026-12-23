@@ -23,7 +23,7 @@ function Pets.Current(player)
 	return if id then Config[id] else nil
 end
 
--- One boost from Config/Pets, such as "Income". 0 without a pet that gives it.
+-- One boost from Config/Pets, such as "HaulSpeed". 0 without a pet that gives it.
 function Pets.Boost(player, name)
 	local pet = Pets.Current(player)
 	return pet and pet.Boost[name] or 0
