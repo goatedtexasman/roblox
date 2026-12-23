@@ -33,7 +33,7 @@ const TARGETS = [
   ["src/client", 'game:GetService("StarterPlayer").StarterPlayerScripts', "Client"],
 ];
 
-const TURN = path.join(__dirname, "studio-turn.lock");
+const TURN = path.join(os.tmpdir(), "drop-a-safe-studio.turn"); // outside the repo, so other clones see it too
 function holder() {
   if (!fs.existsSync(TURN) || Date.now() - fs.statSync(TURN).mtimeMs > 20 * 60000) return null;
   return fs.readFileSync(TURN, "utf8");
