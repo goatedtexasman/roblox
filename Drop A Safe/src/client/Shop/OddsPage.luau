@@ -88,7 +88,7 @@ function OddsPage.New(parent)
 		}, { Theme.Corner() })
 		button.Activated:Connect(function()
 			onPress()
-			page.Refresh()
+			page.Draw()
 		end)
 		pickButtons[index] = button
 	end
@@ -96,7 +96,7 @@ function OddsPage.New(parent)
 	pick(2, 0.24, function() floor = floor % #Tower.Heights + 1 end)
 	pick(3, 0.4, function() lucky = not lucky end)
 
-	function page.Refresh()
+	local function draw()
 		if not frame.Visible then
 			return
 		end
@@ -132,8 +132,10 @@ function OddsPage.New(parent)
 		end
 	end
 
+	page.Draw = draw
+
 	-- Starts on what the player would drop right now
-	function page.Open()
+	function page.Refresh()
 		local cash = player:GetAttribute("Cash") or 0
 		safe = 1
 		for i, tier in Safes do
@@ -144,7 +146,7 @@ function OddsPage.New(parent)
 		floor = player:GetAttribute("Lift") or 1
 		lucky = Luck.Boosts(nil) > 1
 		list.CanvasPosition = Vector2.zero
-		page.Refresh()
+		draw()
 	end
 
 	function page.Layout(small)
@@ -168,10 +170,10 @@ function OddsPage.New(parent)
 	buy.Activated:Connect(function()
 		Remotes.BuyPass:FireServer("Luck")
 	end)
-	player:GetAttributeChangedSignal(Passes.Attribute("Luck")):Connect(page.Refresh)
+	player:GetAttributeChangedSignal(Passes.Attribute("Luck")):Connect(draw)
 	workspace:GetAttributeChangedSignal("LuckMultiplier"):Connect(function()
 		lucky = Luck.Boosts(nil) > 1
-		page.Refresh()
+		draw()
 	end)
 	return page
 end

@@ -46,7 +46,7 @@ Permanent passes, not timed boosts: one price, nothing to run out, and no pressu
 
 ## Not done yet, in suggested order
 
-1. Test with 2+ players (Studio: Test tab, server with 2 players): stealing from a person, Frying Pan hits, flattening, two people racing for loot.
+1. Play with real people over the internet. Two simulated players already pass every stealing, pan, flattening, lock and race check (`node tools/studio.js two`), but without real lag.
 2. Compare real play times with the simulator and adjust prices.
 3. Try the new map on a phone. Loot, safes and the map are all Blender models now, and the map draws about twice as many calls as the old one (60 fps on a PC). The menus were checked on simulated iPhones and an iPad, but speed and touch need a real phone.
 4. Publish privately with max players set to 6 (there are 6 player bases), then test saving and quick rejoins. Saving and the leaderboard survive a rejoin in Studio; two servers fighting over one save is untested.
