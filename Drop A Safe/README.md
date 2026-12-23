@@ -62,9 +62,9 @@ After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/
 
 ## The drop cutscene
 
-Pressing DROP over the edge sends the camera down beside the safe. In the wreck something flickers between random loot, slower and slower, and shakes harder the rarer it is. Legendary and up shoots into the air and crashes back down; Mythic and Secret are rainbow. SKIP (Space, or A on a gamepad) ends it at any point.
+Pressing DROP over the edge sends the camera down beside the safe. The safe lands whole, thumps once for every rarity it climbs (bigger each time, with its odds counting up over it), then rocks, cracks and bursts in a white flash. Loot flickers past and the real one is left. Legendary and up first shoots into the air and crashes back down; Mythic and Secret are rainbow. The model for it is the egg in Snipe for Animals, from the owner's own video. SKIP (Space, or A on a gamepad) ends it at any point.
 
-- `Controllers/CutsceneController` has the camera and decides when it ends, `Effects/LootRoll` is what happens in the wreck (players nearby see that part too), `UI/RollPlate` is the screen. `RevealController` shows the loot to anyone who skipped.
+- `Controllers/CutsceneController` has the camera and decides when it ends, `Effects/LootRoll` runs the acts in the wreck (players nearby see that part too) with `SafeActor` (the safe), `Rays` (the light behind it) and `UI/OddsTag` (the odds over it). `UI/RollPlate` is the screen. `Config/Reveal` has the length of every act. `RevealController` shows the loot to anyone who skipped.
 - `LootService` marks the loot with `RevealAt`. Until then every screen keeps it invisible, and the dropper's 6 seconds alone with it only start after the cutscene. Airdrops have no owner, so no mystery.
 - To see a certain item: `game.ServerStorage.Debug:Invoke("NextLoot", "Universe")` on the server, then drop a safe.
 

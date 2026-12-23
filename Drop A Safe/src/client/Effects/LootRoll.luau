@@ -1,30 +1,35 @@
 --[[
-	The mystery after a smash: something floats over the wreck and flickers between random loot,
-	slower and slower. The rarer the real one, the harder it shakes towards the end. From Legendary up
-	it turns into a glowing shape, shoots into the air and crashes back down; Mythic and Secret glow
-	in rainbow colours. The real loot (LootController) appears the moment this ends.
+	The opening, in the wreck where the safe landed. The safe is still whole. It thumps once for every
+	rarity it climbs, bigger each time, and stops at the real one. Then it rocks and cracks. From
+	Legendary up it shoots into the air and crashes back down. It bursts, loot flickers past, and the
+	real loot (LootController) appears at RevealAt. Mythic and Secret go rainbow.
+	Everyone nearby sees this; the times of each act are in Config/Reveal.
 
-	LootRoll.Play(item, position, revealAt, onStep?) returns a roll:
-	  roll.Position   where the item is right now, for a camera to follow
-	  roll.Height     how far it has shot up, in studs
-	  roll:Cancel()   stop without the finale
-	onStep(rarity, event) runs on every flicker ("Step"), on "Launch" and at the end ("Done").
+	LootRoll.Play(spec) with spec = { Item, Tier = row of Config/Safes, Position = where the loot lies,
+	RevealAt, Facing? = flat direction the safe looks, OnEvent? } returns a roll:
+	  roll.Focus     what a camera should look at
+	  roll.Size      how big the safe is now, 1 = normal
+	  roll.Height    how far it has shot up, in studs
+	  roll:Cancel()  stop and clear everything up
+	OnEvent(event, rarity): "Step" for each rarity, "Launch", "Open" when it bursts, "Done" at the end.
+	The light rays stay behind the loot for the Hold time after that.
 ]]
-local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)
 local Reveal = require(Shared.Config.Reveal)
 local Models = require(Shared.Util.Models)
+local OddsTag = require(script.Parent.Parent.UI.OddsTag)
 local Burst = require(script.Parent.Burst)
+local Rays = require(script.Parent.Rays)
+local SafeActor = require(script.Parent.SafeActor)
 
 local LootRoll = {}
 LootRoll.__index = LootRoll
 local rng = Random.new()
-local FLAT = CFrame.Angles(0, 0, math.rad(90))
-local FLOAT = 1.2 -- studs above where the loot will lie, so it clears the rubble
+local WHITE = Color3.new(1, 1, 1)
 local LAUNCH_HEIGHT = 42
-local FASTEST, SLOWEST = 0.07, 0.32 -- seconds between flickers, first and last
+local FLICKERS = 7
 
 function LootRoll.Rainbow(offset)
 	return Color3.fromHSV((os.clock() * 0.6 + (offset or 0)) % 1, 0.75, 1)
@@ -43,69 +48,22 @@ local function deck()
 	local list = {}
 	for _, rarity in LootConfig.Rarities do
 		local pool = LootConfig.ByRarity[rarity.Id]
-		local item = pool[rng:NextInteger(1, #pool)]
-		local model = Models.Loot(item)
+		local model = Models.Loot(pool[rng:NextInteger(1, #pool)])
 		model.PrimaryPart.Anchored = true
-		table.insert(list, { Rarity = rarity, Model = model })
+		table.insert(list, model)
 	end
 	rng:Shuffle(list)
 	return list
 end
 
--- Height over the launch, t from 0 to 1: crouch, shoot up, hang, crash down
+-- Height over the launch, t from 0 to 1: shoot up, hang, crash down
 local function launchHeight(t)
-	if t < 0.14 then
-		return -0.7 * math.sin(t / 0.14 * math.pi)
-	elseif t < 0.6 then
-		local rise = (t - 0.14) / 0.46
-		return LAUNCH_HEIGHT * (1 - (1 - rise) ^ 3)
-	elseif t < 0.8 then
+	if t < 0.5 then
+		return LAUNCH_HEIGHT * (1 - (1 - t / 0.5) ^ 3)
+	elseif t < 0.78 then
 		return LAUNCH_HEIGHT
 	end
-	return LAUNCH_HEIGHT * (1 - ((t - 0.8) / 0.2) ^ 2)
-end
-
-function LootRoll:_tint(color)
-	self.Disc.Color = color
-	self.Lamp.Color = color
-end
-
-function LootRoll:_show(model)
-	if self.Model and self.Model ~= model then
-		self.Model.Parent = nil
-	end
-	self.Model = model
-	model:PivotTo(CFrame.new(self.Position))
-	model.Parent = self.Folder
-end
-
-function LootRoll:_launch()
-	local color = self.Rarity.Color
-	local real = Models.Loot(self.Item)
-	real.PrimaryPart.Anchored = true
-	table.insert(self.Made, real)
-	self:_show(real)
-	-- Only its outline shape shows until it lands
-	local glow = Instance.new("Highlight")
-	glow.FillTransparency, glow.OutlineColor = 0, Color3.new(1, 1, 1)
-	glow.FillColor = color
-	glow.DepthMode = Enum.HighlightDepthMode.Occluded
-	glow.Adornee = real
-	glow.Parent = self.Folder
-	self.Glow = glow
-	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
-	top.Position, bottom.Position = Vector3.new(0, 1.6, 0), Vector3.new(0, -1.6, 0)
-	top.Parent, bottom.Parent = real.PrimaryPart, real.PrimaryPart
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = top, bottom
-	trail.FaceCamera = true
-	trail.Color = if self.IsRainbow then rainbowTrail() else ColorSequence.new(Color3.new(1, 1, 1), color)
-	trail.Transparency = NumberSequence.new(0.1, 1)
-	trail.Lifetime = 0.6
-	trail.LightEmission, trail.LightInfluence = if self.IsRainbow then 0.15 else 0.7, 0
-	trail.Parent = real.PrimaryPart
-	Burst.Shockwave(self.Ground, 16, color, 0.4)
-	Burst.Emit(self.Ground + Vector3.new(0, 1, 0), { { Burst.Dust(0.9, Color3.fromRGB(205, 198, 185)), 16 * Burst.Detail(self.Ground) } })
+	return LAUNCH_HEIGHT * (1 - ((t - 0.78) / 0.22) ^ 2)
 end
 
 -- The rings and sparks that go with the real loot appearing
@@ -118,9 +76,6 @@ function LootRoll.Finale(ground, item)
 	local detail = math.max(Burst.Detail(ground), 0.2)
 	local rainbow = rank >= Reveal.RainbowRank
 	Burst.Shockwave(ground, 10 + rank * 5, color, 0.7)
-	if rank >= Reveal.LaunchRank then
-		Burst.Emit(ground + Vector3.new(0, 1, 0), { { Burst.Dust(1.2, Color3.fromRGB(205, 198, 185)), 24 * detail } })
-	end
 	for i = 1, if rainbow then 5 else 1 do
 		local tint = if rainbow then Color3.fromHSV(i / 5, 0.75, 1) else color
 		task.delay(i * 0.07, function()
@@ -132,108 +87,204 @@ function LootRoll.Finale(ground, item)
 	end
 end
 
-function LootRoll:_clean()
-	self.Over = true
+function LootRoll:_climb(rank)
+	local rarity = LootConfig.Rarities[rank]
+	self.Color = rarity.Color
+	if rank > 1 then
+		self.Actor:Bump(rarity.Color)
+	end
+	self.Rays:Rainbow(rank >= Reveal.RainbowRank)
+	self.Tag:Set(rarity.OneIn, rarity.Color)
+	self.OnEvent("Step", rarity)
+end
+
+function LootRoll:_launch()
+	self.Act = "Launch"
+	self.ActAt = os.clock()
+	local rainbow = self.Rank >= Reveal.RainbowRank
+	-- The trail hangs on its own part, because the safe turns while it flies
+	local carrier = Burst.Part({ Name = "Trail", Transparency = 1, Size = Vector3.one, Position = self.Actor.Position })
+	carrier.Parent = self.Folder
+	local left, right = Instance.new("Attachment"), Instance.new("Attachment")
+	left.Position, right.Position = Vector3.new(0, 2.4, 0), Vector3.new(0, -2.4, 0)
+	left.Parent, right.Parent = carrier, carrier
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = left, right
+	trail.FaceCamera = true
+	trail.Color = if rainbow then rainbowTrail() else ColorSequence.new(WHITE, self.Color)
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.Lifetime = 0.6
+	trail.LightEmission, trail.LightInfluence = if rainbow then 0.15 else 0.7, 0
+	trail.Parent = carrier
+	self.Carrier = carrier
+	self.Tag:Destroy()
+	self.Tag = nil
+	Burst.Shockwave(self.Ground, 18, self.Color, 0.4)
+	Burst.Emit(self.Ground + Vector3.new(0, 1, 0), { { Burst.Dust(0.9, Color3.fromRGB(205, 198, 185)), 16 * Burst.Detail(self.Ground) } })
+	self.OnEvent("Launch", self.Rarity)
+end
+
+function LootRoll:_open()
+	self.Act = "Flick"
+	self.Height = 0
+	self.Actor.Height = 0
+	self.Actor:Open(self.Color)
+	self.OpenedAt = os.clock()
+	if self.Tag then
+		self.Tag:Destroy()
+		self.Tag = nil
+	end
+	self.OnEvent("Open", self.Rarity)
+end
+
+function LootRoll:_update(dt)
+	local now = os.clock()
+	local camera = workspace.CurrentCamera
+	if self.Actor then
+		if self.Act == "Tease" then
+			local t = math.clamp((now - self.ActAt) / self.ActLength, 0, 1)
+			self.Actor:Rock(0.35 + 0.65 * t)
+			self.Actor:Glow(nil, math.max(0, t - 0.6) * 2)
+		elseif self.Act == "Launch" then
+			self.Height = launchHeight(math.clamp((now - self.ActAt) / self.ActLength, 0, 1))
+			self.Actor.Height = self.Height
+			self.Actor:Glow(if self.Rank >= Reveal.RainbowRank then LootRoll.Rainbow() else self.Color, 1)
+			self.Carrier.Position = self.Actor.Position
+		end
+		self.Actor:Update(dt)
+		if self.Act ~= "Flick" then
+			self.Focus, self.Size = self.Actor.Position, self.Actor.Size
+		end
+	end
+	if self.Act == "Flick" or self.Act == "Hold" then
+		self.Focus = self.Focus:Lerp(self.Rest, 1 - math.exp(-12 * dt))
+	end
+	if self.Card then
+		self.Card:PivotTo(CFrame.new(self.Rest) * CFrame.Angles(0, now * 6, 0))
+	end
+	if self.Tag then
+		self.Tag:Place(self.Focus + Vector3.new(0, 3.2 * self.Size + 1.6, 0))
+	end
+	if camera then
+		-- They grow with every rarity, flare up when it bursts and fade out at the end
+		local strength = 0.35 + 0.08 * self.Rung
+		if self.OpenedAt then
+			strength += 0.4 * math.exp(-4 * (now - self.OpenedAt))
+		end
+		if self.Act == "Hold" then
+			strength *= math.clamp((self.HoldEnds - now) / 0.4, 0, 1)
+		end
+		self.Rays:Place(self.Focus, camera.CFrame.Position, 9 + self.Rung * 0.9, self.Color:Lerp(WHITE, 0.45), math.min(strength, 1))
+	end
+end
+
+function LootRoll:Cancel()
+	if self.Gone then
+		return
+	end
+	self.Gone = true
 	self.Following:Disconnect()
-	for _, model in self.Made do
+	self.Actor:Destroy()
+	self.Rays:Destroy()
+	if self.Tag then
+		self.Tag:Destroy()
+	end
+	for _, model in self.Cards do
 		model:Destroy()
 	end
 	self.Folder:Destroy()
 end
 
-function LootRoll:Cancel()
-	if not self.Over then
-		self:_clean()
-	end
-end
-
-function LootRoll:_place(ends)
-	local now = os.clock()
-	local rank = self.Rank
-	local shake, spin
-	if self.LaunchedAt then
-		self.Height = launchHeight(math.clamp((now - self.LaunchedAt) / math.max(ends - self.LaunchedAt, 0.05), 0, 1))
-		shake, spin = 0.1, now * 14
-		if self.IsRainbow then
-			local color = LootRoll.Rainbow()
-			self.Glow.FillColor = color
-			self:_tint(color)
+function LootRoll:_run(ends, pace, times)
+	local due = os.clock()
+	-- Waits for the end of an act. Returns false when the roll was cancelled meanwhile.
+	local function act(seconds)
+		due += seconds * pace
+		if due > os.clock() then
+			task.wait(due - os.clock())
 		end
-	else
-		-- Every roll starts out the same. How much it shakes by the end is the hint.
-		local progress = math.clamp((now - self.StartedAt) / math.max(self.RollEnds - self.StartedAt, 0.05), 0, 1)
-		shake, spin = 0.03 + rank * 0.055 * progress ^ 2, now * 3
+		return not self.Gone
 	end
-	if GuiService.ReducedMotionEnabled then
-		shake *= 0.2
+	if not act(times.Land / 2) then
+		return
 	end
-	self.Position = self.Base + Vector3.new(0, self.Height, 0)
-	local function wobble(seed)
-		return math.noise(now * 22, seed) * 2 * shake
+	self:_climb(1)
+	if not act(times.Land / 2) then
+		return
 	end
-	if self.Model then
-		self.Model:PivotTo(CFrame.new(self.Position + Vector3.new(wobble(1), wobble(2), wobble(3)))
-			* CFrame.Angles(wobble(4) * 1.6, spin, wobble(5) * 1.6))
+	for rank = 2, self.Rank do
+		self.Rung = rank
+		self:_climb(rank)
+		if not act(Reveal.HopSeconds) then
+			return
+		end
 	end
+	self.Act, self.ActAt, self.ActLength = "Tease", os.clock(), math.max(times.Tease * pace, 0.05)
+	if not act(times.Tease) then
+		return
+	end
+	if times.Launch > 0 then
+		self.ActLength = math.max(times.Launch * pace, 0.05)
+		self:_launch()
+		if not act(times.Launch) then
+			return
+		end
+	end
+	self:_open()
+	for i = 1, FLICKERS do
+		if self.Card then
+			self.Card.Parent = nil
+		end
+		self.Card = self.Cards[(i - 1) % #self.Cards + 1]
+		self.Card:PivotTo(CFrame.new(self.Rest))
+		self.Card.Parent = self.Folder
+		-- Slower and slower, adding up to the whole act
+		if not act(times.Flick * i / (FLICKERS * (FLICKERS + 1) / 2)) then
+			return
+		end
+	end
+	if ends > os.clock() then
+		task.wait(ends - os.clock())
+	end
+	if self.Gone then
+		return
+	end
+	self.Card:Destroy()
+	self.Card = nil
+	self.Act, self.HoldEnds = "Hold", os.clock() + times.Hold
+	LootRoll.Finale(self.Ground, self.Item)
+	self.OnEvent("Done", self.Rarity)
+	task.wait(times.Hold)
+	self:Cancel()
 end
 
-function LootRoll.Play(item, position, revealAt, onStep)
-	onStep = onStep or function() end
-	local left = math.max(revealAt - workspace:GetServerTimeNow(), 0)
+function LootRoll.Play(spec)
+	local item = spec.Item
 	local rank = Reveal.Rank(item.Rarity)
-	local now = os.clock()
-	local ends = now + left
-	local launch = math.min(Reveal.Times(item.Rarity).Launch, left)
+	local times = Reveal.Times(item.Rarity)
+	local left = math.max(spec.RevealAt - workspace:GetServerTimeNow(), 0)
+	local ground = spec.Position - Vector3.new(0, 2.6, 0)
+	local facing = spec.Facing
+	if not facing then
+		local camera = workspace.CurrentCamera
+		local flat = (camera.CFrame.Position - ground) * Vector3.new(1, 0, 1)
+		facing = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LootRoll"
 	folder.Parent = workspace
+	local actor = SafeActor.New(spec.Tier, ground, facing, folder)
 	local self = setmetatable({
-		Item = item, Rarity = LootConfig.RarityById[item.Rarity], Rank = rank, IsRainbow = rank >= Reveal.RainbowRank,
-		Ground = position - Vector3.new(0, 2.5, 0), Base = position + Vector3.new(0, FLOAT, 0), Position = position, Height = 0,
-		StartedAt = now, RollEnds = ends - launch, Folder = folder, Made = {}, Over = false,
+		Item = item, Rarity = LootConfig.RarityById[item.Rarity], Rank = rank, OnEvent = spec.OnEvent or function() end,
+		Ground = ground, Rest = spec.Position + Vector3.new(0, 0.8, 0), Focus = actor.Position, Size = 1, Height = 0,
+		Folder = folder, Actor = actor, Rays = Rays.New(folder), Tag = OddsTag.New(folder), Cards = deck(),
+		Color = LootConfig.Rarities[1].Color, Rung = 1, Act = "Climb", Gone = false,
 	}, LootRoll)
-	local cards = deck()
-	for _, card in cards do
-		table.insert(self.Made, card.Model)
-	end
-	self.Disc = Burst.Part({ Name = "Glow", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Transparency = 0.45, Size = Vector3.new(0.15, 9, 9), CFrame = CFrame.new(self.Ground + Vector3.new(0, 0.15, 0)) * FLAT })
-	self.Disc.Parent = folder
-	self.Lamp = Instance.new("PointLight")
-	self.Lamp.Brightness, self.Lamp.Range = 1.5, 16
-	self.Lamp.Parent = self.Disc
-	self.Following = RunService.RenderStepped:Connect(function()
-		self:_place(ends)
+	self.Following = RunService.RenderStepped:Connect(function(dt)
+		self:_update(dt)
 	end)
-
-	task.spawn(function()
-		local index = 0
-		while not self.Over and os.clock() < self.RollEnds do
-			index += 1
-			local card = cards[(index - 1) % #cards + 1]
-			self:_show(card.Model)
-			self:_tint(card.Rarity.Color)
-			onStep(card.Rarity, "Step")
-			local progress = (os.clock() - now) / math.max(self.RollEnds - now, 0.05)
-			local pause = FASTEST + (SLOWEST - FASTEST) * math.clamp(progress, 0, 1) ^ 2
-			task.wait(math.min(pause, self.RollEnds - os.clock()))
-		end
-		if self.Over then
-			return
-		end
-		if launch > 0 then
-			self:_tint(self.Rarity.Color)
-			self:_launch()
-			self.LaunchedAt = os.clock()
-			onStep(self.Rarity, "Launch")
-			task.wait(ends - os.clock())
-			if self.Over then
-				return
-			end
-		end
-		self:_clean()
-		LootRoll.Finale(self.Ground, item)
-		onStep(self.Rarity, "Done")
-	end)
+	-- The message took a moment to arrive, so every act runs a touch faster to end on time
+	task.spawn(self._run, self, os.clock() + left, left / times.Mystery, times)
 	return self
 end
 

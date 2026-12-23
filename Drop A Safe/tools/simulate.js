@@ -88,14 +88,14 @@ function load() {
 	const S = [...safes.matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Cost: field(m[0], 'Cost'), Luck: field(m[0], 'Luck') }));
 	if (!S.length || !rarities.length || rarities.some((r) => !items.some((i) => i.Rarity === r.Id))) throw new Error('Every rarity needs an item');
 	const R = {};
-	for (const key of ['RollSeconds', 'RollPerRank', 'LaunchRank', 'LaunchSeconds', 'HoldSeconds', 'HoldPerRank']) R[key] = field(reveal, key);
+	for (const key of ['LandSeconds', 'HopSeconds', 'TeaseSeconds', 'LaunchRank', 'LaunchSeconds', 'FlickSeconds', 'HoldSeconds', 'HoldPerRank']) R[key] = field(reveal, key);
 	return { G, S, T, U, W, R, rarities, items };
 }
 const { G, S, T, U, W, R, rarities, items } = load();
 // Seconds the drop cutscene lasts after the smash, for loot worth this much
 const cutscene = (income) => {
 	const rank = rarities.findIndex((r) => r.Id === items.find((i) => i.Income === income).Rarity) + 1;
-	return R.RollSeconds + R.HoldSeconds + (R.RollPerRank + R.HoldPerRank) * rank + (rank >= R.LaunchRank ? R.LaunchSeconds : 0);
+	return R.LandSeconds + R.HopSeconds * (rank - 1) + R.TeaseSeconds + R.FlickSeconds + R.HoldSeconds + R.HoldPerRank * rank + (rank >= R.LaunchRank ? R.LaunchSeconds : 0);
 };
 const pools = rarities.map((r) => items.filter((i) => i.Rarity === r.Id).map((i) => i.Income));
 

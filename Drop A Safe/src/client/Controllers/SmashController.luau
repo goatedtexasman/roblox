@@ -56,7 +56,8 @@ local function onSmashed(info)
 	if detail > 0 then
 		local scale = 1 + fall
 		local speed = 28 + fall * 60
-		Chunks.Throw(position, 18 * detail, tier.Color, tier.Material, speed)
+		-- With an owner the safe itself stays whole for the opening, so only bits come off now
+		Chunks.Throw(position, (if info.RevealAt then 7 else 18) * detail, tier.Color, tier.Material, speed)
 		Chunks.Throw(position, 9 * detail, STONE, Enum.Material.Concrete, speed * 0.8)
 		Burst.Emit(position + Vector3.new(0, 1.5, 0), {
 			{ Burst.Dust(scale, Color3.fromRGB(205, 198, 185)), 34 * detail },
@@ -110,9 +111,9 @@ local function onSmashed(info)
 	end
 	if not mine then
 		if distance < ROLL_DISTANCE then
-			LootRoll.Play(item, info.LootPosition, info.RevealAt)
+			LootRoll.Play({ Item = item, Tier = tier, Position = info.LootPosition, RevealAt = info.RevealAt })
 		end
-	elseif not CutsceneController.Land(info, item) then
+	elseif not CutsceneController.Land(info, item, tier) then
 		LootController.Unveil(info.RevealAt)
 		RevealController.Show(item, info.Luck)
 	end

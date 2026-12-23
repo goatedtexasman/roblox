@@ -33,7 +33,7 @@ function LootService.Spawn(item, position, owner, droppedBy)
 	local freeAt = workspace:GetServerTimeNow()
 	if owner then
 		local times = Reveal.Times(item.Rarity)
-		local revealAt = freeAt + times.Roll + times.Launch
+		local revealAt = freeAt + times.Mystery
 		model:SetAttribute("RevealAt", revealAt)
 		freeAt = revealAt + times.Hold + Game.OwnerGrabSeconds
 	end
