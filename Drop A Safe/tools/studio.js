@@ -9,6 +9,7 @@
     node tools/studio.js play | stop | log [id]
     node tools/studio.js fresh [id]                   play from zero, silent, without loading or saving (for tests)
     node tools/studio.js saved [id]                   play silent with a separate test save that does load and save
+    node tools/studio.js two [id]                     two players against each other; opens extra windows (tests/two.server.lua)
     node tools/studio.js shot <file.png> [id]         picture of the viewport
 
   Several sessions sharing the one Studio window take turns:
@@ -85,7 +86,7 @@ child.stdout.on("data", (data) => {
 function request(method, params) {
   return new Promise((resolve, reject) => {
     const id = ++nextId;
-    const timer = setTimeout(() => reject(new Error(method + " timed out")), 120000);
+    const timer = setTimeout(() => reject(new Error(method + " timed out")), 240000);
     waiting[id] = (message) => {
       clearTimeout(timer);
       delete waiting[id];
@@ -178,7 +179,7 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
   const id = args[{ run: 2, shot: 1 }[command] || 0] || (studios.length === 1 && studios[0].id);
   if (!id) throw new Error(studios.length ? "Several Studio windows are open. Pass an id from: list" : "No Studio window is connected.");
   const mode = (studios.find((s) => s.id === id) || {}).mode;
-  if (["push", "play", "fresh", "saved"].includes(command) && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
+  if (["push", "play", "fresh", "saved", "two"].includes(command) && mode !== "Edit") throw new Error("Studio is playing (" + mode + "). Stop first, in case someone is mid-game.");
   if (command === "push") {
     const root = paths ? only(paths) : ROOT;
     await push(id, root);
@@ -190,6 +191,24 @@ return "built the map: " .. #map:GetDescendants() .. " objects"` }));
     if (command !== "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: set(command === "play" ? null : command) });
     console.log(await call("start_stop_play", { studio_id: id, is_start: command !== "stop" }));
     if (command === "stop") await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: set(null) }).catch(() => console.log("Could not clear the test settings, run: play"));
+  }
+  else if (command === "two") {
+    // Both scripts are only in the place while the test runs
+    const read = (name) => quote(fs.readFileSync(path.join(ROOT, "tests", name), "utf8").replace(/\r\n/g, "\n"));
+    console.log(await call("execute_luau", { studio_id: id, datamodel_type: "Edit", code: `
+local flags = { [game:GetService("ServerStorage")] = "FreshSave", [game:GetService("ReplicatedStorage")] = "Muted" }
+local added = {}
+local function add(class, source, parent)
+  local s = Instance.new(class); s.Name = "TwoPlayerTest"; s.Source = source; s.Parent = parent
+  table.insert(added, s)
+end
+for service, flag in flags do service:SetAttribute(flag, true) end
+add("Script", ${read("two.server.lua")}, game:GetService("ServerScriptService"))
+add("LocalScript", ${read("two.client.lua")}, game:GetService("StarterPlayer").StarterPlayerScripts)
+local ok, result = pcall(function() return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "two") end)
+for _, s in added do s:Destroy() end
+for service, flag in flags do service:SetAttribute(flag, nil) end
+return tostring(result)` }));
   }
   else if (command === "shot") {
     const playing = !JSON.stringify(studios.find((s) => s.id === id)).includes('"mode":"Edit"');

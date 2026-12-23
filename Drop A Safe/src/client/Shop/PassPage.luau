@@ -6,28 +6,20 @@ local Passes = require(Shared.Util.Passes)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Showcase = require(script.Parent.Parent.UI.Showcase)
+local OddsPage = require(script.Parent.OddsPage)
 local PassModels = require(script.Parent.PassModels)
 local PassPrice = require(script.Parent.PassPrice)
 
 local PassPage = {}
 local player = Players.LocalPlayer
 
-function PassPage.AnyPasses()
-	for _, id in Config.Order do
-		if Passes.State(player, id) then
-			return true
-		end
-	end
-	return false
-end
-
--- openOdds() shows the odds page, the only place luck can be bought
-function PassPage.New(parent, openOdds)
+function PassPage.New(parent, board)
+	local odds = OddsPage.New(parent) -- the only place luck can be bought
 	local frame = Theme.New("Frame", { Name = "Passes", Parent = parent, Visible = false, BackgroundTransparency = 1 }, {
 		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local cards = {}
-	for i, id in Config.Order do
+	for i, id in Config.Shop do
 		local pass = Config[id]
 		local card = Theme.New("Frame", { Name = id, Parent = frame, LayoutOrder = i, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, Size = UDim2.new(1 / 3, -6, 1, 0) }, { Theme.Corner() })
 		local picture = Showcase.New({ Name = "Picture", Parent = card })
@@ -37,7 +29,7 @@ function PassPage.New(parent, openOdds)
 		local buy = Theme.Button({ Name = "Buy", Parent = card, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10) })
 		buy.Activated:Connect(function()
 			if pass.ChangesOdds then
-				openOdds()
+				board.Show(odds)
 			else
 				Remotes.BuyPass:FireServer(id)
 			end
@@ -46,6 +38,16 @@ function PassPage.New(parent, openOdds)
 	end
 
 	local page = { Frame = frame }
+	board.Add(odds, page)
+
+	function page.Ready()
+		for _, id in Config.Shop do
+			if Passes.State(player, id) then
+				return true
+			end
+		end
+		return false
+	end
 
 	function page.Layout(small)
 		local titleHeight, lineHeight, buyHeight = if small then 24 else 40, if small then 32 else 60, if small then 36 else 54
@@ -82,7 +84,7 @@ function PassPage.New(parent, openOdds)
 
 	-- For gamepads
 	function page.First()
-		for _, id in Config.Order do
+		for _, id in Config.Shop do
 			if cards[id].Frame.Visible then
 				return cards[id].Buy
 			end
@@ -90,7 +92,7 @@ function PassPage.New(parent, openOdds)
 		return nil
 	end
 
-	for _, id in Config.Order do
+	for _, id in Config.Shop do
 		player:GetAttributeChangedSignal(Passes.Attribute(id)):Connect(page.Refresh)
 	end
 	page.Refresh()
