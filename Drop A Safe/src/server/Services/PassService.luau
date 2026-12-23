@@ -51,6 +51,9 @@ local function checkPolicy(player)
 	return oddsAllowed[player]
 end
 
+-- May this player have paid random items? nil if Roblox has not answered. May wait.
+PassService.OddsAllowed = checkPolicy
+
 -- Returns false if it should be tried again soon
 local function check(player, id)
 	local pass = Config[id]

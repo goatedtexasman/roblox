@@ -1,0 +1,170 @@
+-- What is on screen during the drop cutscene: two black film bars, a skip button, and once the safe
+-- lands a sign with a safe dial. The dial has one mark per rarity and its needle points at the one
+-- showing. Legendary and up gets a bigger sign with chasing bulbs.
+local TweenService = game:GetService("TweenService")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local LootConfig = require(Shared.Config.Loot)
+local Reveal = require(Shared.Config.Reveal)
+local Format = require(Shared.Util.Format)
+local Theme = require(script.Parent.Theme)
+local Layout = require(script.Parent.Layout)
+local Sign = require(script.Parent.Sign)
+
+local RollPlate = {}
+RollPlate.__index = RollPlate
+local BAR = 0.075 -- share of the screen height
+
+local function slide(object, seconds, goal)
+	TweenService:Create(object, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
+end
+
+function RollPlate.New(onSkip)
+	local bars = Theme.Screen("CutsceneBars", 0)
+	bars.ScreenInsets = Enum.ScreenInsets.None
+	local screen = Theme.Screen("Cutscene", 3)
+	local self = setmetatable({ Bars = {}, Screens = { bars, screen }, Screen = screen }, RollPlate)
+	for _, y in { 0, 1 } do
+		local bar = Theme.New("Frame", { Parent = bars, BorderSizePixel = 0, BackgroundColor3 = Theme.Ink, AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0) })
+		slide(bar, 0.3, { Size = UDim2.fromScale(1, BAR) })
+		table.insert(self.Bars, bar)
+	end
+	local small = Layout.Small
+	local cap = Layout.Key("SPACE", "A")
+	-- Above the Lucky Minute ticket, which has the corner on a computer
+	local capWidth = if not cap then 0 elseif #cap > 1 then 62 else 28
+	local skip = Theme.New("TextButton", {
+		Name = "Skip", Parent = screen, Text = "", BackgroundColor3 = Theme.Board, BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, if small then -34 else -96),
+		Size = UDim2.fromOffset(if cap then capWidth + 78 else 92, 44),
+	}, { Theme.Corner(), Theme.Stroke(2.5, Theme.SteelLight, true) })
+	if cap then
+		Theme.KeyCap({ Parent = skip, Text = cap, TextSize = 16, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 9, 0.5, 0), Size = UDim2.fromOffset(capWidth, 26) })
+	end
+	Theme.Text({
+		Parent = skip, Text = "SKIP", FontFace = Theme.Font, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(if cap then capWidth + 9 else 0, 0), Size = UDim2.new(1, if cap then -capWidth - 9 else 0, 1, 0),
+	})
+	skip.Activated:Connect(onSkip)
+	self.Skip = skip
+	return self
+end
+
+-- Where the needle points for a rarity, in degrees: Common bottom left, Secret bottom right
+local function angle(rank)
+	local count = #LootConfig.Rarities
+	return -135 + 270 * (rank - 1) / (count - 1)
+end
+
+-- Everything on it is turned around the middle, so each piece sits in its own full-size frame
+local function needleDial(parent, inset, size)
+	local dial = Theme.New("Frame", { Name = "Dial", Parent = parent, BorderSizePixel = 0, BackgroundColor3 = Theme.Steel, Position = UDim2.fromOffset(inset, inset), Size = UDim2.fromOffset(size, size) }, {
+		Theme.New("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Theme.Stroke(2, Theme.Ink, true),
+	})
+	local function arm(rotation)
+		return Theme.New("Frame", { Parent = dial, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Rotation = rotation })
+	end
+	for rank, rarity in LootConfig.Rarities do
+		Theme.New("Frame", { Parent = arm(angle(rank)), BorderSizePixel = 0, BackgroundColor3 = rarity.Color, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.05), Size = UDim2.fromScale(0.13, 0.17) })
+	end
+	local needle = arm(angle(1))
+	needle.Name = "Needle"
+	Theme.New("Frame", { Parent = needle, BorderSizePixel = 0, BackgroundColor3 = Theme.White, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.09, 0.34) })
+	Theme.New("Frame", { Parent = dial, BorderSizePixel = 0, BackgroundColor3 = Theme.SteelLight, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.24, 0.24) }, { Theme.New("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	return needle
+end
+
+function RollPlate:_open()
+	local small = Layout.Small
+	local height = if small then 66 else 116
+	self.Height = height
+	-- Just wide enough for the longest rarity. It grows for the result.
+	local board = Sign.Board({
+		Name = "Plate", Parent = self.Screen, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if small then -34 else -96),
+		Size = UDim2.fromOffset(if small then 200 else 350, height),
+	}, if small then 3 else 5)
+	self.Scale = Theme.New("UIScale", { Parent = board, Scale = 0.8 })
+	slide(self.Scale, 0.15, { Scale = 1 })
+	self.Frame = board:FindFirstChildOfClass("UIStroke")
+	local inset = if small then 8 else 14
+	-- The words keep their height at the bottom when the board grows upwards
+	local row = Theme.New("Frame", { Name = "Row", Parent = board, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, height) })
+	self.Needle = needleDial(row, inset, height - inset * 2)
+	local function line(y, share, props)
+		props.Parent, props.Position, props.Size = row, UDim2.new(0, height, y, 0), UDim2.new(1, -height - inset, share, 0)
+		return Theme.Text(props)
+	end
+	self.Title = line(0, 1, { Name = "Title", FontFace = Theme.Font, TextSize = if small then 34 else 60 })
+	self.Name = line(0.6, 0.28, { Name = "Item", TextSize = if small then 17 else 27 })
+	local right = Enum.TextXAlignment.Right
+	self.Price = line(0.08, 0.5, { Name = "Price", FontFace = Theme.Font, TextSize = if small then 26 else 44, TextColor3 = Theme.Green, TextXAlignment = right })
+	self.Luck = line(0.6, 0.28, { Name = "Luck", FontFace = Theme.Font, TextSize = if small then 15 else 23, TextColor3 = Theme.Gold, TextXAlignment = right })
+	self.Board = board
+end
+
+-- One click of the dial
+function RollPlate:Step(rarity)
+	if not self.Board then
+		self:_open()
+	end
+	slide(self.Needle, 0.06, { Rotation = angle(Reveal.Rank(rarity.Id)) })
+	self.Title.Text, self.Title.TextColor3 = string.upper(rarity.Id), rarity.Color
+end
+
+-- Shot into the air: nobody knows any more
+function RollPlate:Mystery()
+	if not self.Board then
+		self:_open()
+	end
+	self.Title.Text, self.Title.TextColor3 = "???", Theme.White
+	self.Spin = TweenService:Create(self.Needle, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Rotation = self.Needle.Rotation + 1440 })
+	self.Spin:Play()
+end
+
+function RollPlate:Result(item, rarity, luck)
+	if not self.Board then
+		self:_open()
+	end
+	local small, rank = Layout.Small, Reveal.Rank(rarity.Id)
+	if self.Spin then
+		self.Spin:Cancel()
+	end
+	slide(self.Needle, 0.06, { Rotation = angle(rank) })
+	self.Title.Text, self.Title.TextColor3 = string.upper(rarity.Id), rarity.Color
+	self.Title.Position, self.Title.Size = UDim2.new(0, self.Height, 0.08, 0), UDim2.new(self.Title.Size.X, UDim.new(0.5, 0))
+	self.Name.Text = item.Name
+	self.Price.Text = Format.Cash(item.Income) .. "/s"
+	self.Luck.Text = string.format("%.1fx LUCK", luck)
+	self.Frame.Color = rarity.Color
+	local width, height = if small then 340 else 570, self.Height
+	if rank >= Reveal.LaunchRank then
+		local bulb = if small then 7 else 12
+		height += bulb * 2
+		local chase = Sign.Bulbs({ Name = "Bulbs", Parent = self.Board, Position = UDim2.fromOffset(0, if small then 3 else 6), Size = UDim2.new(1, 0, 0, bulb * 2) }, 16, bulb)
+		task.spawn(function()
+			while self.Board.Parent do
+				chase()
+				task.wait(0.16)
+			end
+		end)
+	end
+	self.Board.Size = UDim2.fromOffset(width, height)
+	self.Scale.Scale = 1.15
+	slide(self.Scale, 0.2, { Scale = 1 })
+end
+
+function RollPlate:Close()
+	self.Skip.Visible = false
+	if self.Board then
+		slide(self.Scale, 0.15, { Scale = 0 })
+	end
+	for _, bar in self.Bars do
+		slide(bar, 0.25, { Size = UDim2.fromScale(1, 0) })
+	end
+	task.delay(0.3, function()
+		for _, screen in self.Screens do
+			screen:Destroy()
+		end
+	end)
+end
+
+return RollPlate

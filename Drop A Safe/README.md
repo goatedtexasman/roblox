@@ -10,7 +10,7 @@ Open `Drop A Safe.rbxlx` in Roblox Studio and press Play. The file is not in git
 
     rojo build default.project.json -o "Drop A Safe.rbxlx"
 
-Controls: **E** use, **F** drop the safe, **G** upgrades, click to swing the Frying Pan. Touch and gamepad have buttons for the same things.
+Controls: **E** use, **F** drop the safe, **G** upgrades, hold **Shift** or **Q** to sprint, **R** zip home once you own it, click to swing the Frying Pan. Touch and gamepad have buttons for the same things.
 
 Saving only works once the place is published and Game Settings > Security > Enable Studio Access to API Services is on. Playtests in Studio use their own save, separate from the live game.
 
@@ -18,14 +18,14 @@ Saving only works once the place is published and Game Settings > Security > Ena
 
 | Folder | What is in it |
 |---|---|
-| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `Passes` (game passes), `Pets`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Game` (everything else). Balance changes only touch this folder. |
+| `src/shared/Config` | All the numbers and lists: `Safes`, `Loot`, `Tower`, `Upgrades`, `Passes` (game passes), `Pets`, `World` (map layout), `Lighting` (sun, shadows, colours, phone version), `Reveal` (how long the drop cutscene lasts), `Vault` (the Robux ladder), `Pans`, `Game` (everything else). Balance changes only touch this folder. |
 | `src/shared/Util` | Luck rolls and odds, who has which game pass, safe and loot models and their tags, the two fonts, number formatting |
 | `src/shared/Remotes.luau` | Every client/server message |
 | `src/server/World` | Builds and finds the map: one builder each for ground, tower, yard, bases, props and scenery, plus lighting |
 | `src/server/Services` | One file per system (below) |
 | `src/client/Controllers` | One file per screen or effect: HUD, shop, drop button, guide line, prompts, effects. `AnimationController` moves arms and bodies in code, with no uploaded animations |
-| `src/client/Shop` | The PASSES tab of the shop board: cards, prices, 3D pictures, and the odds page Roblox requires for selling luck |
-| `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `Layout` (phone or desktop) |
+| `src/client/Shop` | The tabs of the shop board, one file each (the contract is at the top of `ShopController`), and the odds page Roblox requires for selling luck |
+| `src/client/UI` | `Theme` (colours, buttons, text), `Sign` (boards, bulbs, awning, hazard tape, dial), `Showcase` (3D models inside menus), `Banner` (big moments), `RollPlate` (the sign and film bars in the drop cutscene), `Layout` (phone or desktop) |
 | `src/client/Effects` | Shared pieces for effects: debris, bursts, camera, sounds (`Master` in `Sounds.luau` sets the volume of every effect; music has its own in `Controllers/MusicController.luau`) |
 | `tests` | Scripts that play the game inside a running playtest |
 | `tools/simulate.js` | Pretend players that show how long each purchase takes. Run it after changing prices. |
@@ -40,15 +40,25 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | DataService | Load, save, the only place player values change |
 | PassService | Game passes: asks Roblox who owns what, opens the purchase window |
 | PetService | Which owned pet follows each player |
+| ProductService | Developer products: the one receipt handler |
+| PlusService | Roblox Plus perks: daily safe, gold name |
+| VaultService | Opening vault boxes, timed 2x cash, chosen pan |
 | CarryService | The safe or loot over a player's head |
 | SafeService | Buying, dropping, falling, smashing |
 | LootService | Loot on the ground and who may grab it |
 | PlotService | Bases, pedestals, income, selling, stealing, locking, Grandpa's NPC base |
 | StunService, PanService | Getting flattened, the Frying Pan |
-| TowerService, UpgradeService | Lifts; upgrades and rebirth |
+| TowerService, UpgradeService | Lifts; the upgrade tree and rebirth |
+| SprintService, ZipService | Sprinting and its stamina meter; the Zip Home ability |
 | PropService, EventService | Smashable cars and stalls; Lucky Minute and airdrops |
 | DebugService | Studio-only cheats, listed at the top of the file |
 | LeaderboardService | Fills Map.Leaderboard: most cash held at once and rebirths, saved in two OrderedDataStores |
+
+## The upgrade tree
+
+`Config/Upgrades` holds every stat (levels, prices, what a level gives) and every hexagon (which levels it holds, what opens it, where it sits). The top of that file explains how to add or move one. `Util/Tree` decides what is for sale, for the server and the menu alike, and stops with an error if the hexagons don't cover every level. `Util/Stats` turns levels, game passes and rebirths into income, luck and speed; anything new that boosts a player goes there. The menu itself is `client/Shop/UpgradesPage`.
+
+Upgrades are saved by stat, not by hexagon, so moving, splitting or renaming hexagons never touches a save.
 
 ## How the GUI should look
 
@@ -76,6 +86,25 @@ Four pets, each a game pass with one boost, all in `Config/Pets`. One follows at
 - `Luck.Chances` must match `Luck.Roll`, because the odds page shows it to people paying. `tests/passes.client.lua` checks.
 - 2x Luck counts as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items): sold only from the odds page, and hidden and switched off for players Roblox says can't have those. A new thing that changes luck must be added to that page.
 
+### Roblox Plus
+
+Subscribers, and the Premium members who are left, get 10% more base cash, a daily safe, a gold name and shiny safes: `Config/Plus`, `Util/Plus`, `PlusService`, `Shop/PlusStrip`. Test with `Debug:Invoke("Plus", true)`. The daily safe holds random loot and comes with something paid, so its odds are on the odds page, and players Roblox restricts get 10 minutes of 2x cash instead.
+
+### The vault
+
+`Config/Vault` is a row of boxes opened in order, the first free, each one a developer product a little dearer than the last. It ends when all are open. Rewards are minutes of 2x cash and looks for the Frying Pan (`Config/Pans`).
+
+- Never sell cash, or safes, for Robux: safes are random and bought with cash, so every safe would become a paid random item.
+- `ProductService` is the only place that may set `ProcessReceipt`. It gives a purchase once and confirms it after the save went through. `tests/receipts.server.lua` checks that.
+
+## The drop cutscene
+
+Pressing DROP over the edge sends the camera down beside the safe. In the wreck something flickers between random loot, slower and slower, and shakes harder the rarer it is. Legendary and up shoots into the air and crashes back down; Mythic and Secret are rainbow. SKIP (Space, or A on a gamepad) ends it at any point.
+
+- `Controllers/CutsceneController` has the camera and decides when it ends, `Effects/LootRoll` is what happens in the wreck (players nearby see that part too), `UI/RollPlate` is the screen. `RevealController` shows the loot to anyone who skipped.
+- `LootService` marks the loot with `RevealAt`. Until then every screen keeps it invisible, and the dropper's 6 seconds alone with it only start after the cutscene. Airdrops have no owner, so no mystery.
+- To see a certain item: `game.ServerStorage.Debug:Invoke("NextLoot", "Universe")` on the server, then drop a safe.
+
 ## How the light should look
 
 Soft, bright cartoon daylight: blue shadows that are never black, strong colours, very little bloom. All numbers are in `Config/Lighting`.
@@ -88,6 +117,6 @@ Soft, bright cartoon daylight: blue shadows that are never black, strong colours
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/wreck.client.lua` (aiming at props and what they pay), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

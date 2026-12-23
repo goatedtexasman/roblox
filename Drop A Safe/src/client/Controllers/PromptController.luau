@@ -19,7 +19,16 @@ local function apply(prompt)
 end
 
 function PromptController.Start()
-	local plots = workspace:WaitForChild("Map"):WaitForChild("Plots")
+	local map = workspace:WaitForChild("Map")
+	local plots = map:WaitForChild("Plots")
+	-- With the Express Lift the ground lift goes to your best floor, so its sign says so
+	local ground = map:WaitForChild("Tower"):WaitForChild("Lift0"):WaitForChild("LiftPrompt")
+	local function groundLift()
+		ground.ObjectText = "Floor " .. (if player:GetAttribute("Express") == 1 then player:GetAttribute("Lift") or 1 else 1)
+	end
+	player:GetAttributeChangedSignal("Express"):Connect(groundLift)
+	player:GetAttributeChangedSignal("Lift"):Connect(groundLift)
+	groundLift()
 	local function added(instance)
 		if instance:IsA("ProximityPrompt") then
 			prompts[instance] = true

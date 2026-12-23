@@ -8,10 +8,10 @@ Based on Roblox's Most Popular row and guides to those games, December 2026.
 |---|---|---|
 | Steal An Egg, Steal a Brainrot | Mystery item, carry it home, passive income, other players can take it | Loot on pedestals, stealing with a 2.5 s hold, base lock, Frying Pan |
 | Throw An Egg Into Space | One silly verb; distance equals luck | Drop height equals luck, tower floors as progression |
-| Real Plane Damage, Voxel Wars | Watching things break | Safes smash, cars and stalls get wrecked for bonus cash |
+| Real Plane Damage, Voxel Wars | Watching things break | Safes smash, and cars and stalls glow gold while you aim and pay cash when hit |
 | DON'T TRUST YOUR FRIENDS | Players are the danger | A falling safe flattens whoever is under it and makes them drop their loot |
 
-The twist: the drop that makes you lucky also puts your loot far below you, next to everyone else. You get 6 seconds alone with it. Higher is luckier but takes longer to climb.
+The twist: the drop that makes you lucky also puts your loot far below you, next to everyone else. You get 6 seconds alone with it, counted from the end of the drop cutscene. Higher is luckier but takes longer to climb.
 
 Searching for "Drop A Safe" and close names found no game with this loop. The nearest was Break and Steal, where you open safes at pedestals. Search Roblox itself before settling on the name.
 
@@ -21,18 +21,33 @@ Roblox says its recommendations look at engagement, retention and monetization (
 
 1. Take a safe from the yard. Rusty is free.
 2. Ride the lifts. Each floor must be unlocked.
-3. Face over the edge and drop. Luck = safe luck x (1 + fall / 60) x Lucky Minute.
+3. Face over the edge and drop. A cutscene follows the safe down and rolls through the rarities. Luck = safe luck x (1 + fall / 60) x Lucky Minute.
 4. Jump down and grab the loot. There is no fall damage.
 5. Bring it home. It pays every second.
-6. Buy floors, strength, pedestals and better safes. Rebirth for +50% income.
+6. Spend it in the upgrade tree and on better safes. Rebirth for +50% income: it resets the tree, except abilities.
 
 Side action: rob Grandpa's Garage (an NPC base, so stealing works in an empty server), rob players, catch airdrops.
 
 ## Numbers
 
-Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:38, floor 2 at 3:50, Gold Safe 6:50, floor 3 at 7:37, first rebirth 12:57, and rebirths 2 to 4 at 28, 46 and 69 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
+Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:36, floor 2 at 4:13, floor 3 at 8:05, Gold Safe 8:07, first rebirth 13:13, and rebirths 2 to 4 at 28, 44 and 62 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
 
-Safes are paid for on every drop. After the first few minutes permanent upgrades come about 3 minutes apart, so a fourth upgrade (such as + income) would help.
+Safes are paid for on every drop. The longest wait for an upgrade in the first hour is about 2 and a half minutes.
+
+## Upgrade tree
+
+A honeycomb like the one in Grow Wings: a safe in the middle and six coloured branches. Buying a hexagon opens the ones after it.
+
+| Branch | Gives | Ability on it (bought once, kept through rebirths) |
+|---|---|---|
+| Up: tower | Floors 2 to 7 | Express Lift: the ground lift goes to your best floor |
+| Up right: luck | +10% luck a level, 8 levels | Double Drop: 15% chance of a second item |
+| Down right: money | +10% income a level, 10 levels | |
+| Down: base | Pedestals 5 to 10 | Zip Home: teleport to your base every 90 s, not with a safe or stolen loot |
+| Down left: speed | +4% speed a level (6), +1 s of sprint a level (6) | Second Wind: dropping a safe refills stamina |
+| Up left: strength | Haul safes faster, 15 levels | |
+
+Everyone can sprint from the start: 1.45x speed for 3 seconds, refilled at 0.4 s per second.
 
 ## Game passes
 
@@ -42,7 +57,9 @@ Safes are paid for on every drop. After the first few minutes permanent upgrades
 | 2x Luck | Double luck on every safe you drop | Every item can still drop for everyone. Airdrops ignore it. |
 | VIP | Gold pan and base sign, [VIP] in chat, 2x cash while away | Looks, plus something that only counts when not playing |
 
-Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 12:57 without passes (unchanged), 9:29 with cash, 10:34 with luck, 7:46 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
+The vault (`Config/Vault`) is the cheap way in, after Grow a Garden's Forever Pack: nine boxes opened in order, free then 7 to 99 Robux, for minutes of 2x cash and pan looks. Unlike that one it ends, shows every reward and price up front, and has no timer.
+
+Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 13:13 without passes, 9:38 with cash, 11:00 with luck, 8:08 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
 
 ## Pets
 
@@ -55,7 +72,7 @@ For new players who want a shorter grind. Known pets, never random ones, and one
 | Guard Bulldog | 79 | Base lock 75 s instead of 45, thieves hold 4 s instead of 2.5 |
 | Piggy Banker | 99 | $40 a second, not multiplied by rebirths or passes |
 
-Simulated with the pig from the first second: Gold Safe at 4:31 instead of 6:50, first rebirth 11:20 instead of 12:57 (12% sooner), sixth rebirth 5% sooner. The hamster and raccoon save 4% or less overall; you feel them in how fast you move. The simulator has no thieves, so the bulldog is untested.
+Simulated with the pig from the first second: Gold Safe at 6:00 instead of 7:44, first rebirth 11:34 instead of 12:57 (11% sooner), sixth rebirth 5% sooner. The raccoon brings the first rebirth to 12:09; the hamster saves 3% or less, and you feel it in how fast you haul. The simulator has no thieves among players, so it says nothing about the bulldog.
 
 ## Not done yet, in suggested order
 

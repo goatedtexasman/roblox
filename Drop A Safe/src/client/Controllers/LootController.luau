@@ -1,16 +1,22 @@
 -- Loot on the ground and on pedestals turns and bobs, new drops pop out of the wreck, and rare
--- loot sparkles. Only on this screen: the server's copy never moves.
+-- loot sparkles. Freshly smashed loot stays invisible until its RevealAt, while Effects/LootRoll plays
+-- in its place. Only on this screen: the server's copy never moves.
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)
+local Reveal = require(Shared.Config.Reveal)
 local Layout = require(script.Parent.Parent.UI.Layout)
 local Burst = require(script.Parent.Parent.Effects.Burst)
+local LootRoll = require(script.Parent.Parent.Effects.LootRoll)
 
 local LootController = {}
+local player = Players.LocalPlayer
 local VIEW_DISTANCE = 170
 local POP_SECONDS = 0.5
 local POP_HEIGHT = 5
-local tracked = {} -- [model] = { Root, Base, Phase, Born? }
+local tracked = {} -- [model] = { Root, Base, Phase, Born?, Hidden?, Bare?, Rainbow? }
+local unveiled = {} -- [RevealAt] = true for loot shown early on this screen
 
 local function track(model, isNew)
 	local root = model:IsA("Model") and model.PrimaryPart
@@ -34,6 +40,47 @@ local function sparkle(model)
 	})
 	emitter.Enabled = true
 	emitter.Parent = model.PrimaryPart
+	if rank >= Reveal.RainbowRank then
+		local glow = Instance.new("Highlight")
+		glow.FillTransparency = 0.75
+		glow.DepthMode = Enum.HighlightDepthMode.Occluded
+		glow.Parent = model
+		tracked[model].Rainbow = glow
+	end
+end
+
+local function secret(model)
+	local revealAt = model:GetAttribute("RevealAt")
+	return revealAt ~= nil and not unveiled[revealAt] and workspace:GetServerTimeNow() < revealAt
+end
+
+local function setHidden(model, hidden)
+	for _, thing in model:GetDescendants() do
+		if thing:IsA("BasePart") then
+			thing.LocalTransparencyModifier = if hidden then 1 else 0
+		elseif thing:IsA("BillboardGui") or thing:IsA("ProximityPrompt") then
+			thing.Enabled = not hidden
+		end
+	end
+end
+
+-- The words and the light beam over loot. In the cutscene the sign on screen says it all.
+local function setSigns(model, shown)
+	for _, thing in model:GetDescendants() do
+		if thing:IsA("BillboardGui") then
+			thing.Enabled = shown
+		elseif thing.Name == "Beam" and thing:IsA("BasePart") then
+			thing.LocalTransparencyModifier = if shown then 0 else 1
+		end
+	end
+end
+
+-- Shows loot before its time, for a player who skipped the cutscene
+function LootController.Unveil(revealAt)
+	unveiled[revealAt] = true
+	task.delay(30, function()
+		unveiled[revealAt] = nil
+	end)
 end
 
 function LootController.Start()
@@ -43,7 +90,11 @@ function LootController.Start()
 	local function added(model, isNew)
 		if model.Parent == ground and not tracked[model] then
 			track(model, isNew)
-			if tracked[model] then
+			local state = tracked[model]
+			if state and secret(model) then
+				state.Hidden = true
+				setHidden(model, true)
+			elseif state then
 				sparkle(model)
 			end
 		end
@@ -59,9 +110,26 @@ function LootController.Start()
 		end
 		local now, eye = os.clock(), camera.CFrame.Position
 		for model, state in tracked do
+			if state.Bare and not player:GetAttribute("Cutscene") then
+				state.Bare = nil
+				setSigns(model, true)
+			end
 			if not model.Parent or not state.Root.Parent then
 				tracked[model] = nil
+			elseif state.Hidden then
+				if not secret(model) then
+					state.Hidden, state.Born = nil, now
+					setHidden(model, false)
+					if player:GetAttribute("Cutscene") then
+						state.Bare = true
+						setSigns(model, false)
+					end
+					sparkle(model)
+				end
 			elseif (state.Base.Position - eye).Magnitude < VIEW_DISTANCE then
+				if state.Rainbow then
+					state.Rainbow.FillColor, state.Rainbow.OutlineColor = LootRoll.Rainbow(state.Phase), LootRoll.Rainbow(state.Phase + 0.3)
+				end
 				local lift = math.sin(now * 2 + state.Phase) * 0.35
 				local turn = now * 0.9 + state.Phase
 				local age = state.Born and now - state.Born

@@ -9,12 +9,12 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local LootConfig = require(Shared.Config.Loot)
-local Upgrades = require(Shared.Config.Upgrades)
 local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
 local Passes = require(Shared.Util.Passes)
 local Pets = require(Shared.Util.Pets)
+local Stats = require(Shared.Util.Stats)
 local PassConfig = require(Shared.Config.Passes)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
@@ -40,10 +40,6 @@ local function isLocked(plot)
 	return workspace:GetServerTimeNow() < (plot.Model:GetAttribute("LockedUntil") or 0)
 end
 
-local function incomeMultiplier(player)
-	return (1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus) * Passes.Multiplier(player, "Cash")
-end
-
 local function salePrice(player, item)
 	return item.Income * Game.SellSeconds * Passes.Multiplier(player, "Cash")
 end
@@ -58,7 +54,7 @@ local function updateIncome(plot)
 			total += slot.Item.Income
 		end
 	end
-	plot.Owner:SetAttribute("Income", total * incomeMultiplier(plot.Owner))
+	plot.Owner:SetAttribute("Income", Stats.Income(plot.Owner, total))
 end
 
 -- How long a thief must hold; the owner's pet can slow them down
@@ -261,7 +257,7 @@ local function checkDelivery(plot)
 		item.OnDelivered()
 	end
 	put(plot, n, item.Item)
-	toast(player, item.Name .. ": +" .. Format.Cash(item.Item.Income * incomeMultiplier(player)) .. "/s", GREEN, "Deliver")
+	toast(player, item.Name .. ": +" .. Format.Cash(item.Item.Income * Stats.IncomeMultiplier(player)) .. "/s", GREEN, "Deliver")
 end
 
 function PlotService.CancelTheftsFrom(plot)
@@ -269,6 +265,20 @@ function PlotService.CancelTheftsFrom(plot)
 		if slot.Thief then
 			CarryService.Drop(slot.Thief)
 		end
+	end
+end
+
+-- Call after anything that Stats.Income reads has changed
+function PlotService.RefreshIncome(player)
+	if plotOf[player] then
+		updateIncome(plotOf[player])
+	end
+end
+
+function PlotService.SendHome(player)
+	local plot = plotOf[player]
+	if plot and player.Character then
+		player.Character:PivotTo(plot.Model.Spawn.CFrame + Vector3.new(0, 4, 0))
 	end
 end
 
@@ -387,7 +397,7 @@ function PlotService.PlayerAdded(player)
 
 	if data.LastSeen > 0 then
 		local away = math.min(os.time() - data.LastSeen, Game.OfflineMaxHours * 3600)
-		local earned = math.floor(away * player:GetAttribute("Income") * Game.OfflineShare * (if Passes.Has(player, "Vip") then PassConfig.Vip.AwayMultiplier else 1))
+		local earned = math.floor(away * player:GetAttribute("Income") / Passes.CashBoost(player) * Game.OfflineShare * (if Passes.Has(player, "Vip") then PassConfig.Vip.AwayMultiplier else 1))
 		if earned > 0 then
 			DataService.AddCash(player, earned)
 			task.delay(4, toast, player, "Your loot earned " .. Format.Cash(earned) .. " while you were away!", GREEN)
@@ -397,13 +407,23 @@ function PlotService.PlayerAdded(player)
 	player:GetAttributeChangedSignal("Slots"):Connect(function()
 		updatePedestals(plot)
 	end)
-	for _, id in { "Cash", "Vip" } do
-		player:GetAttributeChangedSignal(Passes.Attribute(id)):Connect(function()
+	player:GetAttributeChangedSignal("Payday"):Connect(function()
+		PlotService.RefreshIncome(player)
+	end)
+	for _, attribute in { Passes.Attribute("Cash"), Passes.Attribute("Vip"), "Plus" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
 			if plot.Owner == player then
 				applyPasses(plot)
 			end
 		end)
 	end
+	local boosted = Passes.CashBoost(player)
+	player:GetAttributeChangedSignal("CashBoost"):Connect(function() -- every second, so only act on a start or an end
+		if Passes.CashBoost(player) ~= boosted and plot.Owner == player then
+			boosted = Passes.CashBoost(player)
+			applyPasses(plot)
+		end
+	end)
 	player.CharacterAdded:Connect(function(character)
 		toSpawn(plot, character)
 	end)

@@ -48,6 +48,22 @@ Checked on 2026-12-23. Creating them and choosing prices is the owner's to do. T
 4. **Leave 2x Luck unlisted** in Monetization > Shop. A listed pass can be bought outside the game, where nobody sees the odds and the game can't hide it from players who may not have it. The other two can be listed.
 5. Prices in the game follow Creator Hub by themselves.
 
+## The vault
+
+Eight developer products: Monetization > Developer Products > Create developer product. Suggested prices are below; all of them together cost 343 Robux. Copy each id into `src/shared/Config/Vault.luau`. The vault stays hidden from players until all eight have one. Leave them unlisted, because they are meant to be opened in order.
+
+| Box | Name | Price | Description to paste |
+|---|---|---|---|
+| 1 | (free, no product) | 0 | 5 minutes of 2x cash |
+| 2 | Vault Box 2 | 7 | 10 minutes of 2x cash while you play. |
+| 3 | Vault Box 3 | 12 | The Pizza Pan, a new look for your Frying Pan. |
+| 4 | Vault Box 4 | 19 | 25 minutes of 2x cash while you play. |
+| 5 | Vault Box 5 | 29 | The Ice Pan, a new look for your Frying Pan. |
+| 6 | Vault Box 6 | 39 | 60 minutes of 2x cash while you play. |
+| 7 | Vault Box 7 | 59 | The Lava Pan, a new look for your Frying Pan. |
+| 8 | Vault Box 8 | 79 | 2 hours of 2x cash while you play. |
+| 9 | Vault Box 9 | 99 | The Void Pan, a new look for your Frying Pan. |
+
 ## Facts for the questionnaire
 
 These describe the game as it is now. The owner picks the answers; retake it if a change alters one.
@@ -56,7 +72,7 @@ These describe the game as it is now. The owner picks the answers; retake it if 
 - Stealing: players take silly loot from each other's bases. Cartoonish, no real crime shown.
 - Random loot: each smashed safe rolls an item. Safes cost cash earned in the game.
 - Gambling: no slots, cards, dice or betting.
-- Spending: three game passes for Robux, once they have their ids. 2x Cash and VIP are not random. 2x Luck changes the odds of random loot, which Roblox counts as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items), so answer yes to that. The game shows the odds of every item before it can be bought, and hides the pass where Roblox restricts it. Cash itself is never sold.
+- Spending: three game passes and eight vault boxes for Robux, once they have their ids. 2x Cash, VIP and the vault are not random. 2x Luck changes the odds of random loot, which Roblox counts as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items), so answer yes to that. The game shows the odds of every item before it can be bought, and hides the pass where Roblox restricts it. Roblox Plus and Premium members get a free safe a day; its loot is random too, so its odds are shown and it is swapped for 2x cash where Roblox restricts it. Cash itself is never sold.
 - Chat: only Roblox's own chat.
 - One item is a toilet and another is Grandpa's false teeth, in case it asks about crude humor.
 
@@ -68,7 +84,7 @@ These describe the game as it is now. The owner picks the answers; retake it if 
 
 Under Roblox's 1,000 characters. The first line matters most, since it is what people see before opening the rest.
 
-> Haul a safe up the tower, shove it off the edge, and grab whatever falls out before somebody else does.
+> Haul a safe up the tower, shove it off the edge, and take home whatever falls out.
 >
 > Higher drops are luckier. You might get a lost sock. You might get a solid gold toilet.
 >
@@ -78,6 +94,8 @@ Under Roblox's 1,000 characters. The first line matters most, since it is what p
 > - Rob your neighbours, then lock your own base
 > - Buy better safes: Steel, Gold, Diamond, Lava, Void
 > - Look out below. Seriously.
+>
+> Roblox Plus and Premium members get +10% cash, a free safe every day and a gold nametag.
 >
 > Plays on computer, phone, tablet and controller. Your progress saves.
 

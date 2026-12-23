@@ -1,189 +1,321 @@
--- The UPGRADES tab: one row per upgrade, and rebirth at the bottom.
+--[[
+	The UPGRADES tab: the upgrade tree, a bar that sells the selected hexagon, FIND and REBIRTH.
+	This file knows what is owned, for sale and selected. The rest is in files of its own:
+	  TreeView     the window: dragging and zooming
+	  TreeNode     one hexagon           TreeModels   its picture
+	  TreeBar      the bar at the bottom
+	  RebirthSign  the rebirth button
+	What is for sale comes from Util/Tree, the same rules the server uses.
+	While the page is hidden only the green dot is kept up to date.
+]]
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Upgrades = require(Shared.Config.Upgrades)
-local LootConfig = require(Shared.Config.Loot)
-local Safes = require(Shared.Config.Safes)
-local Models = require(Shared.Util.Models)
-local Format = require(Shared.Util.Format)
+local Tree = require(Shared.Util.Tree)
 local Remotes = require(Shared.Remotes)
+local Layout = require(script.Parent.Parent.UI.Layout)
 local Theme = require(script.Parent.Parent.UI.Theme)
-local Banner = require(script.Parent.Parent.UI.Banner)
-local Showcase = require(script.Parent.Parent.UI.Showcase)
-local CameraFx = require(script.Parent.Parent.Effects.CameraFx)
 local Sounds = require(script.Parent.Parent.Effects.Sounds)
+local RebirthSign = require(script.Parent.RebirthSign)
+local TreeBar = require(script.Parent.TreeBar)
+local TreeNode = require(script.Parent.TreeNode)
+local TreeView = require(script.Parent.TreeView)
 
 local UpgradesPage = {}
 local player = Players.LocalPlayer
-
--- What each row says at a level
-local LINES = {
-	Lift = function(level, maxed) return if maxed then "Top floor" else string.format("Floor %d > %d, more luck", level, level + 1) end,
-	Strength = function(level, maxed) return if maxed then "Full speed" else "Haul safes faster" end,
-	Slots = function(level, maxed) return if maxed then level .. " items" else string.format("%d > %d items", level, level + 1) end,
-}
-
-local function block(model, size, cframe, color, class)
-	local part = Theme.New(class or "Part", { Parent = model, Anchored = true, Size = size, CFrame = cframe, Color = color, Material = Enum.Material.SmoothPlastic })
-	model.PrimaryPart = model.PrimaryPart or part
-	return part
-end
-
--- The model beside each row
-local PICTURES = {
-	Lift = function()
-		local model = Instance.new("Model")
-		block(model, Vector3.new(5, 0.7, 5), CFrame.new(), Theme.Gold)
-		block(model, Vector3.new(4.2, 0.3, 4.2), CFrame.new(0, 0.4, 0), Color3.fromRGB(60, 235, 255))
-		block(model, Vector3.new(1.1, 2, 0.8), CFrame.new(0, 1.9, 0), Theme.Green)
-		for _, side in { -1, 1 } do
-			block(model, Vector3.new(0.8, 1.6, 1.5), CFrame.new(side * 0.75, 3.7, 0) * CFrame.Angles(0, -side * math.pi / 2, 0), Theme.Green, "WedgePart")
-		end
-		return model
-	end,
-	Strength = function()
-		return Models.Safe(Safes[1])
-	end,
-	Slots = function()
-		local model = Models.Loot(LootConfig.ById.Duck)
-		block(model, Vector3.new(3.6, 1.8, 3.6), model.PrimaryPart.CFrame * CFrame.new(0, -2.7, 0), Color3.fromRGB(245, 245, 250))
-		return model
-	end,
-}
-
--- A price you can pay is a solid button, one you can't is dull
-local function priceLook(button, can, color)
-	button.BackgroundColor3 = if can then color else Theme.Off
-	button.TextColor3 = if can then Theme.Ink else Theme.Muted
-end
+local PHONE_ZOOM = 0.8 -- names are 12 pixels high at this
+local HALF = Vector2.new(74, 66) -- room for half a hexagon when fitting the tree
+local HUB = { Id = "Hub", At = { 0, 0 }, Name = "Your safe", Color = Theme.SteelLight, Model = "Hub", Levels = 0, Special = true }
 
 function UpgradesPage.New(parent, board)
-	local list = Theme.New("ScrollingFrame", {
-		Name = "List", Parent = parent, BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 6, ScrollBarImageColor3 = Theme.Gold, Selectable = false,
-	}, {
-		Theme.New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-
-	local rows = {}
-	local all = {}
-	local function row(index, name, model, steps)
-		local frame = Theme.New("Frame", { Name = name, Parent = list, LayoutOrder = index, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0 }, { Theme.Corner() })
-		local picture = Showcase.New({ Name = "Picture", Parent = frame })
-		Showcase.Set(picture, model)
-		local label = Theme.Text({ Name = "Title", Parent = frame, FontFace = Theme.Font, Text = string.upper(name) })
-		local line = Theme.Text({ Name = "Line", Parent = frame, TextColor3 = Theme.Muted })
-		-- One square per level
-		local pips = {}
-		local pipRow = Theme.New("Frame", { Name = "Pips", Parent = frame, BackgroundTransparency = 1 }, {
-			Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
-		})
-		for i = 1, steps do
-			pips[i] = Theme.New("Frame", { Parent = pipRow, LayoutOrder = i, BorderSizePixel = 0, BackgroundColor3 = Theme.Board, Size = UDim2.new(1 / steps, -3, 1, 0) })
-		end
-		local buy = Theme.Button({ Name = "Buy", Parent = frame, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0) })
-		local entry = { Frame = frame, Picture = picture, Title = label, Line = line, PipRow = pipRow, Pips = pips, Buy = buy, Scale = Theme.New("UIScale", { Parent = buy }) }
-		table.insert(all, entry)
-		return entry
+	local frame = Theme.New("Frame", { Name = "Upgrades", Parent = parent, BackgroundTransparency = 1 })
+	local get = Tree.Reader(player)
+	local function shown()
+		return frame.Visible and parent.Visible
 	end
-	for i, id in Upgrades.Order do
-		rows[id] = row(i, Upgrades[id].Name, PICTURES[id](), Upgrades[id].Max)
-		rows[id].Buy.Activated:Connect(function()
-			Remotes.BuyUpgrade:FireServer(id)
-		end)
-	end
-	-- Rebirth wipes progress, so it takes two presses
-	local rebirth = row(#Upgrades.Order + 1, "Rebirth", Models.Safe(Safes[#Safes]), 0)
-	local confirmUntil = 0
+	local view = TreeView.New({ Name = "Tree", Parent = frame, BackgroundColor3 = Theme.Board:Lerp(Theme.Inset, 0.5), BorderSizePixel = 0 }, shown)
+	local bar = TreeBar.New(frame)
+	local rebirth = RebirthSign.New(frame, board)
+	local find = Theme.Button({ Name = "Find", Parent = frame, Visible = false, ZIndex = 3 })
 
-	local page = { Frame = list }
+	local page = { Frame = frame, Wide = true }
+	local hexes = {} -- [node id or "Hub"], from TreeNode
+	local states = { Hub = "Owned" }
+	local open = {} -- every open node, in the order of the config: { Node, Cost, Can }
+	local selected = "Hub"
+	local small = false
+	local fitted = false -- since the board was opened
 
-	function page.Layout(small)
-		local height = if small then 56 else 88
-		local left = height + 6
-		local buyWidth = if small then 84 else 132
-		for _, entry in all do
-			entry.Frame.Size = UDim2.new(1, -10, 0, height)
-			entry.Picture.Position, entry.Picture.Size = UDim2.fromOffset(4, 4), UDim2.fromOffset(height - 8, height - 8)
-			entry.Title.Position, entry.Title.Size, entry.Title.TextSize = UDim2.fromOffset(left, if small then 3 else 7), UDim2.new(1, -left - buyWidth - 20, 0, if small then 20 else 32), if small then 20 else 32
-			entry.Line.Position, entry.Line.Size, entry.Line.TextSize = UDim2.fromOffset(left, if small then 23 else 39), UDim2.new(1, -left - buyWidth - 20, 0, if small then 15 else 22), if small then 13 else 18
-			entry.PipRow.Position, entry.PipRow.Size = UDim2.fromOffset(left, if small then 43 else 68), UDim2.new(1, -left - buyWidth - 24, 0, if small then 6 else 9)
-			entry.Buy.Size, entry.Buy.TextSize = UDim2.fromOffset(buyWidth, if small then 38 else 56), if small then 21 else 36
+	local function entryOf(id)
+		for i, entry in open do
+			if entry.Node.Id == id then
+				return entry, i
+			end
 		end
+		return nil, 0
+	end
+
+	-- The one to point a player at: the first they can pay for, or else the first there is
+	local function best()
+		for _, entry in open do
+			if entry.Can then
+				return entry.Node.Id
+			end
+		end
+		return if open[1] then open[1].Node.Id else "Hub"
+	end
+
+	local function drawBar()
+		local node = Tree.ById[selected]
+		local entry = entryOf(selected)
+		bar.Show(node, states[selected], if node then Tree.Level(node.Stat, get) else 0, if entry then entry.Cost else 0, entry ~= nil and entry.Can)
+	end
+
+	local function select(id)
+		if id ~= selected then
+			hexes[selected].Select(false)
+			selected = id
+		end
+		hexes[id].Select(true)
+		drawBar()
+	end
+
+	-- Selects one the player did not click on, and takes a gamepad's selection along
+	local function moveTo(id)
+		select(id)
+		if Layout.Gamepad then
+			GuiService.SelectedObject = hexes[id].Button
+		end
+	end
+
+	local function buy(id)
+		if states[id] == "Open" then
+			Remotes.BuyUpgrade:FireServer(Tree.ById[id].Stat)
+		end
+	end
+
+	local function wire(id)
+		return function(button)
+			button.InputBegan:Connect(view.Begin)
+			button.Activated:Connect(function(input)
+				if not view.IsClick(input) then
+					return
+				end
+				-- The BUY button is a long way off for a gamepad, so pressing the hexagon buys
+				if selected == id and Layout.Gamepad then
+					buy(id)
+				else
+					select(id)
+				end
+			end)
+			button.SelectionGained:Connect(function()
+				select(id)
+				view.Reveal(TreeNode.Place(hexes[id].Info))
+			end)
+		end
+	end
+	hexes.Hub = TreeNode.New(view.World, HUB, wire("Hub"))
+	for _, node in Tree.Nodes do
+		local stat = Upgrades[node.Stat]
+		hexes[node.Id] = TreeNode.New(view.World, {
+			Id = node.Id, At = node.At, Name = node.Name, Color = stat.Color, Model = node.Stat, Levels = node.To - node.From, Special = stat.Ability, Ability = stat.Ability,
+		}, wire(node.Id))
+	end
+
+	-- Works out what is open. Cheap, so it also runs while hidden.
+	local function survey()
+		table.clear(open)
+		for _, node in Tree.Nodes do
+			local state = Tree.State(node, get)
+			states[node.Id] = state
+			if state == "Open" then
+				table.insert(open, { Node = node, Cost = Tree.Cost(node, get), Can = false })
+			end
+		end
+	end
+
+	-- What the player's cash changes. Runs every second.
+	local function tally()
+		local cash = player:GetAttribute("Cash") or 0
+		local ready = 0
+		for _, entry in open do
+			entry.Can = cash >= entry.Cost
+			if entry.Can then
+				ready += 1
+			end
+		end
+		board.SetBadge(ready > 0)
+		if not shown() then
+			return
+		end
+		for _, entry in open do
+			hexes[entry.Node.Id].Afford(entry.Can)
+		end
+		find.Visible = ready > 0
+		find.Text = "FIND  " .. ready .. " READY"
+		local entry = entryOf(selected)
+		bar.Afford(entry ~= nil and entry.Can)
+		rebirth.Refresh()
+	end
+
+	-- The box around the middles of the hexagons whose state counts
+	local function around(counts)
+		local low, high = Vector2.zero, Vector2.zero
+		for id, state in states do
+			if counts[state] then
+				local place = TreeNode.Place(hexes[id].Info)
+				low, high = low:Min(place), high:Max(place)
+			end
+		end
+		return low, high
+	end
+
+	local function draw()
+		hexes.Hub.Show("Owned", 0, 0)
+		for _, node in Tree.Nodes do
+			local hex = hexes[node.Id]
+			local state = states[node.Id]
+			local level = Tree.Level(node.Stat, get) - node.From
+			local new = hex.Show(state, level, if state == "Open" then Tree.Cost(node, get) else 0)
+			if new and fitted then
+				hex.Pop(0.3)
+			end
+		end
+		view.SetBounds(around({ Owned = true, Open = true, Mystery = true }))
+	end
+
+	local function fit()
+		if small then
+			view.Look(Vector2.zero, PHONE_ZOOM)
+			return
+		end
+		local low, high = around({ Owned = true, Open = true })
+		if not view.Fit(low - HALF, high + HALF) then
+			-- Too much to read at once, so start where there is something to buy
+			view.Look(TreeNode.Place(hexes[selected].Info), view.Readable)
+		end
+	end
+
+	function page.Refresh()
+		survey()
+		if not shown() then
+			tally()
+			return
+		end
+		draw()
+		tally()
+		if not fitted then
+			fitted = true
+			view.Moved = false
+			select(if states[selected] == "Open" then selected else best())
+			fit()
+		end
+		drawBar()
 	end
 
 	function page.First()
-		return rows[Upgrades.Order[1]].Buy
+		return hexes[best()].Button
 	end
 
-	local function refresh()
-		local cash = player:GetAttribute("Cash") or 0
-		local affordable = false
-		for _, id in Upgrades.Order do
-			local upgrade = Upgrades[id]
-			local level = player:GetAttribute(id) or upgrade.Start
-			local maxed = level >= upgrade.Max
-			local cost = if maxed then 0 else upgrade.Cost(level)
-			local can = not maxed and cash >= cost
-			affordable = affordable or can
-			rows[id].Line.Text = LINES[id](level, maxed)
-			for i, pip in rows[id].Pips do
-				pip.BackgroundColor3 = if i <= level then Theme.Gold else Theme.Board
-			end
-			rows[id].Buy.Text = if maxed then "MAX" else Format.Cash(cost)
-			priceLook(rows[id].Buy, can, Theme.Green)
+	function page.Layout(isSmall)
+		if small ~= isSmall then
+			small = isSmall
+			view.Moved = false
 		end
-		local cost = Upgrades.Rebirth.Cost(player:GetAttribute("Rebirths") or 0)
-		local confirming = os.clock() < confirmUntil
-		rebirth.Line.Text = if confirming then "You lose everything else. Sure?" else string.format("Start over, +%d%% income forever", (Upgrades.Rebirth.IncomeBonus or 0.5) * 100)
-		rebirth.Line.TextColor3 = if confirming then Theme.Red else Theme.Muted
-		rebirth.Buy.Text = if confirming then "YES" else Format.Cash(cost)
-		priceLook(rebirth.Buy, cash >= cost, if confirming then Theme.Red else Theme.Gold)
-		board.SetBadge(affordable)
+		local barHeight = bar.Layout(small)
+		view.Canvas.Size = UDim2.new(1, 0, 1, -barHeight - (if small then 4 else 8))
+		rebirth.Layout(small)
+		local edge = if small then 4 else 8
+		find.Position, find.Size, find.TextSize = UDim2.fromOffset(edge, edge), if small then UDim2.fromOffset(112, 30) else UDim2.fromOffset(178, 44), if small then 18 else 28
+		if shown() and fitted then
+			drawBar() -- it names keys
+		end
 	end
-	rebirth.Buy.Activated:Connect(function()
-		if (player:GetAttribute("Cash") or 0) < Upgrades.Rebirth.Cost(player:GetAttribute("Rebirths") or 0) then
+
+	view.Canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if shown() and fitted and not view.Moved then
+			fit()
+		end
+	end)
+	parent:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not parent.Visible then
+			fitted = false
+		end
+	end)
+
+	bar.Buy.Activated:Connect(function()
+		buy(selected)
+	end)
+	find.Activated:Connect(function()
+		local _, from = entryOf(selected)
+		for step = 0, #open - 1 do
+			local entry = open[(from + step) % #open + 1]
+			if entry.Can then
+				moveTo(entry.Node.Id)
+				view.GoTo(TreeNode.Place(entry.Node))
+				return
+			end
+		end
+	end)
+
+	-- What a finished hexagon opened, its own stat first
+	local function after(node)
+		local other
+		for _, entry in open do
+			if entry.Node.After == node.Id then
+				if entry.Node.Stat == node.Stat then
+					return entry.Node
+				end
+				other = other or entry.Node
+			end
+		end
+		return other
+	end
+
+	-- A rebirth changes every stat at once, so changes are gathered and drawn together
+	local bought -- node that just got a level
+	local waiting = false
+	local function update()
+		waiting = false
+		local node = bought
+		bought = nil
+		page.Refresh()
+		if not shown() then
 			return
 		end
-		if os.clock() < confirmUntil then
-			confirmUntil = 0
-			Remotes.Rebirth:FireServer()
-		else
-			confirmUntil = os.clock() + 4
-			task.delay(4.1, refresh)
+		if node then
+			hexes[node.Id].Pop(1.2)
+			local nextNode = if node.Id == selected and states[node.Id] == "Owned" then after(node) else nil
+			if nextNode then
+				moveTo(nextNode.Id)
+				view.Reveal(TreeNode.Place(nextNode))
+			end
+		elseif states[selected] == "Hidden" then
+			select("Hub")
 		end
-		refresh()
-	end)
-
-	player:GetAttributeChangedSignal("Cash"):Connect(refresh)
-	for _, id in Upgrades.Order do
-		local level = player:GetAttribute(id)
-		player:GetAttributeChangedSignal(id):Connect(function()
+	end
+	for _, stat in Upgrades.Order do
+		local level = player:GetAttribute(stat)
+		player:GetAttributeChangedSignal(stat):Connect(function()
 			local before = level
-			level = player:GetAttribute(id)
+			level = player:GetAttribute(stat)
 			if before and level and level > before then
-				rows[id].Scale.Scale = 1.25
-				TweenService:Create(rows[id].Scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+				for _, node in Tree.Nodes do
+					if node.Stat == stat and level > node.From and level <= node.To then
+						bought = node
+					end
+				end
 				Sounds.Cue("Upgrade")
 			end
-			refresh()
+			if not waiting then
+				waiting = true
+				task.defer(update)
+			end
 		end)
 	end
-	local rebirths = player:GetAttribute("Rebirths")
-	player:GetAttributeChangedSignal("Rebirths"):Connect(function()
-		local before = rebirths
-		rebirths = player:GetAttribute("Rebirths")
-		if before and rebirths and rebirths > before then
-			board.Close()
-			Banner.Vault("REBIRTH", 2, string.format("+%d%% income forever", rebirths * (Upgrades.Rebirth.IncomeBonus or 0.5) * 100))
-			CameraFx.Fov(18)
-			Sounds.Cue("Rebirth")
-		end
-		refresh()
-	end)
-	page.Refresh = refresh
-	refresh()
+	player:GetAttributeChangedSignal("Cash"):Connect(tally)
+	page.Refresh()
 	return page
 end
 
