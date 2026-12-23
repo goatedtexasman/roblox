@@ -8,7 +8,6 @@ return {
 	StolenSpeed = 0.65,
 
 	-- Loot on the ground
-	OwnerGrabSeconds = 6, -- only the dropper can grab it for this long after the reveal (Config/Reveal)
 	GroundLootSeconds = 60,
 
 	-- Bases

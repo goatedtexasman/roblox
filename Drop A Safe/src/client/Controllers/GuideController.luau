@@ -21,9 +21,7 @@ end
 
 local function myGroundLoot()
 	for _, model in workspace.GroundLoot:GetChildren() do
-		-- DroppedBy is loot that was knocked out of your hands
-		local mine = model:GetAttribute("OwnerId") == player.UserId or model:GetAttribute("DroppedBy") == player.UserId
-		if mine and model.PrimaryPart then
+		if model:GetAttribute("OwnerId") == player.UserId and model.PrimaryPart then
 			return model
 		end
 	end
@@ -83,8 +81,7 @@ local function currentStep(map, root)
 	end
 	local loot = myGroundLoot()
 	if loot then
-		local left = math.ceil((loot:GetAttribute("FreeAt") or 0) - workspace:GetServerTimeNow())
-		return if left > 0 then string.format("GRAB YOUR LOOT  %ds", left) else "GRAB YOUR LOOT", loot.PrimaryPart
+		return "GRAB YOUR LOOT", loot.PrimaryPart
 	end
 	local cash = player:GetAttribute("Cash") or 0
 	local best = Safes[1]

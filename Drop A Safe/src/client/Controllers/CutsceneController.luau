@@ -5,7 +5,7 @@
 	DropController calls Expect() when a drop is going to smash. SmashController calls Land() when
 	it does. Skipping, getting hit, dying or being robbed ends it at once; the loot is then shown
 	straight away and RevealController tells the player what it was.
-	The server keeps rivals off the loot while this plays (Config/Reveal), so it costs nothing to watch.
+	Nobody else can take the loot (LootService), so it costs nothing to watch.
 	While it runs, the local player has the attribute Cutscene.
 ]]
 local GuiService = game:GetService("GuiService")

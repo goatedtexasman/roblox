@@ -1,6 +1,6 @@
 # Drop A Safe
 
-Haul a safe up the tower, drop it off the edge, and grab what falls out before someone else does. Bring the loot to your base to earn cash, buy better safes and higher floors, and rob your neighbours.
+Haul a safe up the tower, drop it off the edge, and see what falls out. Bring the loot to your base to earn cash, buy better safes and higher floors, and rob your neighbours.
 
 The idea, the research behind it and what to build next are in [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -39,7 +39,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | DataService | Load, save, the only place player values change |
 | CarryService | The safe or loot over a player's head |
 | SafeService | Buying, dropping, falling, smashing |
-| LootService | Loot on the ground and who may grab it |
+| LootService | Loot on the ground. Only the player who dropped it can take it; airdrop loot is for anyone |
 | PlotService | Bases, pedestals, income, selling, stealing, locking, Grandpa's NPC base |
 | StunService, PanService | Getting flattened, the Frying Pan |
 | TowerService, UpgradeService | Lifts; upgrades and rebirth |
@@ -65,7 +65,7 @@ After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/
 Pressing DROP over the edge sends the camera down beside the safe. The safe lands whole, thumps once for every rarity it climbs (bigger each time, with its odds counting up over it), then rocks, cracks and bursts in a white flash. Loot flickers past and the real one is left. Legendary and up first shoots into the air and crashes back down; Mythic and Secret are rainbow. The model for it is the egg in Snipe for Animals, from the owner's own video. SKIP (Space, or A on a gamepad) ends it at any point.
 
 - `Controllers/CutsceneController` has the camera and decides when it ends, `Effects/LootRoll` runs the acts in the wreck (players nearby see that part too) with `SafeActor` (the safe), `Rays` (the light behind it) and `UI/OddsTag` (the odds over it). `UI/RollPlate` is the screen. `Config/Reveal` has the length of every act. `RevealController` shows the loot to anyone who skipped.
-- `LootService` marks the loot with `RevealAt`. Until then every screen keeps it invisible, and the dropper's 6 seconds alone with it only start after the cutscene. Airdrops have no owner, so no mystery.
+- `LootService` marks the loot with `RevealAt`. Until then every screen keeps it invisible. Nobody but the dropper can ever pick it up, also after a pan hit, so watching costs nothing: bases are the only place to steal from. Airdrops have no owner, so no mystery.
 - To see a certain item: `game.ServerStorage.Debug:Invoke("NextLoot", "Universe")` on the server, then drop a safe.
 
 ## How the light should look

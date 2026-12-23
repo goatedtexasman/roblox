@@ -1,5 +1,5 @@
--- How long the loot stays a mystery after a safe smashes, act by act. The server keeps rivals off it
--- for this long, and the client plays the opening (Effects/LootRoll) and the camera
+-- How long the loot stays a mystery after a safe smashes, act by act. The server marks the loot
+-- with the moment it shows, and the client plays the opening (Effects/LootRoll) and the camera
 -- (CutsceneController) to it. rank is 1 for Common up to 7 for Secret.
 local LootConfig = require(script.Parent.Loot)
 

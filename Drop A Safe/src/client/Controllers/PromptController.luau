@@ -1,5 +1,6 @@
 -- Shows only the prompts that make sense for the local player: Sell on your own loot, Steal on
--- everyone else's. The server checks again when one is used. Also counts down base locks.
+-- everyone else's, Pick up on a safe you left somewhere. The server checks again when one is used.
+-- Also counts down base locks.
 local Players = game:GetService("Players")
 
 local PromptController = {}
@@ -15,6 +16,9 @@ local function apply(prompt)
 		prompt.Enabled = mine and carrying ~= "Safe"
 	elseif prompt.Name == "StealPrompt" then
 		prompt.Enabled = not mine and carrying == nil
+	elseif prompt.Name == "PickupPrompt" and model then
+		local owner = model:GetAttribute("DroppedBy")
+		prompt.Enabled = owner == nil or owner == player.UserId
 	end
 end
 
@@ -26,12 +30,14 @@ function PromptController.Start()
 			task.defer(apply, instance)
 		end
 	end
-	plots.DescendantAdded:Connect(added)
-	plots.DescendantRemoving:Connect(function(instance)
-		prompts[instance] = nil
-	end)
-	for _, instance in plots:GetDescendants() do
-		added(instance)
+	for _, place in { plots, workspace:WaitForChild("ActiveSafes") } do
+		place.DescendantAdded:Connect(added)
+		place.DescendantRemoving:Connect(function(instance)
+			prompts[instance] = nil
+		end)
+		for _, instance in place:GetDescendants() do
+			added(instance)
+		end
 	end
 	player:GetAttributeChangedSignal("Carrying"):Connect(function()
 		for prompt in prompts do

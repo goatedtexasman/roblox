@@ -82,7 +82,7 @@ local loot = waitFor(2, function()
 	return nil
 end)
 if check("loot lands", loot ~= nil, loot and loot.Name) then
-	check("rivals wait for the reveal", loot:GetAttribute("FreeAt") > loot:GetAttribute("RevealAt") + 6)
+	check("it is a mystery at first", (loot:GetAttribute("RevealAt") or 0) > workspace:GetServerTimeNow() and not loot.PrimaryPart.GrabPrompt.Enabled)
 	waitFor(12, function() return loot.PrimaryPart.GrabPrompt.Enabled end)
 	go(loot.PrimaryPart.Position + Vector3.new(0, 1, 4))
 	use(loot.PrimaryPart.GrabPrompt)

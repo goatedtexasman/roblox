@@ -37,8 +37,8 @@ local function give(player, tier)
 	})
 end
 
--- An unbroken safe sitting somewhere, free for whoever picks it up.
--- owner is who left it there. Their oldest one goes away if they leave too many.
+-- An unbroken safe sitting somewhere. Only owner, who left it there, can pick it up again.
+-- Their oldest one goes away if they leave too many.
 function SafeService.Rest(tier, position, owner)
 	if owner then
 		local resting = {}
@@ -67,7 +67,7 @@ function SafeService.Rest(tier, position, owner)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = model.PrimaryPart
 	prompt.Triggered:Connect(function(player)
-		if model.Parent and CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) and not CarryService.Get(player) and give(player, tier) then
+		if (not owner or player == owner) and model.Parent and CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) and not CarryService.Get(player) and give(player, tier) then
 			model:Destroy()
 		end
 	end)
@@ -105,19 +105,24 @@ function SafeService.ClearOwned(player)
 	end
 end
 
+-- Deferred, because a safe in their hands falls down first
+function SafeService.PlayerRemoving(player)
+	task.defer(SafeService.ClearOwned, player)
+end
+
 local function smash(model, state, position)
 	falling[model] = nil
 	model:Destroy()
 	local owner = state.Owner
 	if owner and not owner.Parent then
-		owner = nil
+		return -- they left, and nobody else may have the loot
 	end
 	local fall = math.max(state.StartY - position.Y, 0)
 	local luck = state.Tier.Luck * Luck.ForFall(fall) * (workspace:GetAttribute("LuckMultiplier") or 1)
 	local item = SafeService.NextLoot or Luck.Roll(luck, rng) -- NextLoot is only set by DebugService, in Studio
 	SafeService.NextLoot = nil
 	local wrecked = PropService.Smash(position)
-	local loot = LootService.Spawn(item, position, owner)
+	local loot = LootService.Spawn(item, position, owner, owner ~= nil)
 	if owner and #wrecked > 0 then
 		local cash = math.floor(#wrecked * Game.PropCash * luck)
 		DataService.AddCash(owner, cash)
