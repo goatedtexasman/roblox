@@ -48,9 +48,7 @@ local function deck()
 	local list = {}
 	for _, rarity in LootConfig.Rarities do
 		local pool = LootConfig.ByRarity[rarity.Id]
-		local model = Models.Loot(pool[rng:NextInteger(1, #pool)])
-		model.PrimaryPart.Anchored = true
-		table.insert(list, model)
+		table.insert(list, pool[rng:NextInteger(1, #pool)])
 	end
 	rng:Shuffle(list)
 	return list
@@ -189,9 +187,6 @@ function LootRoll:Cancel()
 	if self.Tag then
 		self.Tag:Destroy()
 	end
-	for _, model in self.Cards do
-		model:Destroy()
-	end
 	self.Folder:Destroy()
 end
 
@@ -233,9 +228,10 @@ function LootRoll:_run(ends, pace, times)
 	self:_open()
 	for i = 1, FLICKERS do
 		if self.Card then
-			self.Card.Parent = nil
+			self.Card:Destroy()
 		end
-		self.Card = self.Cards[(i - 1) % #self.Cards + 1]
+		self.Card = Models.Loot(self.Cards[(i - 1) % #self.Cards + 1])
+		self.Card.PrimaryPart.Anchored = true
 		self.Card:PivotTo(CFrame.new(self.Rest))
 		self.Card.Parent = self.Folder
 		-- Slower and slower, adding up to the whole act

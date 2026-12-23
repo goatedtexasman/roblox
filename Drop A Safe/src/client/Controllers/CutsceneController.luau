@@ -13,6 +13,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -173,6 +174,8 @@ function CutsceneController.Land(info, item, tier)
 		return false
 	end
 	mine.Info, mine.Item = info, item
+	-- The opening moves this when it is done. Set now, so a failure in there can't trap the player here.
+	mine.EndsAt = os.clock() + math.max(info.RevealAt - workspace:GetServerTimeNow(), 0) + Reveal.Times(item.Rarity).Hold + 1
 	local flat = (mine.View.Position - info.LootPosition) * Vector3.new(1, 0, 1)
 	mine.Facing = clearSide(info.LootPosition, if flat.Magnitude > 1 then flat.Unit else mine.Out)
 	mine.Roll = LootRoll.Play({
@@ -213,6 +216,11 @@ local function lootView(dt)
 	scene.Facing = CFrame.Angles(0, math.rad(7) * dt, 0) * scene.Facing
 	local ground = scene.Info.LootPosition
 	local eye = ground + scene.Facing * (9.5 + roll.Size * 4 + height * 0.3) + UP * (1.6 + roll.Size + height * 0.2)
+	local from = ground + UP * 1.5
+	local hit = workspace:Raycast(from, eye - from, mapOnly)
+	if hit then
+		eye = from + (hit.Position - from) * 0.85
+	end
 	local goal = CFrame.lookAt(eye, roll.Focus + UP * 0.4)
 	scene.View = scene.View:Lerp(goal, 1 - math.exp(-(if height > 1 then 14 else 9) * dt))
 end
@@ -237,10 +245,12 @@ local function step(dt)
 		return finish(true)
 	end
 	if scene.Info then
-		if scene.EndsAt and now > scene.EndsAt then
-			return finish(false)
+		if now > scene.EndsAt then
+			return finish(true)
 		end
-		lootView(dt)
+		if scene.Roll then
+			lootView(dt)
+		end
 	else
 		if not scene.Root.Parent or scene.Safe.Parent ~= workspace.ActiveSafes then
 			scene.LostAt = scene.LostAt or now
@@ -253,6 +263,12 @@ local function step(dt)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable -- a respawn or another script may have reset it
 	camera.CFrame = scene.View
+	camera.Focus = CFrame.new(if scene.Roll then scene.Roll.Focus else scene.Focus or scene.View.Position) -- Roblox lights what is near it best
+end
+
+local function typing()
+	local bar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	return UserInputService:GetFocusedTextBox() ~= nil or (bar ~= nil and bar.IsFocused)
 end
 
 function CutsceneController.Start()
@@ -267,7 +283,7 @@ function CutsceneController.Start()
 		finish(true)
 	end)
 	UserInputService.InputBegan:Connect(function(input)
-		if scene and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA) then
+		if scene and ((input.KeyCode == Enum.KeyCode.Space and not typing()) or input.KeyCode == Enum.KeyCode.ButtonA) then
 			finish(true)
 		end
 	end)

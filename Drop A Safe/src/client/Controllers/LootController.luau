@@ -90,6 +90,11 @@ function LootController.Start()
 			if state and secret(model) then
 				state.Hidden = true
 				dress(model, true)
+				model.DescendantAdded:Connect(function() -- a part that arrives late would give it away
+					if state.Hidden then
+						dress(model, true)
+					end
+				end)
 			elseif state then
 				dress(model, false)
 				sparkle(model)
@@ -98,6 +103,11 @@ function LootController.Start()
 	end
 	ground.ChildAdded:Connect(function(model)
 		task.defer(added, model, true)
+		if model:IsA("Model") then
+			model:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
+				added(model, true)
+			end)
+		end
 	end)
 
 	RunService.RenderStepped:Connect(function()
