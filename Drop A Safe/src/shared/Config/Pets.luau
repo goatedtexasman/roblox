@@ -4,7 +4,7 @@
 	never pile up.
 
 	Id is a developer product id, not a game pass, because Roblox also sells passes outside the game.
-	Roblox doesn't remember who owns a product, so PetService saves it. While Id is 0 the pet is hidden
+	Roblox doesn't remember who owns a product, so KeptService saves it. While Id is 0 the pet is hidden
 	in the live game, and free and pretend in Studio. Price only shows while Id is 0.
 
 	Every boost is a fixed amount, not a multiplier: a real help before the first rebirth, a small one
@@ -24,10 +24,10 @@
 local Pets = {
 	SpareBoost = 30, -- minutes of 2x cash given instead if someone pays for a pet they already have
 	Order = { "Hamster", "Raccoon", "Bulldog", "Pig" },
-	Hamster = { Id = 0, Name = "Gym Hamster", Price = 49, Big = "+8 STRENGTH", Line = "Haul safes faster", Color = Color3.fromRGB(240, 150, 70), Boost = { Strength = 8 } },
-	Raccoon = { Id = 0, Name = "Getaway Raccoon", Price = 79, Big = "+50% SPEED", Line = "While carrying your own loot", Color = Color3.fromRGB(135, 140, 155), Boost = { LootSpeed = 0.5 } },
-	Bulldog = { Id = 0, Name = "Guard Bulldog", Price = 79, Big = "+30s LOCK", Line = "Thieves take 1.5s longer", Color = Color3.fromRGB(95, 120, 165), Boost = { LockSeconds = 30, StealSeconds = 1.5 } },
-	Pig = { Id = 0, Name = "Piggy Banker", Price = 99, Big = "+$40/s", Line = "Even with an empty base", Color = Color3.fromRGB(255, 125, 184), Boost = { Income = 40 } },
+	Hamster = { Id = 3750526050, Name = "Gym Hamster", Price = 49, Big = "+8 STRENGTH", Line = "Haul safes faster", Color = Color3.fromRGB(240, 150, 70), Boost = { Strength = 8 } },
+	Raccoon = { Id = 3750526266, Name = "Getaway Raccoon", Price = 79, Big = "+50% SPEED", Line = "While carrying your own loot", Color = Color3.fromRGB(135, 140, 155), Boost = { LootSpeed = 0.5 } },
+	Bulldog = { Id = 3750526372, Name = "Guard Bulldog", Price = 79, Big = "+30s LOCK", Line = "Thieves take 1.5s longer", Color = Color3.fromRGB(95, 120, 165), Boost = { LockSeconds = 30, StealSeconds = 1.5 } },
+	Pig = { Id = 3750526470, Name = "Piggy Banker", Price = 99, Big = "+$40/s", Line = "Even with an empty base", Color = Color3.fromRGB(255, 125, 184), Boost = { Income = 40 } },
 }
 
 if require(script.Parent.Parent.Util.TestMode) then -- a test must never open Roblox's real purchase window

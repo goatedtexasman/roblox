@@ -65,14 +65,7 @@ Created on 2026-12-23 and in `src/shared/Config/Vault.luau`: eight developer pro
 
 ## The pets
 
-Four developer products, not made yet. Products instead of passes because the owner wants pets sold only inside the game, and Roblox always lists passes. Keep each one unlisted, with managed pricing off. The owner approved the prices on 2026-12-23. Put each id in `src/shared/Config/Pets.luau`; until then that pet is hidden from players.
-
-| Name | Price | Description to paste |
-|---|---|---|
-| Gym Hamster | 49 | +8 Strength for hauling safes. Yours forever. One pet follows you at a time. |
-| Getaway Raccoon | 79 | +50% speed while carrying your own loot. Yours forever. One pet follows you at a time. |
-| Guard Bulldog | 79 | Your base lock lasts 30s longer and thieves take 1.5s longer. Yours forever. One pet follows you at a time. |
-| Piggy Banker | 99 | +$40 every second. Yours forever. One pet follows you at a time. |
+Created on 2026-12-23 and in `src/shared/Config/Pets.luau`: four developer products, unlisted, with managed pricing off, at the prices the owner approved that day. Products instead of passes because the owner wants pets sold only inside the game, and Roblox always lists passes. They have no icons yet; pictures are in `assets/pets/renders`.
 
 The pet models are only in the place, in `ReplicatedStorage.PetModels`, so save the place after importing them.
 

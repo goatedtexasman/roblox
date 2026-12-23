@@ -16,7 +16,7 @@ local stop = os.clock() + 40
 while not get("Plot") and os.clock() < stop do task.wait(0.2) end
 local function send(purchase, product) return Debug:Invoke("Receipt", { PurchaseId = purchase, ProductId = product }) end
 local id = game:GetService("HttpService"):GenerateGUID(false)
-local RACCOON = -102 -- PetService's stand-in for the second pet
+local RACCOON = -102 -- PetService's StandIn for the second pet
 
 local again = get("Pet_Raccoon") == true
 table.insert(results, if again then "RUN 2: bought in an earlier session" else "RUN 1: never bought")

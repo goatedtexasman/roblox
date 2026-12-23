@@ -39,7 +39,8 @@ Saving only works once the place is published and Game Settings > Security > Ena
 |---|---|
 | DataService | Load, save, the only place player values change |
 | PassService | Game passes: asks Roblox who owns what, opens the purchase window |
-| PetService | Selling pets, and which one follows each player |
+| KeptService | Things bought once and kept, sold only in the game: saves who owns them |
+| PetService | Which pet follows each player |
 | ProductService | Developer products: the one receipt handler |
 | PlusService | Roblox Plus perks: daily safe, gold name |
 | VaultService | Opening vault boxes, timed 2x cash, chosen pan |
@@ -75,7 +76,7 @@ After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/
 
 ## Pets
 
-Four pets, each bought once with Robux and giving one boost, all in `Config/Pets`. They are developer products, so `PetService` saves who owns them. One follows at a time. `Util/Pets.Boost(player, name)` gives the boost on either side. `PetController` draws the hopping, `Shop/PetsPage` sells them, and the models are in `assets/pets`. Boosts are fixed amounts so they fade as a player grows: check with `node tools/simulate.js --pets`, and in a playtest with `tests/pets.client.lua` and `tests/petsave.server.lua`.
+Four pets, each bought once with Robux and giving one boost, all in `Config/Pets`. They are developer products, so `KeptService` saves who owns them. One follows at a time. `Util/Pets.Boost(player, name)` gives the boost on either side. `PetController` draws the hopping, `Shop/PetsPage` sells them, and the models are in `assets/pets`. Boosts are fixed amounts so they fade as a player grows: check with `node tools/simulate.js --pets`, and in a playtest with `tests/pets.client.lua` and `tests/petsave.server.lua`.
 
 ## Game passes
 
