@@ -59,7 +59,7 @@ end
 
 -- How long a thief must hold; the owner's pet can slow them down
 local function stealSeconds(plot)
-	return Game.StealHoldSeconds + (if plot.Owner then Pets.Boost(plot.Owner, "StealSeconds") else 0)
+	return Game.StealHoldSeconds * (1 + (if plot.Owner then Pets.Boost(plot.Owner, "StealTime") else 0))
 end
 
 local function updatePedestals(plot)
@@ -299,7 +299,7 @@ local function lock(plot)
 	if now < plot.LockReadyAt then
 		return
 	end
-	local seconds = Game.LockSeconds + Pets.Boost(plot.Owner, "LockSeconds")
+	local seconds = Game.LockSeconds * (1 + Pets.Boost(plot.Owner, "LockTime"))
 	plot.LockReadyAt = now + seconds + Game.LockCooldown
 	plot.Model:SetAttribute("LockedUntil", now + seconds)
 	plot.Model:SetAttribute("LockReadyAt", plot.LockReadyAt)

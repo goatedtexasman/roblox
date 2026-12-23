@@ -69,6 +69,7 @@ const block = (text, key) => { // the { ... } after "key ="
 	throw new Error('Unclosed ' + key);
 };
 
+const PET_KEYS = ['HaulSpeed', 'EmptySpeed', 'LootSpeed', 'Income', 'IncomeLeast']; // the boosts that matter here
 function load() {
 	const [game, loot, safes, tower, upgrades, world, reveal] = ['Game', 'Loot', 'Safes', 'Tower', 'Upgrades', 'World', 'Reveal'].map(read);
 	const G = {};
@@ -107,14 +108,14 @@ function load() {
 	const S = [...safes.matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Cost: field(m[0], 'Cost'), Luck: field(m[0], 'Luck') }));
 	if (!S.length || !rarities.length || rarities.some((r) => !items.some((i) => i.Rarity === r.Id))) throw new Error('Every rarity needs an item');
 	const boost = (row, key) => (new RegExp('\\b' + key + '\\s*=').test(row) ? field(row, key) : 0);
-	const pets = [...read('Pets').matchAll(/(\w+) = (\{ Id = [^\n]*)/g)].map((m) => ({ Id: m[1], Strength: boost(m[2], 'Strength'), Income: boost(m[2], 'Income'), LootSpeed: boost(m[2], 'LootSpeed') }));
+	const pets = [...read('Pets').matchAll(/(\w+) = (\{ Id = [^\n]*)/g)].map((m) => ({ Id: m[1], ...Object.fromEntries(PET_KEYS.map((key) => [key, boost(m[2], key)])) }));
 	const R = {};
 	for (const key of ['LandSeconds', 'TeaseSeconds', 'LaunchRank', 'LaunchSeconds', 'FlickSeconds', 'HoldSeconds', 'HoldPerRank']) R[key] = field(reveal, key);
 	R.Hops = block(reveal, 'Hops').split(',').map(math);
 	return { G, S, T, U, W, R, rarities, items, pets };
 }
 const { G, S, T, U, W, R, rarities, items, pets } = load();
-const NO_PET = { Id: 'none', Strength: 0, Income: 0, LootSpeed: 0 };
+const NO_PET = { Id: 'none', ...Object.fromEntries(PET_KEYS.map((key) => [key, 0])) };
 // Seconds the drop cutscene lasts after the smash, for loot worth this much
 const cutscene = (income) => {
 	const rank = rarities.findIndex((r) => r.Id === items.find((i) => i.Income === income).Rarity) + 1;
@@ -172,9 +173,9 @@ function trip(plot, lv, floor, pet) {
 		t = {
 			// walking parts get multiplied by how clumsy the player is
 			fromHome: dist(home, yard) / G.WalkSpeed,
-			up: haul / safeSpeed(strength + pet.Strength),
+			up: haul / (safeSpeed(strength) * (1 + pet.HaulSpeed)),
 			toLoot: Math.max(0, T.ThrowForward * fall - 8) / G.WalkSpeed,
-			back: Math.max(0, dist(landing, home) - 23) / (G.WalkSpeed * (G.LootSpeed + pet.LootSpeed)), // counts from the edge of the base
+			back: Math.max(0, dist(landing, home) - 23) / (G.WalkSpeed * G.LootSpeed * (1 + pet.LootSpeed)), // counts from the edge of the base
 			again: dist(landing, yard) / G.WalkSpeed,
 			fixed: GUESS.Prompt * 3 + rides * (GUESS.LiftHold + GUESS.Prompt) + fall * 2 + GUESS.Menu,
 			toBase: dist(home, plotAt(W.PlotCount - 1)) / G.WalkSpeed,
@@ -190,6 +191,7 @@ function trip(plot, lv, floor, pet) {
 		const sprint = GUESS.SprintUse * Math.min(walk / G.SprintSpeed, refilled, meter * 4);
 		const pace = (1 - sprint * (G.SprintSpeed - 1) / walk) / shoes;
 		for (const leg of ['fromHome', 'toLoot', 'back', 'again', 'toBase', 'fromBase']) t[leg] *= pace;
+		for (const leg of ['fromHome', 'toLoot', 'again', 'toBase']) t[leg] /= 1 + pet.EmptySpeed;
 		t.up = Math.max(t.up * pace, haul / G.TopSpeed);
 		trips.set(key, t);
 	}
@@ -247,7 +249,10 @@ function play(seed, opts) {
 	cash = GIFT.Cash;
 
 	const bonus = () => (1 + rebirths * U.Rebirth.IncomeBonus) * (1 + level.Payday * U.Payday.Each) * cashTimes();
-	const income = () => shelf.reduce((a, b) => a + b, 0) * bonus() + pet.Income;
+	const income = () => {
+		const loot = shelf.reduce((a, b) => a + b, 0) * bonus();
+		return loot + Math.max(loot * pet.Income, pet.IncomeLeast);
+	};
 	const wait = (seconds) => { cash += income() * seconds; now += seconds; };
 	const luckNow = () => ((now + lucky) % (G.LuckyEvery + G.LuckySeconds) >= G.LuckyEvery ? G.LuckyMultiplier : 1);
 	const worst = () => (shelf.length < level.Slots ? 0 : shelf[shelf.length - 1]);

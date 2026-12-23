@@ -21,9 +21,10 @@ function Stats.IncomeMultiplier(player)
 	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each) * Passes.Multiplier(player, "Cash") * Plus.IncomeMultiplier(player)
 end
 
--- Cash per second from loot that earns this much before any boost. A pet adds its own, unmultiplied
+-- Cash per second from loot that earns this much before any boost. A pet adds its share last
 function Stats.Income(player, total)
-	return total * Stats.IncomeMultiplier(player) + Pets.Boost(player, "Income")
+	local income = total * Stats.IncomeMultiplier(player)
+	return income + math.max(income * Pets.Boost(player, "Income"), Pets.Boost(player, "IncomeLeast"))
 end
 
 -- Luck of a safe in this player's hands, before the fall and Lucky Minute multiply it.
@@ -35,12 +36,12 @@ end
 
 -- 0 to 1: how far hauling speed is from SafeSpeedMin to SafeSpeedMax
 function Stats.HaulShare(player)
-	return math.min((level(player, "Strength") + Pets.Boost(player, "Strength")) / Upgrades.Strength.Max, 1)
+	return math.min(level(player, "Strength") / Upgrades.Strength.Max, 1)
 end
 
 -- Share of walking speed while carrying loot that is yours
 function Stats.LootSpeed(player)
-	return Game.LootSpeed + Pets.Boost(player, "LootSpeed")
+	return Game.LootSpeed * (1 + Pets.Boost(player, "LootSpeed"))
 end
 
 -- Seconds of sprinting in a full meter
@@ -54,8 +55,11 @@ function Stats.Speed(player)
 	local carrying = player:GetAttribute("Carrying")
 	if carrying == "Safe" then
 		factor = Game.SafeSpeedMin + (Game.SafeSpeedMax - Game.SafeSpeedMin) * Stats.HaulShare(player)
+		factor *= 1 + Pets.Boost(player, "HaulSpeed")
 	elseif carrying then
 		factor = if player:GetAttribute("CarryStolen") then Game.StolenSpeed else Stats.LootSpeed(player)
+	else
+		factor = 1 + Pets.Boost(player, "EmptySpeed")
 	end
 	if player:GetAttribute("Sprinting") then
 		factor *= Game.SprintSpeed

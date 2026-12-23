@@ -63,18 +63,18 @@ Permanent passes, not timed boosts: one price, nothing to run out, and no pressu
 
 ## Pets
 
-For new players who want a shorter grind. Known pets, never random ones, and one out at a time. All boosts are fixed amounts, so they shrink next to what a player earns. None adds luck, hands out cash at once, or helps against other players.
+For new players who want a shorter grind, and worth having for good. Known pets, never random ones, and one out at a time. Every boost is a share of what the player already has, because the owner doesn't want pets that fade. None adds luck, hands out cash at once, or speeds up robbing.
 
 Developer products, bought once and saved with the player. Paying again for one you own gives 30 minutes of 2x cash.
 
 | Pet | Price | Gives |
 |---|---|---|
-| Gym Hamster | 49 | 8 free Strength levels, under the normal maximum |
-| Getaway Raccoon | 79 | Carry your own loot at 130% of walking speed instead of 80%. Not stolen loot |
-| Guard Bulldog | 79 | Base lock 75 s instead of 45, thieves hold 4 s instead of 2.5 |
-| Piggy Banker | 99 | $40 a second, not multiplied by rebirths or passes |
+| Gym Hamster | 49 | 50% faster hauling safes, 20% faster empty-handed |
+| Getaway Raccoon | 79 | 60% faster carrying your own loot. Not stolen loot |
+| Guard Bulldog | 79 | Base lock 90 s instead of 45, thieves hold 5 s instead of 2.5. The 30 s between locks stays |
+| Piggy Banker | 99 | 25% more cash per second, after rebirths and passes, and at least $40. Not while away |
 
-Simulated with the pig from the first second: Gold Safe at 6:00 instead of 7:44, first rebirth 11:34 instead of 12:57 (11% sooner), sixth rebirth 5% sooner. The raccoon brings the first rebirth to 12:09; the hamster saves 3% or less, and you feel it in how fast you haul. The simulator has no thieves among players, so it says nothing about the bulldog.
+No speed goes past `Game.TopSpeed`. Simulated with the pet from the first second, time saved at the first and the sixth rebirth: pig 16% and 13%, raccoon 5% and 4%, hamster 5% and 4%. The first rebirth takes 10:59 with the pig and 13:04 without a pet. The simulator has no thieves among players, so it says nothing about the bulldog.
 
 ## Free rewards
 
