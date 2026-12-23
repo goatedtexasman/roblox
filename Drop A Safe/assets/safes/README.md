@@ -21,4 +21,5 @@ From this folder (Blender 5.2 or newer on the PATH):
 
 - The origin is the middle of the invisible 5 x 5 x 5 collision box, the lowest point is 2.8 studs below it, and the front is Roblox -Z. `Models.Safe` welds the meshes to that box, so looks never change the physics. Without `ReplicatedStorage.SafeModels` it draws the old part version.
 - From `../loot`: `node import.js upload safes` once (a permanent asset on the owner's account, so ask first; Studio must allow this `models` folder under MCP Permissions > Local file access), then `node import.js build safes`, which is safe to repeat. Then save the place.
+- Uploaded on 2026-12-22 with the owner's OK. `roblox.json` holds the asset id.
 - To upload a changed version, move `roblox.json` in this folder aside first.
