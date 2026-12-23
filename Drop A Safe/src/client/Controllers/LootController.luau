@@ -1,6 +1,7 @@
 -- Loot on the ground and on pedestals turns and bobs, new drops pop out of the wreck, and rare
 -- loot sparkles. Freshly smashed loot stays invisible until its RevealAt, while Effects/LootRoll plays
 -- in its place. Only on this screen: the server's copy never moves.
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)
@@ -10,10 +11,11 @@ local Burst = require(script.Parent.Parent.Effects.Burst)
 local LootRoll = require(script.Parent.Parent.Effects.LootRoll)
 
 local LootController = {}
+local player = Players.LocalPlayer
 local VIEW_DISTANCE = 170
 local POP_SECONDS = 0.5
 local POP_HEIGHT = 5
-local tracked = {} -- [model] = { Root, Base, Phase, Born?, Hidden?, Rainbow? }
+local tracked = {} -- [model] = { Root, Base, Phase, Born?, Hidden?, Bare?, Rainbow? }
 local unveiled = {} -- [RevealAt] = true for loot shown early on this screen
 
 local function track(model, isNew)
@@ -40,7 +42,7 @@ local function sparkle(model)
 	emitter.Parent = model.PrimaryPart
 	if rank >= Reveal.RainbowRank then
 		local glow = Instance.new("Highlight")
-		glow.FillTransparency = 0.6
+		glow.FillTransparency = 0.75
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
 		glow.Parent = model
 		tracked[model].Rainbow = glow
@@ -58,6 +60,17 @@ local function setHidden(model, hidden)
 			thing.LocalTransparencyModifier = if hidden then 1 else 0
 		elseif thing:IsA("BillboardGui") or thing:IsA("ProximityPrompt") then
 			thing.Enabled = not hidden
+		end
+	end
+end
+
+-- The words and the light beam over loot. In the cutscene the sign on screen says it all.
+local function setSigns(model, shown)
+	for _, thing in model:GetDescendants() do
+		if thing:IsA("BillboardGui") then
+			thing.Enabled = shown
+		elseif thing.Name == "Beam" and thing:IsA("BasePart") then
+			thing.LocalTransparencyModifier = if shown then 0 else 1
 		end
 	end
 end
@@ -97,12 +110,20 @@ function LootController.Start()
 		end
 		local now, eye = os.clock(), camera.CFrame.Position
 		for model, state in tracked do
+			if state.Bare and not player:GetAttribute("Cutscene") then
+				state.Bare = nil
+				setSigns(model, true)
+			end
 			if not model.Parent or not state.Root.Parent then
 				tracked[model] = nil
 			elseif state.Hidden then
 				if not secret(model) then
 					state.Hidden, state.Born = nil, now
 					setHidden(model, false)
+					if player:GetAttribute("Cutscene") then
+						state.Bare = true
+						setSigns(model, false)
+					end
 					sparkle(model)
 				end
 			elseif (state.Base.Position - eye).Magnitude < VIEW_DISTANCE then

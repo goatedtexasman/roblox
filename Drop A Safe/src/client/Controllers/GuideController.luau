@@ -149,7 +149,7 @@ function GuideController.Start()
 			label.Text = text
 			board.BackgroundColor3 = if urgent then Color3.fromRGB(200, 45, 55) else Theme.Board
 			beam.Color = if urgent then RED else GREEN
-			beam.Enabled = target ~= nil
+			beam.Enabled = target ~= nil and not player:GetAttribute("Cutscene")
 			if target then
 				to.WorldPosition = target:GetPivot().Position + Vector3.new(0, 2, 0)
 			end
