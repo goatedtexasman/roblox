@@ -121,10 +121,13 @@ function HudController.Start()
 		end
 	end
 	local function incomeChanged()
-		income.Text = "+" .. Format.Cash(player:GetAttribute("Income") or 0) .. "/s"
+		local boost = math.ceil(player:GetAttribute("CashBoost") or 0)
+		income.Text = "+" .. Format.Cash(player:GetAttribute("Income") or 0) .. "/s" .. (if boost > 0 then string.format("   2x %d:%02d", boost // 60, boost % 60) else "")
+		income.TextColor3 = if boost > 0 then Theme.Gold else Theme.White
 	end
 	player:GetAttributeChangedSignal("Cash"):Connect(cashChanged)
 	player:GetAttributeChangedSignal("Income"):Connect(incomeChanged)
+	player:GetAttributeChangedSignal("CashBoost"):Connect(incomeChanged)
 	cashChanged()
 	incomeChanged()
 

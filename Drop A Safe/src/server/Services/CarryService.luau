@@ -8,8 +8,7 @@
 	Client-visible attributes on the player: Carrying ("Safe" / "Loot" / nil), CarryName, CarryId.
 ]]
 local Shared = game:GetService("ReplicatedStorage").Shared
-local Game = require(Shared.Config.Game)
-local Upgrades = require(Shared.Config.Upgrades)
+local Stats = require(Shared.Util.Stats)
 
 local CarryService = {}
 local carrying = {}
@@ -32,18 +31,9 @@ end
 function CarryService.UpdateSpeed(player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
+	if humanoid then
+		humanoid.WalkSpeed = Stats.Speed(player)
 	end
-	local item = carrying[player]
-	local factor = 1
-	if item and item.Kind == "Safe" then
-		local share = (player:GetAttribute("Strength") or 0) / Upgrades.Strength.Max
-		factor = Game.SafeSpeedMin + (Game.SafeSpeedMax - Game.SafeSpeedMin) * share
-	elseif item then
-		factor = if item.Stolen then Game.StolenSpeed else Game.LootSpeed
-	end
-	humanoid.WalkSpeed = Game.WalkSpeed * factor
 end
 
 local function mirror(player)
@@ -129,9 +119,11 @@ function CarryService.PlayerAdded(player)
 	player.CharacterRemoving:Connect(function()
 		CarryService.Drop(player)
 	end)
-	player:GetAttributeChangedSignal("Strength"):Connect(function()
-		CarryService.UpdateSpeed(player)
-	end)
+	for _, id in { "Strength", "Shoes" } do
+		player:GetAttributeChangedSignal(id):Connect(function()
+			CarryService.UpdateSpeed(player)
+		end)
+	end
 	if player.Character then
 		task.spawn(setup, player.Character)
 	end

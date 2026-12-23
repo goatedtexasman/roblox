@@ -2,6 +2,9 @@
 	Studio only. In the server command bar while playing:
 	  game.ServerStorage.Debug:Invoke("Cash", 1e6)      give every player cash
 	  game.ServerStorage.Debug:Invoke("Loot", "Dino")   put loot in every player's hands
+	  game.ServerStorage.Debug:Invoke("Pass", "Luck")   own a pass that has no Id yet; "NoPass" takes it back
+	  game.ServerStorage.Debug:Invoke("Plus", true)     be a Roblox Plus member, or false
+	  game.ServerStorage.Debug:Invoke("Receipt", { PurchaseId = "a", ProductId = -2 })   a made-up purchase of vault box 2
 	  game.ServerStorage.Debug:Invoke("Airdrop")        or "Lucky"
 	  game.ServerStorage.Debug:Invoke("NextLoot", "Dino")  the next safe that smashes holds this
 ]]
@@ -10,6 +13,9 @@ local RunService = game:GetService("RunService")
 local LootConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Loot)
 local DataService = require(script.Parent.DataService)
 local LootService = require(script.Parent.LootService)
+local PassService = require(script.Parent.PassService)
+local PlusService = require(script.Parent.PlusService)
+local ProductService = require(script.Parent.ProductService)
 local SafeService = require(script.Parent.SafeService)
 local StunService = require(script.Parent.StunService)
 local EventService = require(script.Parent.EventService)
@@ -19,6 +25,9 @@ local DebugService = {}
 local COMMANDS = {
 	Cash = function(player, amount) DataService.AddCash(player, amount) end,
 	Loot = function(player, id) LootService.Give(player, LootConfig.ById[id]) end,
+	Pass = function(player, id) PassService.Pretend(player, id, true) end,
+	NoPass = function(player, id) PassService.Pretend(player, id, false) end,
+	Plus = function(player, has) PlusService.Pretend(player, has) end,
 	Bonk = function(player) StunService.Bonk(player, Vector3.new(0, 35, 0), true) end,
 }
 
@@ -32,6 +41,9 @@ function DebugService.Init()
 		if command == "Airdrop" or command == "Lucky" then
 			task.spawn(EventService[command])
 			return
+		end
+		if command == "Receipt" then -- for the first player; returns what Roblox would be told
+			return ProductService.Process({ PurchaseId = value.PurchaseId, ProductId = value.ProductId, PlayerId = Players:GetPlayers()[1].UserId }).Name
 		end
 		if command == "NextLoot" then
 			SafeService.NextLoot = LootConfig.ById[value]

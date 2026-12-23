@@ -6,6 +6,9 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Tower = require(Shared.Config.Tower)
 local Safes = require(Shared.Config.Safes)
 local Luck = require(Shared.Util.Luck)
+local Wreck = require(Shared.Util.Wreck)
+local Format = require(Shared.Util.Format)
+local Stats = require(Shared.Util.Stats)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Layout = require(script.Parent.Parent.UI.Layout)
@@ -93,6 +96,18 @@ function DropController.Start()
 
 	local marker = Burst.Part({ Name = "LandingMarker", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 10, 10), Material = Enum.Material.Neon, Transparency = 0.35 })
 	marker.Parent = nil
+	-- Whatever the safe would wreck lights up gold
+	local props = workspace:WaitForChild("Map"):WaitForChild("Props")
+	local glows = {}
+	for i = 1, 4 do
+		glows[i] = Theme.New("Highlight", { Name = "WreckGlow", Parent = workspace, FillColor = Theme.Gold, FillTransparency = 0.45, OutlineColor = Theme.White, Enabled = false })
+	end
+	local function glow(near)
+		for i, light in glows do
+			light.Adornee = near[i] and near[i].Prop
+			light.Enabled = near[i] ~= nil
+		end
+	end
 
 	local position, fall -- where the safe would land right now
 	local lastDrop = 0
@@ -149,7 +164,10 @@ function DropController.Start()
 		holder.Visible = hauling
 		info.Visible = hauling
 		if not hauling then
-			marker.Parent = nil
+			if marker.Parent then
+				marker.Parent = nil
+				glow({})
+			end
 			model, predictAt, position = nil, 0, nil
 			return
 		end
@@ -168,16 +186,21 @@ function DropController.Start()
 			base.BackgroundColor3 = if good then Color3.fromRGB(135, 16, 28) else Color3.fromRGB(66, 44, 50)
 			button.TextTransparency = if good then 0 else 0.45
 			marker.Parent = if position then workspace else nil
+			local near = if good then Wreck.Near(props, position) else {}
+			glow(near)
 			if position then
 				marker.CFrame = CFrame.new(position + Vector3.new(0, 0.2, 0)) * FLAT
-				marker.Color = if good then Theme.Green else Theme.Red
+				marker.Color = if #near > 0 then Theme.Gold elseif good then Theme.Green else Theme.Red
 			end
 			if good then
 				-- The server gives no credit for being above your best unlocked floor
 				local best = Tower.Heights[player:GetAttribute("Lift") or 1]
 				local counted = if best then math.min(fall, best + 15 - position.Y) else fall
-				local luck = (luckOf[player:GetAttribute("CarryId")] or 1) * Luck.ForFall(counted) * (workspace:GetAttribute("LuckMultiplier") or 1)
+				local luck = Stats.SafeLuck(player, luckOf[player:GetAttribute("CarryId")] or 1) * Luck.ForFall(counted) * Luck.Boosts(nil)
 				info.Text = string.format("%.1fx LUCK", luck)
+				if #near > 0 then
+					info.Text ..= "  +" .. Format.Cash(#near * Wreck.Cash(luck, player))
+				end
 				info.TextColor3 = Theme.Gold
 			else
 				info.Text = if root.Position.Y > Tower.MinSmashFall then "FACE THE EDGE" else "TOO LOW"

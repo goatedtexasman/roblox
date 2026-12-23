@@ -73,7 +73,7 @@ local function currentStep(map, root)
 		if floor < (player:GetAttribute("Lift") or 1) then
 			return "RIDE THE LIFT", map.Tower:FindFirstChild("Lift" .. floor)
 		end
-		return "DROP IT OFF THE EDGE", nil
+		return "DROP IT ON A CAR FOR CASH", nil
 	end
 	local thiefRoot, thief = AlertController.ThiefRoot()
 	if thiefRoot then

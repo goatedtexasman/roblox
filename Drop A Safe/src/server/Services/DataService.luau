@@ -1,6 +1,6 @@
 --[[
 	Player data: load, save and the only place values change.
-	Mirrors Cash, Rebirths, Strength, Lift and Slots to player attributes for the client.
+	Mirrors everything in MIRRORED to player attributes for the client.
 	If a load fails the player can still play, but nothing is saved over their real data.
 
 	Session lock: the saved table has Session = { Id, At } while a server is using it. Loading
@@ -23,18 +23,25 @@ local busy = 0 -- loads and saves in progress; the server stays open until they 
 local closing = false
 local store
 
-local MIRRORED = { "Cash", "Rebirths", "Strength", "Lift", "Slots" }
+local MIRRORED = { "Cash", "Rebirths", "Vault", "CashBoost", "Pan", "PlusDay", table.unpack(Upgrades.Order) }
 local LOCK_SECONDS = Game.AutosaveSeconds * 2 + 30 -- every autosave refreshes the lock
 local LOCK_WAIT = 30 -- how long a joining player waits for their last server
 
 local function newData()
-	return {
+	local data = {
 		Cash = 0, Rebirths = 0,
 		BestCash = 0, -- the most ever held at once, for the leaderboard
-		Strength = Upgrades.Strength.Start, Lift = Upgrades.Lift.Start, Slots = Upgrades.Slots.Start,
 		Loot = {}, -- [slot number as string] = loot id
+		Vault = 0, CashBoost = 0, Pan = "", -- VaultService
+		PlusDay = 0, -- PlusService
+		Receipts = {}, -- Robux purchases already given, ProductService
 		LastSeen = 0,
 	}
+	-- Saves from before an upgrade existed get its start level
+	for _, id in Upgrades.Order do
+		data[id] = Upgrades[id].Start
+	end
+	return data
 end
 
 local function keyFor(player)
@@ -102,10 +109,10 @@ function DataService.Spend(player, amount)
 	return true
 end
 
--- final = true also unlocks the data for the next server. Nothing can save after that.
+-- Returns true if it is really saved. final = true also unlocks the data for the next server. Nothing can save after that.
 local function save(player, profile, final)
 	if not (store and profile.CanSave) then
-		return
+		return false
 	end
 	if final then
 		profile.CanSave = false
@@ -114,6 +121,7 @@ local function save(player, profile, final)
 	profile.Data.LastSeen = os.time()
 	local copy = table.clone(profile.Data)
 	copy.Loot = table.clone(profile.Data.Loot)
+	copy.Receipts = table.clone(profile.Data.Receipts)
 	if not final then
 		copy.Session = { Id = profile.Session, At = os.time() }
 	end
@@ -145,6 +153,13 @@ local function save(player, profile, final)
 		profile.CanSave = false
 		player:Kick("Your save was opened in another server.")
 	end
+	return ok and not lost
+end
+
+-- Saves at once and returns true if it worked. For purchases.
+function DataService.SaveNow(player)
+	local profile = profiles[player]
+	return profile ~= nil and save(player, profile, false)
 end
 
 -- Gives the lock back without changing anything else

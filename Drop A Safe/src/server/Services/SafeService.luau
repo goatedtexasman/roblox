@@ -8,11 +8,16 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
+local Reveal = require(Shared.Config.Reveal)
 local Safes = require(Shared.Config.Safes)
+local Upgrades = require(Shared.Config.Upgrades)
 local Tower = require(Shared.Config.Tower)
 local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
+local Wreck = require(Shared.Util.Wreck)
+local Stats = require(Shared.Util.Stats)
+local Plus = require(Shared.Util.Plus)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local CarryService = require(script.Parent.CarryService)
@@ -20,6 +25,7 @@ local CharacterService = require(script.Parent.CharacterService)
 local StunService = require(script.Parent.StunService)
 local LootService = require(script.Parent.LootService)
 local PropService = require(script.Parent.PropService)
+local SprintService = require(script.Parent.SprintService)
 local map = require(script.Parent.Parent.World.Map)
 
 local SafeService = {}
@@ -28,9 +34,10 @@ local rng = Random.new()
 local MAX_RESTING = 3 -- unbroken safes one player can leave lying around
 local RED = Color3.fromRGB(255, 110, 110)
 
-local function give(player, tier)
+-- Puts a safe in their hands. Returns false if it can't.
+function SafeService.Give(player, tier)
 	return CarryService.Give(player, {
-		Kind = "Safe", Id = tier.Id, Name = tier.Name, Model = Models.Safe(tier), Tier = tier,
+		Kind = "Safe", Id = tier.Id, Name = tier.Name, Model = Models.Safe(tier, Plus.Has(player)), Tier = tier,
 		OnDrop = function(position, dropper)
 			SafeService.Rest(tier, position, dropper)
 		end,
@@ -51,7 +58,7 @@ function SafeService.Rest(tier, position, owner)
 			resting[1]:Destroy()
 		end
 	end
-	local model = Models.Safe(tier)
+	local model = Models.Safe(tier, Plus.Has(owner))
 	model:SetAttribute("DroppedBy", owner and owner.UserId)
 	model.PrimaryPart.Anchored = true
 	local params = RaycastParams.new()
@@ -67,7 +74,7 @@ function SafeService.Rest(tier, position, owner)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = model.PrimaryPart
 	prompt.Triggered:Connect(function(player)
-		if (not owner or player == owner) and model.Parent and CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) and not CarryService.Get(player) and give(player, tier) then
+		if (not owner or player == owner) and model.Parent and CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) and not CarryService.Get(player) and SafeService.Give(player, tier) then
 			model:Destroy()
 		end
 	end)
@@ -79,7 +86,7 @@ end
 
 -- owner = nil makes it an airdrop: the loot is free for all
 function SafeService.Release(tier, cframe, velocity, owner, startY)
-	local model = Models.Safe(tier)
+	local model = Models.Safe(tier, Plus.Has(owner))
 	local root = model.PrimaryPart
 	model:PivotTo(cframe)
 	root.CanCollide = true
@@ -118,21 +125,35 @@ local function smash(model, state, position)
 		return -- they left, and nobody else may have the loot
 	end
 	local fall = math.max(state.StartY - position.Y, 0)
-	local luck = state.Tier.Luck * Luck.ForFall(fall) * (workspace:GetAttribute("LuckMultiplier") or 1)
+	-- Boosts(nil) is Lucky Minute alone: the pass is already in SafeLuck
+	local safeLuck = if owner then Stats.SafeLuck(owner, state.Tier.Luck) else state.Tier.Luck
+	local luck = safeLuck * Luck.ForFall(fall) * Luck.Boosts(nil)
 	local item = SafeService.NextLoot or Luck.Roll(luck, rng) -- NextLoot is only set by DebugService, in Studio
 	SafeService.NextLoot = nil
 	local wrecked = PropService.Smash(position)
-	local loot = LootService.Spawn(item, position, owner, owner ~= nil)
+	-- An airdrop has no cutscene, so nothing to hide
+	local revealAt = if owner then workspace:GetServerTimeNow() + Reveal.Times(item.Rarity).Mystery else nil
+	local loot = LootService.Spawn(item, position, owner, revealAt)
+	local twin
+	if owner and owner:GetAttribute("Twin") == 1 and rng:NextNumber() < Upgrades.Twin.Chance then
+		twin = Luck.Roll(luck, rng)
+		LootService.Spawn(twin, position + Vector3.new(6, 0, 0), owner, revealAt)
+		-- Not before the cutscene has shown the first one
+		task.delay(revealAt - workspace:GetServerTimeNow(), function()
+			Remotes.Toast:FireClient(owner, "Double drop: " .. twin.Name .. " too", Color3.fromRGB(255, 220, 90))
+		end)
+	end
+	local each = if owner then Wreck.Cash(luck, owner) else 0
 	if owner and #wrecked > 0 then
-		local cash = math.floor(#wrecked * Game.PropCash * luck)
+		local cash = #wrecked * each
 		DataService.AddCash(owner, cash)
 		Remotes.Toast:FireClient(owner, "Wreckage: +" .. Format.Cash(cash), Color3.fromRGB(120, 255, 130))
 		Remotes.Sound:FireClient(owner, "Coins")
 	end
 	Remotes.Smashed:FireAllClients({
 		Position = position, SafeId = state.Tier.Id, Fall = fall, Luck = luck,
-		LootId = item.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked,
-		LootPosition = loot.PrimaryPart.Position, RevealAt = loot:GetAttribute("RevealAt"),
+		LootId = item.Id, TwinId = twin and twin.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked, WreckCash = each,
+		LootPosition = loot.PrimaryPart.Position, RevealAt = revealAt,
 	})
 end
 
@@ -203,6 +224,7 @@ function SafeService.Drop(player)
 	end
 	CarryService.Take(player)
 	item.Model:Destroy()
+	SprintService.SecondWind(player)
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
 	local feet = root.Position.Y - 3
@@ -239,7 +261,7 @@ function SafeService.Init()
 				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
-			if not give(player, tier) then
+			if not SafeService.Give(player, tier) then
 				DataService.AddCash(player, tier.Cost)
 			end
 		end)

@@ -8,7 +8,6 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local LootConfig = require(Shared.Config.Loot)
-local Reveal = require(Shared.Config.Reveal)
 local Models = require(Shared.Util.Models)
 local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
@@ -27,14 +26,13 @@ function LootService.GroundPoint(position)
 	return if hit then hit.Position else flat
 end
 
--- Only owner can pick it up, or anyone if there is none. A mystery stays hidden on every screen until RevealAt.
-function LootService.Spawn(item, position, owner, mystery)
+-- Only owner can pick it up, or anyone if there is none. With revealAt (server time)
+-- every screen keeps it hidden until then.
+function LootService.Spawn(item, position, owner, revealAt)
 	local model = Models.Loot(item)
-	if mystery then
-		model:SetAttribute("RevealAt", workspace:GetServerTimeNow() + Reveal.Times(item.Rarity).Mystery)
-	end
 	model:SetAttribute("LootId", item.Id)
 	model:SetAttribute("OwnerId", owner and owner.UserId)
+	model:SetAttribute("RevealAt", revealAt)
 	model.PrimaryPart.Anchored = true
 	model:PivotTo(CFrame.new(LootService.GroundPoint(position) + Vector3.new(0, 2.6, 0)))
 	Models.LootLabel(model, item)

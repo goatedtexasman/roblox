@@ -32,7 +32,30 @@ local function attach(model, root, p, offset, rotation)
 	p.Parent = model
 end
 
-function Models.Safe(tier)
+-- For Roblox Plus members: polished, with a few glints
+local function shine(model)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Reflectance = 0.3
+		end
+	end
+	local glints = Instance.new("ParticleEmitter")
+	glints.Name = "Glints"
+	glints.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	glints.Color = ColorSequence.new(Color3.fromRGB(255, 240, 170))
+	glints.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.7), NumberSequenceKeypoint.new(1, 0) })
+	glints.Lifetime = NumberRange.new(0.5, 0.9)
+	glints.Rate = 7
+	glints.Speed = NumberRange.new(0)
+	glints.LightEmission = 1
+	glints.LockedToPart = true
+	glints.Shape = Enum.ParticleEmitterShape.Box
+	glints.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	glints.Parent = model.PrimaryPart
+	return model
+end
+
+function Models.Safe(tier, shiny)
 	local model = Instance.new("Model")
 	model.Name = tier.Name
 	local body = part("Block", Vector3.new(5, 5, 5), tier.Color, tier.Material)
@@ -58,7 +81,7 @@ function Models.Safe(tier)
 				p.Parent = model
 			end
 		end
-		return model
+		return if shiny then shine(model) else model
 	end
 	attach(model, body, part("Block", Vector3.new(4, 4, 0.4), tier.Trim, Enum.Material.Metal), Vector3.new(0, 0, -2.6))
 	attach(model, body, part("Ball", Vector3.new(1.4, 1.4, 1.4), Color3.fromRGB(240, 240, 240), Enum.Material.Metal), Vector3.new(0.6, 0, -2.8))
@@ -68,7 +91,7 @@ function Models.Safe(tier)
 			attach(model, body, part("Block", Vector3.new(1, 0.4, 1), tier.Trim, Enum.Material.Metal), Vector3.new(x, -2.6, z))
 		end
 	end
-	return model
+	return if shiny then shine(model) else model
 end
 
 function Models.Loot(item)

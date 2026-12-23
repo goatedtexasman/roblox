@@ -1,7 +1,11 @@
 -- The Frying Pan everyone spawns with. Bonk a thief to make them drop what they stole.
+-- Looks come from Util/VaultState and Config/Pans. They all hit the same.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
+local Pan = require(Shared.Util.Pan)
+local Passes = require(Shared.Util.Passes)
+local VaultState = require(Shared.Util.VaultState)
 local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
 local StunService = require(script.Parent.StunService)
@@ -35,25 +39,7 @@ local function givePan(player)
 	tool.Name = "Frying Pan"
 	tool.CanBeDropped = false
 	tool.Grip = CFrame.new(0, 0, 0.8) * CFrame.Angles(math.rad(-90), 0, 0) -- held by the end, pan up
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.4, 0.4, 2.4)
-	handle.Color = Color3.fromRGB(40, 40, 45)
-	handle.CanCollide = false
-	handle.Massless = true
-	handle.Parent = tool
-	local pan = Instance.new("Part")
-	pan.Shape = Enum.PartType.Cylinder
-	pan.Size = Vector3.new(0.4, 2.4, 2.4)
-	pan.Color = Color3.fromRGB(70, 72, 80)
-	pan.Material = Enum.Material.Metal
-	pan.CanCollide = false
-	pan.Massless = true
-	pan.CFrame = handle.CFrame * CFrame.new(0, 0, -2.2) * CFrame.Angles(0, 0, math.rad(90))
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0, weld.Part1 = handle, pan
-	weld.Parent = pan
-	pan.Parent = tool
+	Pan.Build(tool, VaultState.Pan(player))
 	local ready = 0
 	tool.Activated:Connect(function()
 		if os.clock() >= ready then
@@ -65,6 +51,30 @@ local function givePan(player)
 end
 
 function PanService.PlayerAdded(player)
+	-- A new look: swap the parts of the pan they have
+	local shown = VaultState.Pan(player)
+	local function restyle()
+		if VaultState.Pan(player) == shown then
+			return
+		end
+		shown = VaultState.Pan(player)
+		for _, holder in { player.Character, player:FindFirstChild("Backpack") } do
+			local tool = holder and holder:FindFirstChild("Frying Pan")
+			if tool then
+				local held = tool.Parent == player.Character
+				tool:Destroy()
+				givePan(player)
+				local humanoid = held and player.Character:FindFirstChildOfClass("Humanoid")
+				local new = player.Backpack:FindFirstChild("Frying Pan")
+				if humanoid and new then
+					humanoid:EquipTool(new)
+				end
+			end
+		end
+	end
+	for _, attribute in { Passes.Attribute("Vip"), "Pan", "Vault" } do
+		player:GetAttributeChangedSignal(attribute):Connect(restyle)
+	end
 	player.CharacterAdded:Connect(function()
 		givePan(player)
 	end)

@@ -1,6 +1,7 @@
 -- Buying upgrades and rebirthing.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Upgrades = require(Shared.Config.Upgrades)
+local Tree = require(Shared.Util.Tree)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
@@ -16,12 +17,19 @@ function UpgradeService.Buy(player, id)
 	end
 	local data = DataService.Get(player)
 	local upgrade = Upgrades[id]
-	if not data or data[id] >= upgrade.Max then
+	if not data then
+		return
+	end
+	local function get(stat)
+		return data[stat]
+	end
+	local node = Tree.NodeFor(id, get) -- nil once it is at its maximum
+	if not node or Tree.State(node, get) ~= "Open" then
 		return
 	end
 	if DataService.Spend(player, upgrade.Cost(data[id])) then
 		DataService.Set(player, id, data[id] + 1)
-		Remotes.Toast:FireClient(player, upgrade.Name .. " upgraded", Color3.fromRGB(120, 255, 130))
+		Remotes.Toast:FireClient(player, if upgrade.Ability then "New ability: " .. upgrade.Name else upgrade.Name .. " upgraded", Color3.fromRGB(120, 255, 130))
 	else
 		Remotes.Toast:FireClient(player, "Not enough cash", Color3.fromRGB(255, 110, 110))
 		Remotes.Sound:FireClient(player, "Error")
@@ -42,7 +50,9 @@ function UpgradeService.Rebirth(player)
 	LootService.ClearOwned(player)
 	SafeService.ClearOwned(player)
 	for _, id in Upgrades.Order do
-		DataService.Set(player, id, Upgrades[id].Start)
+		if not Upgrades[id].Ability then
+			DataService.Set(player, id, Upgrades[id].Start)
+		end
 	end
 	DataService.Set(player, "Cash", 0)
 	DataService.Set(player, "Rebirths", data.Rebirths + 1)

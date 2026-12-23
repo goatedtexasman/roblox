@@ -8,6 +8,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)
 local Safes = require(Shared.Config.Safes)
+local Models = require(Shared.Util.Models)
+local Format = require(Shared.Util.Format)
 local Remotes = require(Shared.Remotes)
 local Burst = require(script.Parent.Parent.Effects.Burst)
 local CameraFx = require(script.Parent.Parent.Effects.CameraFx)
@@ -32,6 +34,16 @@ local function screenFlash(strength)
 	end
 	flash.Brightness = strength
 	TweenService:Create(flash, TweenInfo.new(0.25), { Brightness = 0 }):Play()
+end
+
+-- What each wrecked thing paid floats up from it
+local function payout(spot, cash)
+	local part = Burst.Part({ Name = "WreckCash", Size = Vector3.one, Transparency = 1, Position = spot + Vector3.new(0, 3, 0) })
+	local label = Models.Label(part, { { "+" .. Format.Cash(cash), Color3.fromRGB(110, 255, 120) } }, { Width = 11, MaxDistance = 700 })
+	label.Size = UDim2.fromScale(11, 4)
+	label.AlwaysOnTop = true
+	TweenService:Create(part, TweenInfo.new(1.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = spot + Vector3.new(0, 13, 0) }):Play()
+	task.delay(1.8, part.Destroy, part)
 end
 
 local function onSmashed(info)
@@ -95,6 +107,11 @@ local function onSmashed(info)
 	Sounds.Cue("Rubble", position, loud, rng:NextNumber(0.9, 1.1))
 	if #(info.Wrecked or {}) > 0 then
 		Sounds.Cue("Wreck", position)
+		if mine and info.WreckCash then
+			for _, spot in info.Wrecked do
+				payout(spot, info.WreckCash)
+			end
+		end
 	end
 
 	-- Close smashes hit everyone hard. Far ones are only felt by the player who dropped the safe.

@@ -29,7 +29,7 @@ local RevealController = require(script.Parent.RevealController)
 
 local CutsceneController = {}
 local player = Players.LocalPlayer
-local HIDE = { "Drop", "Guide", "Shop", "Prompts" } -- screens that make no sense while watching
+local HIDE = { "Drop", "Guide", "Shop", "Sprint", "Prompts" } -- screens that make no sense while watching
 local UP = Vector3.new(0, 1, 0)
 local EXPECT_SECONDS = 1.5 -- how long to wait for the server to throw the safe
 local FALL_LIMIT = 8
