@@ -8,7 +8,7 @@
 	paid box has one, the vault is hidden in the live game; in Studio the boxes are free.
 	Reward: Boost = minutes of 2x cash, which only run down while playing, or Pan = a look from Config/Pans.
 ]]
-return {
+local Vault = {
 	BoostMultiplier = 2, -- on top of the 2x Cash pass
 	SpareBoost = 30, -- minutes given instead if someone pays for a pan they already have
 	Boxes = {
@@ -23,3 +23,11 @@ return {
 		{ Id = 3750525180, Price = 99, Pan = "Void" },
 	},
 }
+
+if require(script.Parent.Parent.Util.TestMode) then -- a test must never open Roblox's real purchase window
+	for n = 2, #Vault.Boxes do
+		Vault.Boxes[n].Id = 0
+	end
+end
+
+return Vault

@@ -27,4 +27,10 @@ if pets then
 	end
 end
 
+if require(script.Parent.Parent.Util.TestMode) then -- a test must never open Roblox's real purchase window
+	for _, id in Passes.Order do
+		Passes[id].Id = 0
+	end
+end
+
 return Passes
