@@ -794,6 +794,26 @@ class TestReelLostWithMarkers(ControlBase):
         dur, holds = self.run_reel([(junk, False)] * 400, shapes=True)
         self.assertLess(len(holds), 10)
 
+    def test_markers_unreadable_but_reel_clear_keeps_reeling(self):
+        # 23 Dec log: a reel "done" after 0.3 s with the fish in the bar in every frame.
+        import vision
+        good = vision.ReelState(width=600, fish_x=300.0, bar_left=200.0, bar_right=400.0)
+        m = self.make(reel_fps=200, reel_lost_frames=3, reel_lost_ui_s=0.3, reel_timeout_s=5)
+        m.marker_watch.shapes = object()
+        m.check = m.release = lambda: None
+        holds = []
+        m.hold = holds.append
+        # clear for 40 frames, then the same reading without a clear fish line: over
+        it = iter([True] * 40 + [False] * 400)
+
+        def fake_read():
+            m.ui_present, m.reel_clear = False, next(it)
+            return good
+        m.read_reel = fake_read
+        m.reel()
+        self.assertGreaterEqual(len(holds), 40)
+        self.assertLess(len(holds), 50)
+
     def test_marker_glow_for_a_moment_keeps_reeling(self):
         import vision
         good = vision.ReelState(width=600, fish_x=300.0, bar_left=200.0, bar_right=400.0)

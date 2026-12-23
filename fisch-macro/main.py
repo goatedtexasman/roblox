@@ -69,6 +69,7 @@ class Macro:
         self.finder = autodetect.StableFinder()
         self.marker_watch = vision.MarkerWatch()   # are the reel UI's end markers on screen?
         self.ui_present: bool | None = None          # last answer (None: markers unknown)
+        self.reel_clear = False      # last frame: fish line and bar plainly there (reel_in_view)
         self._reel_layout_cache: tuple | None = None
         self.last_capture = None                     # what read_reel grabbed last
         self.recorder = reelshots.ReelRecorder()     # pictures of a reel that goes wrong
@@ -144,6 +145,7 @@ class Macro:
 
     def read_reel(self):
         cfg = self.cfg
+        self.reel_clear = False
         # Marker boxes come from auto-detect; after a manual calibration they may be stale.
         markers = getattr(cfg, "reel_markers", None) if cfg.auto_detect else None
         if not markers:
@@ -157,7 +159,9 @@ class Macro:
         self.last_capture = img
         ui = self.marker_watch.update(img[left], img[right])
         self.ui_present = ui
-        return vision.analyze_reel(img[strip], cfg, ui_present=ui)
+        st = vision.analyze_reel(img[strip], cfg, ui_present=ui)
+        self.reel_clear = not ui and vision.reel_in_view(img[strip], st, cfg)
+        return st
 
     def _reel_layout(self, region, markers):
         """(rect, strip, left, right): the client-relative [x, y, w, h] rect covering reel_region
@@ -343,7 +347,10 @@ class Macro:
                 # away even if something on the strip still looks like a bar. In full screen the
                 # "You just caught ..." text and the caught fish's model sit right on the strip
                 # and kept the reel (and the mouse held down) going for up to 8 s after a catch.
-                ui_gone = self.ui_present is False and self.marker_watch.shapes is not None
+                # But the markers can also just be hard to see (a rod recolours them, an effect
+                # covers them): with the fish line and the bar plainly there the reel goes on.
+                ui_gone = (self.ui_present is False and self.marker_watch.shapes is not None
+                           and not self.reel_clear)
                 if st is None or ui_gone:
                     lost += 1
                     if lost_since is None:
