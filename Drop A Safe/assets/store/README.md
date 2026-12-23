@@ -6,7 +6,8 @@ Pictures for the Roblox page, built in Blender from scripts so they can be chang
 |---|---|
 | `final/` | Finished pictures, ready to upload. `icon_b` is the pick, `icon_c` the spare. |
 | `scenes/<name>.py` | One picture each: who stands where, the camera, the light. **Edit these.** |
-| `artkit.py` | Characters, safes, tower, effects, camera, lights. Uses the loot models from `../loot/blend`. |
+| `artkit.py` | Characters, safes, tower, effects, camera, lights. Uses the real models from `../loot`, `../safes` and `../map`. |
+| `map-layout.json` | Where every map piece stands, for `Art.map()`. A copy of `../map/preview/layout.json`; copy it again after the map changes (`node ../map/preview.js` makes it). |
 | `render.py`, `compose.py` | Scene to picture, then colour, outline and size |
 | `renders/` | Raw renders and phone-size previews, not in git. Render again to get them. |
 
@@ -15,7 +16,7 @@ From this folder, with Blender 5.2 on the PATH:
     blender -b --factory-startup -P render.py -- icon_b --draft     (quick look, leave out --draft for the real one)
     python compose.py icon_b --outline 7
 
-`scenes/kit_test.py` shows everything the kit has.
+`scenes/kit_test.py` shows everything the kit has, `scenes/map_test.py` the real map.
 
 ## Art rules
 
@@ -27,6 +28,7 @@ From this folder, with Blender 5.2 on the PATH:
 - Keep important things off the bottom edge and corners of thumbnails. Icons get cropped to rounded corners.
 - Words are optional: at most the game's name, never on the icon.
 - One mascot in every picture: yellow skin, tall spiky brown hair, red shirt, blue trousers. Closed safes are always `game_safe`, the real model.
+- The map in a picture is the real one: `map()` for all of it, `piece()` for single pieces, `real_tower()` for a shorter tower. Moving pieces closer together to make a shot work is fine; inventing places is not.
 - White outlines on the icon only, never on thumbnails.
 
 ## For a designer working on one scene

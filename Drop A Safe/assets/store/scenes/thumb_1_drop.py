@@ -13,48 +13,17 @@ def at(u, v, d):
 a.sky(top="skyblue", low="sky")
 a.sun((42, 0, -32), 4.2)
 
-# street
-a.ground("grass"); a.pieces[-1].visible_diffuse = False   # no green glow on faces and clouds
-a.box((34, 400, 0.1), (0, 100, 0.05), "road", bevel=0)
-for s in (-1, 1): a.box((2, 400, 0.6), (s * 18, 100, 0.3), "lightgrey", bevel=0.1)
-for y in range(-12, 160, 11): a.box((0.9, 5.5, 0.06), (-1.5, y, 0.12), "white", bevel=0)
-
-# tower: a theme per floor like the real one (building site, candy, jungle, disco), dropper on top
+# the real plaza with its target rings, bases and hills, and a short tower from the real floors
 TX, TY, G, S, TURN = 19, 30, 7.0, 19, 14
-THEMES = (("orange", "yellow", None), ("pink", "magenta", "blush"), ("grass", "brown", "green"), ("purple", "purple", None))
-def lollipop():
-    a.cyl(0.35, 5, (0, 0, 2.5), "white")
-    for k, (r, c) in enumerate(((2.1, "magenta"), (1.5, "white"), (0.95, "magenta"), (0.45, "yellow"))):
-        a.cyl(r, 0.7 + k * 0.15, (0, 0, 5.6), c, (90, 0, 0), sides=32)
-def palm():
-    a.tube([(0, 0, 0), (0.3, 0, 2.5), (0.9, 0, 5)], [0.6, 0.5, 0.4], color="brown")
-    for k in range(6):
-        with a.group((0.9, 0, 5.1), (0, 0, k * 60 + 10)):
-            a.box((2.8, 1.2, 0.35), (1.3, 0, -0.3), "green" if k % 2 else "lime", (0, 24, 0), bevel=0.12)
-def speaker():
-    a.box((3, 2.6, 4.6), (0, 0, 2.3), "black", bevel=0.2)
-    for z, r, c in ((1.4, 1.1, "magenta"), (3.4, 0.8, "cyan")):
-        a.cyl(r, 0.3, (0, -1.35, z), c, (90, 0, 0), sides=28); a.cyl(r * .6, 0.4, (0, -1.4, z), "charcoal", (90, 0, 0), sides=28)
-def barrel():
-    a.cyl(1.2, 3, (0, 0, 1.5), "orange", bevel=0.1)
-    for z in (0.9, 2.2): a.cyl(1.26, 0.45, (0, 0, z), "white")
-with a.group((TX, TY, 0), (0, 0, TURN)) as tower:
-    h = S / 2 - 1.2
-    for f, (slab, post, drip) in enumerate(THEMES):
-        z = G * (f + 1); below = THEMES[f - 1][1] if f else "yellow"
-        a.deck((0, 0, z), S, slab, 1.5)
-        a.box((5, 5, G), (0, 0, z - G / 2 - .7), THEMES[f - 1][0] if f else "navy", bevel=0.1)
-        for x in (-h, h):
-            for y in (-h, h): a.box((1.5, 1.5, G), (x, y, z - G / 2 - .7), below, bevel=0.12)
-        if drip:
-            for face in range(4):
-                with a.group((0, 0, z - 1.4), (0, 0, face * 90)):
-                    for k in range(9):
-                        L = a.rng.uniform(0.4, 2.6); w = 1.25 if drip == "blush" else 0.8
-                        a.cyl(w / 2, L, (-8.4 + k * 2.1, -S / 2 + .5, -L / 2), drip); a.ball(w, (-8.4 + k * 2.1, -S / 2 + .5, -L), drip, detail=3)
-    for z, make, x in ((G, barrel, 5.2), (G, barrel, 2.4), (2 * G, lollipop, 5), (2 * G, lollipop, -5.4), (3 * G, palm, -5.6), (3 * G, palm, 4.6), (4 * G, speaker, 5.6)):
-        with a.group((x, -6.4, z), scale=.72): make()
-    DX, DY, DS = -4.6, -9.9, 2.2
+K = S / 56
+def keep(name, x, y, z):
+    if name in ("PlazaWedge", "Hill", "Mountain", "Grass", "Meadow"): return True
+    return name[:4] in ("Tree", "Base", "Path", "Bush") and y > 0
+a.map(keep, (TX, TY, -0.27), (0, 0, 8), .62)
+for p in ((4.2, 27, 0), ): a.piece("Taxi", p, (0, 0, 118), .62)
+with a.group((TX, TY, 0), (0, 0, TURN)):
+    a.real_tower(("Site", "Candy", "Jungle", "Disco"), G / K, scale=K, truss=False)
+    DX, DY, DS = -4.6, -8.6, 2.2
     a.avatar((DX, DY, 4 * G + .05), (0, 0, -12), DS, shirt="red", face="happy", lean=(12, 0, 6), head=(12, 0, -14),
              arms=((168, 24, 10), (155, 32, 15)), legs=((0, 8, 0), (0, 8, 0)))
 t = math.radians(TURN)

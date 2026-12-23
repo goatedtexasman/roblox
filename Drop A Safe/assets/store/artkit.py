@@ -6,7 +6,7 @@ plate, eyes) and colour names. 1 unit = 1 stud, Z up, everything faces -Y, x is 
 when the camera looks along +Y. Shapes take finish="matte" (default), "gloss", "metal", or
 glow=True / glass=True. Pieces made inside `with a.group(at, rot, scale):` move together.
 """
-import glob, math, os, random, sys
+import glob, json, math, os, random, sys
 from contextlib import contextmanager
 import bpy, bmesh
 from mathutils import Euler, Matrix, Vector
@@ -250,6 +250,98 @@ class Art(kit.Item):
             self.lathe([(0, 0), (1.05, 0), (1.25, 0.38), (1.12, 0.38), (0.95, 0.12), (0, 0.12)], (0, 0.15, -2.35), "charcoal", (90, 0, 0), sides=36, finish="metal")
         return g
 
+    # ---- the real map (../map). Prefer these to tower() and deck(), which are only stand-ins ---------
+    def _map_mesh(self, name):
+        """Mesh of a map piece in Blender axes, middle at 0, all from AllMap.glb."""
+        if not getattr(self, "map_meshes", None):
+            MAP = os.path.join(os.path.dirname(HERE), "map", "models")
+            self.map_info = json.load(open(os.path.join(MAP, "AllMap.json"))); self.map_meshes = {}
+            before = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=os.path.join(MAP, "AllMap.glb"))
+            bpy.context.view_layer.update()
+            for o in set(bpy.data.objects) - before:
+                key = o.name.split(".")[0]
+                if o.type == "MESH" and key in self.map_info:
+                    me = o.data; me.transform(o.matrix_world)
+                    lo = [min(v.co[k] for v in me.vertices) for k in range(3)]; hi = [max(v.co[k] for v in me.vertices) for k in range(3)]
+                    me.transform(Matrix.Translation([-(p + q) / 2 for p, q in zip(lo, hi)]))
+                    self.map_meshes[key] = me
+                    glow = self.map_info[key]["kind"] == "glow"
+                    if glow:   # same look as the kit's own glow
+                        me.materials.clear(); me.materials.append(self.material(key.split("_glow_")[1], "glow"))
+                    for m in me.materials:
+                        m.use_backface_culling = False
+                        if not glow: kit._bsdf(m).inputs["Roughness"].default_value = 0.45
+                bpy.data.objects.remove(o)
+        return self.map_meshes[name]
+
+    def piece(self, item, at=(0, 0, 0), rot=(0, 0, 0), scale=1):
+        """One map piece by name (see ../map/STYLE.md for sizes and origins), true size, front to -Y:
+        CandySlab, IceDecorA, TopSafe, BasePurple, Garage, Taxi, TreePineA, Pedestal..."""
+        self._map_mesh("Bench")
+        with self.group(at, rot, scale) as g:
+            with self.group((0, 0, 0), (0, 0, 180)):          # Roblox front is -Z, which lands on +Y
+                for key, i in self.map_info.items():
+                    if i["item"] == item:
+                        x, y, z = i["offset"]
+                        o = self._place(bpy.data.objects.new(key, self._map_mesh(key))); o.location = (x, -z, y)
+        return g
+
+    def real_tower(self, themes=("Site", "Candy", "Jungle", "Ice"), gap=30, at=(0, 0, 0), rot=(0, 0, 0), scale=1, decor=True, truss=True, low=0):
+        """A shorter tower from the real pieces, 56 wide: one floor per theme (Site, Candy, Jungle, Ice, Disco, Volcano,
+        Space), `gap` apart, the last one is the open top. The top of floor n is at z = gap * n. low: first storey to draw."""
+        with self.group(at, rot, scale) as g:
+            for n, theme in enumerate(themes):
+                if n < low: continue
+                z, under = gap * (n + 1), themes[n - 1] if n else "Site"
+                for k in range(4): self.piece(theme + "Slab", (0, 0, z), (0, 0, 90 * k))
+                foot = z - gap; tall = gap - 3
+                def fit(e, high): e.scale = (1, 1, tall / high)
+                fit(self.piece(under + "Core" if n else "LobbyCore", (0, 0, foot)), 20)
+                for k in range(4):
+                    x, y = ((25, 25), (-25, 25), (-25, -25), (25, -25))[k]
+                    count = max(1, round(tall / 15))
+                    for j in range(count): fit(self.piece(under + "Column", (x, y, foot + tall / count * j), (0, 0, 90 * k)), 15 * count)
+                    if truss:
+                        with self.group((0, 0, foot), (0, 0, 90 * k)): fit(self.piece(under + "Truss", (0, -25, 0)), 30)
+                if decor and n < len(themes) - 1:
+                    for k in range(4):
+                        with self.group((0, 0, z), (0, 0, 90 * k)): self.piece(theme + "Decor" + "AB"[k % 2], (15, -15, 0), (0, 0, 45), min(1, (gap - 5) / 13))
+        return g
+
+    def map(self, keep=None, at=(0, 0, 0), rot=(0, 0, 0), scale=1):
+        """The whole map as it stands in the game (map-layout.json). Tower in the middle, 56 wide, floor tops at
+        z 45, 90, 150, 225, 320, 440, 600; plaza radius 135; bases at radius 190; safe yard on the -Y side.
+        keep(name, x, y, z) -> bool picks what to place, in map coordinates; use it to clear a spot or drop
+        far things. Words on signs and boards are not included, so face boards away, leave them out or add text(). "Body" parts
+        are placeholders for the safes on the yard stands: leave them out and use game_safe()."""
+        self._map_mesh("Bench")
+        G = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+        with self.group(at, rot, scale) as g:
+            for p in json.load(open(os.path.join(HERE, "map-layout.json"))):
+                x, y, z, *r = p["cf"]; name = p["mesh"] or p["name"]
+                if p["name"] in ("LiftBeam",) or (keep and not keep(name, x, -z, y)): continue
+                m = G @ Matrix(((*r[0:3], x), (*r[3:6], y), (*r[6:9], z), (0, 0, 0, 1))) @ G.inverted()
+                if p["mesh"]:
+                    size = self.map_info[name]["size"]
+                    s = [a / max(b, 1e-4) for a, b in zip(p["size"], size)]
+                    o = self._place(bpy.data.objects.new(name, self._map_mesh(name)))
+                    o.matrix_basis = m @ Matrix.Diagonal((s[0], s[2], s[1], 1))
+                else:
+                    o = self._basic(p); o.matrix_basis = m @ Matrix.Diagonal((p["size"][0], p["size"][2], p["size"][1], 1))
+        return g
+
+    def _basic(self, p):
+        """Plain Roblox part: unit ball, cylinder (along X) or block in its own colour."""
+        bm = bmesh.new()
+        if p["shape"] == 1: bmesh.ops.create_icosphere(bm, subdivisions=4, radius=0.5)
+        elif p["shape"] == 2: bmesh.ops.create_cone(bm, cap_ends=True, segments=64, radius1=0.5, radius2=0.5, depth=1, matrix=Matrix.Rotation(math.pi / 2, 4, "Y"))
+        else: bmesh.ops.create_cube(bm, size=1)
+        me = bpy.data.meshes.new(p["name"]); bm.to_mesh(me); bm.free()
+        key = "part_" + p["color"]; kit.PALETTE.setdefault(key, p["color"].upper())
+        me.materials.append(self.material(key, "glow" if p["material"] == "Neon" else "glass" if p["transparency"] > 0.3 else "matte"))
+        return self._place(bpy.data.objects.new(p["name"], me))
+
     # ---- places ----------------------------------------------------------------------
     def sky(self, top="skyblue", low="sky", strength=1.0):
         """Two-colour sky, brighter for the light it gives than for the camera."""
@@ -376,6 +468,7 @@ class Art(kit.Item):
         sc.view_settings.view_transform = "Standard"
         r.resolution_x, r.resolution_y = self.w, self.h; r.resolution_percentage = 45 if DRAFT else 100
         r.image_settings.file_format = "PNG"
+        r.film_transparent, r.image_settings.color_mode = False, "RGB"   # the scene before may have left its mask settings
         out = os.path.join(HERE, "renders", self.name + ("_draft" if DRAFT else ""))
         r.filepath = out + ".png"; bpy.ops.render.render(write_still=True)
         if self.heroes:

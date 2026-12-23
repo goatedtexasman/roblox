@@ -36,7 +36,7 @@ def limb(p, q, w, color):
 
 kit_hair = a._hair
 a._face, a._hair = panic_face, scared_hair
-a.sky("skyblue", "sky"); a.ground("grass", z=-1)
+a.sky("skyblue", "sky"); a.map(lambda n, x, y, z: n in ("Grass", "Meadow") or n in ("Hill", "Mountain") and y > 0, (0, 170, -6), scale=.6)
 p = a.avatar((0, 0, 0), (0, 0, 8), shirt="red", head=(-12, 7, 0), lean=(-4, -5, 0), head_scale=2.1, hair_color="darkbrown", hero=True)
 for h in p["hands"]:
     for o in h.parent.parent.parent.children_recursive: o.hide_render = True
@@ -53,7 +53,7 @@ a.sun((37, 0, 3), 4.3, soft=4)   # throws the shadow of the safe on the forehead
 a.lamp((-5, -12, 4), (0, 0, 6), 190, 6)
 a.lamp((7, 6, 6), (0, 0, 5), 350, 4)
 a.lamp((-3, -9, 12), (0.4, 0, 11.5), 260, 3)
-a.tower((-85, 300, 0), (0, 0, 24), floors=4, colors=("pink", "teal", "purple"))
+a.real_tower(("Site", "Candy", "Jungle", "Ice"), 44, (-85, 290, -4), (0, 0, 24), .5)
 for x, z, t, k in ((-2.45, 7.0, 40, 0.5), (-2.95, 6.1, 62, 0.36), (2.75, 6.75, -48, 0.46)):   # sweat
     with a.group((x, -0.8, z), (0, -t, 0), k, hero=True):
         a.lathe([(0, -0.5), (0.35, -0.38), (0.5, 0), (0.36, 0.4), (0.12, 0.95), (0, 1.15)], (0, 0, 0), "skyblue", sides=20, finish="gloss")

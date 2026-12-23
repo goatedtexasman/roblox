@@ -6,12 +6,16 @@ from artkit import Art, kit
 kit.PALETTE["pit"] = "07050D"   # darkness inside the safe
 a = Art("thumb_2_smash", seed=7)
 R = a.rng
-a.sky(); a.ground("grass", z=-0.3)
-a.box((400, 60, 0.6), (0, 6, -0.3), "grey", bevel=0)
-a.box((400, 1.6, 0.6), (0, 36.5, 0), "white", bevel=0.1)
-for x in (-38, -22, 20, 36): a.box((8, 1, 0.06), (x, 21, 0.03), "white", bevel=0)
-a.tower((-36, 95, 0), (0, 0, 24), floors=5)
-a.cloud((-105, 170, 55), 4)
+a.sky()
+TOWER, SPIN = (-88, 74, -0.42), 40   # the crane stays clear of the mascot, a dark base sits behind the girl
+def keep(name, x, y, z):
+    """Plaza, tower and hills, nothing close to the smash and no blank signs."""
+    if name.startswith(("Yard", "Height", "Board", "Body", "Title", "Core", "Luck", "Help", "Start", "Lift", "Theme", "Stand", "Sign", "Warning", "Post", "Foot", "Frame", "glow", "Gate", "Chevron")): return False
+    if name == "PlazaWedge": return True
+    c, s = math.cos(math.radians(SPIN)), math.sin(math.radians(SPIN))
+    x, y = x * c - y * s + TOWER[0], x * s + y * c + TOWER[1]
+    return math.hypot(x, y) > 48 and not name.startswith("Base") or name == "BasePurple"
+a.map(keep, TOWER, (0, 0, SPIN))
 
 # ---- the hole: jagged black star in the road, and slabs of road tipped up round it
 star = []
@@ -22,7 +26,7 @@ a.plate(star, 0.05, (0, 2.5, 0.04), "charcoal", (-90, 0, 0), bevel=0)
 for ang in (186, 208, 229, 243, 281, 296, 322, 350, 12, 168):
     r = R.uniform(6.4, 8.2); t = math.radians(ang); s = R.uniform(0.8, 2.1)
     with a.group((r * math.cos(t), 2.5 + r * math.sin(t) * 0.9, 0.25), (0, 0, ang + 90 + R.uniform(-22, 22))):
-        a.plate([(-s, -s * .5), (s * .8, -s * .6), (s, s * .3), (0, s * .7), (-s * .8, s * .4)], 0.7, (0, 0, 0), R.choice(("grey", "steel")), (-90 - R.uniform(14, 40), 0, 0), bevel=0.08)
+        a.plate([(-s, -s * .5), (s * .8, -s * .6), (s, s * .3), (0, s * .7), (-s * .8, s * .4)], 0.7, (0, 0, 0), R.choice(("cream", "sand")), (-90 - R.uniform(14, 40), 0, 0), bevel=0.08)
 
 # ---- burst Void Safe (shapes from ../safes/items/Void.py): horns, claw feet, runes, swirl door
 B, T = "void", "magenta"
@@ -100,10 +104,10 @@ for x, y, w, h in ((-14.2, 5, 5.6, 4.6), (-10.6, 6.4, 4.4, 5.2), (-17.4, 3.4, 5,
     a.ball((w, w * 0.8, h), (x, y, h * 0.22), "smoke", detail=5)
 for _ in range(70): R.random()   # keeps the shards where they were
 a.shards((-2.5, 9, 9.5), n=7, spread=5, colors=(B, T), size=(0.7, 1.5), finish="gloss")
-a.sun((50, 0, -32), 4)
+a.sun((50, 0, -32), 3.4)
 a.lamp((-4, -16, 10), (0, 0, 4), 1800, 8)
 a.lamp((3, -6, 11), (0.3, 0, 4), 800, 2.5, (1, 0.66, 0.25))   # warm light on Dino
 pit = kit._bsdf(bpy.data.materials["matte_pit"])
 pit.inputs["Roughness"].default_value = 1; pit.inputs["Specular IOR Level"].default_value = 0
-a.camera((-1, -22, 7.5), (0.3, 0, 4.6), 30, roll=-3)
+a.camera((-1, -22, 7.5), (0.3, 0, 4.6), 30, roll=-3, blur=0.2)
 a.render()

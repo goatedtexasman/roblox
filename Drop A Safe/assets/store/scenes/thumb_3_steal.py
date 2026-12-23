@@ -4,7 +4,7 @@ from mathutils import Quaternion, Vector
 from artkit import Art, kit
 kit.PALETTE.update({'pad': 'A878EE', 'carpet': 'D9C2FA', 'paper': 'F4F1EC', 'pedestal': 'BBA6E6', 'spot': 'FFFDF0', 'crease': '8F88A3'})
 a = Art("thumb_3_steal")
-a.sky(); a.ground(); a.sun((50, 0, 35), 3.2)
+a.sky(); a.sun((50, 0, 35), 3.2)
 
 
 CAM = Vector((-0.6, -12.6, 2.6))
@@ -40,31 +40,22 @@ def ribbon(points, width, color="paper", n=16, twist=40):
         m = a.add(bpy.data.objects.new("tear", me), "crease", smooth=0).modifiers.new("s", "SOLIDIFY"); m.thickness, m.offset = 0.09, 0
 
 
-# ---- the base, simplified from PlotBuilder: posts, beams, walls, bunting, carpet, pedestals
-W, D = 48, 26
-with a.group((-3, 27, 0)):
-    a.box((W, D, 1), (0, 0, 0), "pad", bevel=0.1)
-    a.box((9, D - 1, 0.2), (0, -0.4, 0.5), "carpet", bevel=0)
-    for x in (-W / 2, W / 2):
-        a.box((1.5, D, 8), (x, 0, 4), "purple", bevel=0.1)
-        a.box((2.2, D, 0.8), (x, 0, 8.2), "white", bevel=0.1)
-        a.box((2, D, 1.8), (x, 0, 15.4), "purple", bevel=0.15)
-        for y in (-D / 2, D / 2):
-            a.box((2.4, 2.4, 16), (x, y, 8), "white", bevel=0.2)
-            a.ball(2.9, (x, y, 17.6), "gold")
-    a.box((W, 1.5, 8), (0, D / 2, 4), "purple", bevel=0.1)
-    a.box((W, 2.2, 0.8), (0, D / 2, 8.2), "white", bevel=0.1)
-    for y in (-D / 2, D / 2): a.box((W, 2, 1.8), (0, y, 15.5), "purple", bevel=0.15)
-    for i in range(6):
-        a.plate([(-2.6, 0), (2.6, 0), (0, -3.4)], 0.3, (-18 + i * 6, -D / 2 - 0.3, 14.6), ("gold", "white", "magenta")[i % 3], bevel=0.04)
-    for x, y, id, r in ((-20, -5, "Dino", 25), (8.3, 2, "Piano", -8)):
-        a.box((5, 5, 2.5), (x, y, 1.7), "white", bevel=0.2)
-        a.loot(id, (x, y, 2.95), (0, 0, r), 1.25)
+# ---- the real base with its path, trees and hills: the red base's place in the map, in purple
+K = 0.77
+BASE = (-3, 32, 0)
+def keep(name, x, y, z):
+    if name in ("Grass", "Meadow", "Hill", "Mountain", "Path"): return True
+    return name.startswith(("Tree", "Bush")) and y < -215
+a.map(keep, (BASE[0], BASE[1] - 189.5 * K, 0), (0, 0, 180), K)
+with a.group(BASE):
+    a.piece("BasePurple", scale=K)
+    for x, y, id, r in ((-17, -10, "Dino", 25), (8.3, -4, "Piano", -8)):
+        a.piece("Pedestal", (x, y, 0)); a.loot(id, (x, y, 2.5), (0, 0, r), 1.3)
 # the empty pedestal, out front, still rocking from the grab so its top shows
 E = (-1.6, 11, 0)
 with a.group(E, (20, 0, 6)) as PED:
-    a.box((5.8, 5.8, 1.1), (0, 0, 0.8), "gold", bevel=0.15)
-    a.box((5, 5, 2.4), (0, 0, 2.2), "pedestal", bevel=0.2)
+    a.box((6.2, 6.2, 0.9), (0, 0, 0.6), "gold", bevel=0.15)
+    a.piece("Pedestal", (0, 0, 0.7), scale=1.08)
     a.cyl(1.75, 0.06, (0, 0, 3.42), "spot", sides=40, bevel=0)      # clean spot where the toilet stood
 
 # ---- owner
