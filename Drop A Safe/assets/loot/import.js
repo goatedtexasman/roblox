@@ -2,7 +2,7 @@
 /*
   Uploads models/AllLoot.glb to the place owner's Roblox account and builds
   ReplicatedStorage.LootModels in the open Studio (Edit mode). Add "safes" to do the same
-  with ../safes/models/AllSafes.glb and ReplicatedStorage.SafeModels.
+  with ../safes/models/AllSafes.glb and ReplicatedStorage.SafeModels, or "pets" for ../pets and PetModels.
 
     node import.js upload       uploads once and writes the asset id to roblox.json. PERMANENT: ask the owner first.
     node import.js upload safes
@@ -37,6 +37,7 @@ const luau = (code) => call("execute_luau", { datamodel_type: "Edit", code });
 const set = {
   loot: { dir: __dirname, file: "AllLoot", folder: "LootModels", name: "Drop A Safe loot" },
   safes: { dir: path.join(__dirname, "..", "safes"), file: "AllSafes", folder: "SafeModels", name: "Drop A Safe safes" },
+  pets: { dir: path.join(__dirname, "..", "pets"), file: "AllPets", folder: "PetModels", name: "Drop A Safe pets" },
 }[process.argv[3] || "loot"];
 const RECORD = set && path.join(set.dir, "roblox.json");
 
@@ -114,7 +115,7 @@ return "built " .. #folder:GetChildren() .. " models, texture " .. texture`));
 }
 
 (async () => {
-  if (!set) throw new Error("Unknown set. Use loot or safes.");
+  if (!set) throw new Error("Unknown set. Use loot, safes or pets.");
   await send("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "loot-import", version: "1" } });
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   let list = [];
@@ -123,6 +124,6 @@ return "built " .. #folder:GetChildren() .. " models, texture " .. texture`));
   if (list[0].mode !== "Edit") throw new Error("Studio is playing. Wait until it is back in Edit mode.");
   studio = list[0];
   const command = { upload, build }[process.argv[2]];
-  if (!command) throw new Error("Use: node import.js upload | build [safes]");
+  if (!command) throw new Error("Use: node import.js upload | build [safes | pets]");
   await command();
 })().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => { child.kill(); setTimeout(() => process.exit(), 100); });

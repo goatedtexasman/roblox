@@ -103,7 +103,8 @@ for s in (-1, 1):
     i.tube([(s * 0.72, -0.35, 1.15), (s * 0.88, -0.42, 0.6), (s * 0.8, -0.45, 0.2)], [0.42, 0.36, 0.3], color=COAT, sides=7, steps=2)
     i.ball((0.72, 0.9, 0.6), (s * 0.6, 0.98, 0.55), COAT, detail=2)
     for x, y, w in ((0.84, -0.6, 0.78), (0.64, 0.95, 0.66)):
-        paw = i.ball((w, w * 1.1, 0.56), (s * x, y, 0.2), PALE, detail=2)
+        if y < 0: paw = i.ball((w, w * 1.1, 0.56), (s * x, y, 0.2), PALE, detail=2)
+        else: paw = i.lathe([(0.28, -0.2), (0.34, -0.02), (0.26, 0.2), (0.1, 0.28)], (s * x, y, 0.2), PALE, sides=9, smooth=80)
         shape(paw, lambda c: setattr(c, "z", max(c.z, -0.2)))
         cull(paw, lambda c: c.z < -0.199)
     for k in (-1, 1):
@@ -118,10 +119,12 @@ egg((2.24, 1.74, 1.5), (0, -0.4, 2.02), 16, 7, skull)
 i.ball((1.36, 0.95, 0.56), (0, -1.12, 1.44), PALE, detail=2)
 for s in (-1, 1):
     i.ball((0.86, 0.72, 0.66), (s * 0.36, -1.12, 1.78), "lightgrey", rot=(0, s * 22, 0), detail=2)
-    i.box((0.2, 0.17, 0.34), (s * 0.36, -1.48, 1.66), "white", rot=(6, s * 6, 0), bevel=0.05, segments=1, taper=0.6, shade=False)
+    i.cyl(0.13, 0.4, (s * 0.37, -1.5, 1.67), "white", rot=(6, s * 6, 0), top=0.055, sides=7, bevel=0, smooth=70, shade=False)
 cull(i.ball((0.52, 0.4, 0.34), (0, -1.4, 2.02), "black", detail=2), lambda c: c.y > 0.08)
 
 i.eyes(0.42, -1.1, 2.24, 0.42, look=(0, -0.1))
+for o in i.pieces:
+    if max(o.dimensions) < 0.1: cull(o, lambda c: c.y > 0.01)       # backs of the eye shines
 i.box((0.72, 0.36, 0.26), (-0.42, -1.16, 2.5), DARK, rot=(0, 24, -12), bevel=0.09, segments=1)
 i.box((0.72, 0.36, 0.26), (0.42, -1.16, 2.52), DARK, rot=(0, -18, 12), bevel=0.09, segments=1)
 
@@ -133,7 +136,7 @@ for s in (-1, 1):
 # Guard cap, tipped to one side
 visor = i.box((1.56, 0.86, 0.13), (0, -0.96, -0.04), "black", rot=(20, 0, 0), bevel=0)
 bm = bmesh.new(); bm.from_mesh(visor.data)       # a curved peak instead of a board
-bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) > 1], cuts=4)
+bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) > 1], cuts=3)
 bm.to_mesh(visor.data); bm.free()
 def curve(c):
     if c.y < 0: c.y += 1.0 * c.x ** 2
@@ -143,9 +146,9 @@ def peak(c):
     if c.z > 0.3: c.z += 0.16 * max(0, -c.y)     # taller at the front
 cap = [
     visor,
-    i.lathe([(0.75, -0.24), (0.75, 0.16)], color="black", sides=16),
-    shape(i.lathe([(0.73, 0.1), (1.06, 0.46), (1.05, 0.58), (0.9, 0.66), (0, 0.66)], color="navy", sides=16, smooth=50), peak),
-    i.plate([(-0.25, 0.22), (0, 0.3), (0.25, 0.22), (0.23, -0.08), (0, -0.32), (-0.23, -0.08)], 0.2, (0, -0.93, 0.34), "gold", rot=(35, 0, 0), bevel=0.05, segments=1),
+    i.lathe([(0.75, -0.24), (0.75, 0.16)], color="black", sides=14),
+    shape(i.lathe([(0.73, 0.1), (1.06, 0.46), (1.05, 0.58), (0.9, 0.66), (0, 0.66)], color="navy", sides=14, smooth=50), peak),
+    i.plate([(-0.26, 0.26), (0.26, 0.26), (0.23, -0.08), (0, -0.32), (-0.23, -0.08)], 0.2, (0, -0.93, 0.34), "gold", rot=(35, 0, 0), bevel=0.05, segments=1),
 ]
 tip = Matrix.Translation((0.06, -0.32, 2.78)) @ Matrix.Rotation(math.radians(7), 4, "Y") @ Matrix.Rotation(math.radians(-6), 4, "X")
 bpy.context.view_layer.update()
@@ -153,7 +156,7 @@ for o in cap: o.matrix_basis = tip @ o.matrix_basis
 
 # Spiked collar
 C, R, T = Vector((0, -0.28, 1.36)), 0.94, math.radians(16)
-i.torus(R, 0.17, C, "red", rot=(16, 0, 0), sides=15, ring=5)
+i.lathe([(R - 0.16, -0.2), (R + 0.1, -0.17), (R + 0.17, 0), (R + 0.1, 0.17), (R - 0.16, 0.2)], C, "red", rot=(16, 0, 0), sides=14, smooth=80)
 for a in (-20, 20, 60, 90, 120, 160, 200):
     a = math.radians(a)
     d = Vector((math.cos(a), math.sin(a) * math.cos(T), math.sin(a) * math.sin(T)))
@@ -161,7 +164,7 @@ for a in (-20, 20, 60, 90, 120, 160, 200):
     o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
 
 # Padlock tag
-i.torus(0.19, 0.065, (0, -1.27, 0.92), "steel", rot=(90, 0, 0), sides=9, ring=4)
+i.tube([(-0.17, -1.24, 0.8), (-0.15, -1.25, 1.03), (0.15, -1.25, 1.03), (0.17, -1.24, 0.8)], 0.075, color="steel", sides=5, steps=1)
 i.box((0.62, 0.3, 0.52), (0, -1.24, 0.62), "gold", bevel=0.09, segments=1)
 i.cyl(0.1, 0.1, (0, -1.4, 0.7), "black", rot=(90, 0, 0), sides=8, bevel=0)
 i.box((0.09, 0.1, 0.2), (0, -1.4, 0.58), "black", bevel=0)
@@ -176,7 +179,7 @@ down = (Vector((0, 0.25, -1)) - up * up.dot(Vector((0, 0.25, -1)))).normalized()
 lie = Matrix((down.cross(up), down, up)).transposed().to_4x4(); lie.translation = hit + up * 0.07
 def key(o):
     o.matrix_basis = lie @ o.matrix_basis
-parts = [i.torus(0.22, 0.09, (0, -0.3, 0), "gold", sides=9, ring=4),
+parts = [i.torus(0.22, 0.09, (0, -0.3, 0), "gold", sides=8, ring=4),
          i.box((0.17, 0.62, 0.17), (0, 0.2, 0), "gold", bevel=0),
          i.box((0.26, 0.14, 0.14), (0.17, 0.43, 0), "gold", bevel=0),
          i.box((0.2, 0.14, 0.14), (0.14, 0.2, 0), "gold", bevel=0)]

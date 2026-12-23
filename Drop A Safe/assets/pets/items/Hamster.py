@@ -66,26 +66,14 @@ def strap(target, z, half, out, color, sides=12, tilt=(0, 0), centre=(0, 0)):
 FUR = "orange"
 
 
-def blob(size, at, color, rot=(0, 0, 0), square=0.0, **kw):
-    """An 80-triangle ball pushed towards a rounded box: mitts and feet."""
-    o = i.ball(size, at, color, rot=rot, detail=2, **kw)
-    s = Vector(size) / 2
-    for v in o.data.vertices:
-        n = Vector((v.co.x / s.x, v.co.y / s.y, v.co.z / s.z))
-        k = 1 + square * (1 / max(abs(c) for c in n) - 1)
-        v.co *= k
-    return o
-
-
 # Tiny legs, big flat feet
 for s in (-1, 1):
     i.cyl(0.27, 0.4, (s * 0.36, 0.02, 0.34), FUR, sides=8, bevel=0)
-    foot = blob((0.54, 0.8, 0.46), (s * 0.4, -0.14, 0.12), "ham", rot=(0, 0, s * 14), square=0.3)
-    for v in foot.data.vertices: v.co.z = max(v.co.z, -0.12)
+    i.box((0.56, 0.84, 0.36), (s * 0.4, -0.14, 0.18), "ham", rot=(0, 0, s * 14), bevel=0.15, segments=1, taper=0.86, smooth=80)
 
 # Torso: a wedge, all chest, with a cream bib
 body = i.lathe([(0, 0.26), (0.62, 0.36), (0.74, 0.85), (0.88, 1.2), (0.84, 1.5), (0.5, 1.75)],
-               color=FUR, sides=14, smooth=70)
+               color=FUR, sides=12, smooth=70)
 for v in body.data.vertices: v.co.y *= 0.86
 i.ball((1.16, 0.5, 1.0), (0, -0.56, 1.12), "cream", detail=2)
 
@@ -93,12 +81,12 @@ i.ball((1.16, 0.5, 1.0), (0, -0.56, 1.12), "cream", detail=2)
 strap(body, 0.68, lambda a: 0.17 + 0.14 * max(math.sin(a), 0), 0.12, "darkbrown")
 i.box((0.56, 0.2, 0.42), (0, -0.8, 0.68), "gold", bevel=0.06, segments=1)
 i.box((0.26, 0.1, 0.16), (0, -0.89, 0.68), "darkbrown", bevel=0)
-star = [((0.21 if k % 2 == 0 else 0.1) * math.sin(k * math.pi / 5), (0.21 if k % 2 == 0 else 0.1) * math.cos(k * math.pi / 5)) for k in range(10)]
-i.plate(star, 0.14, (0, 0.78, 0.7), "gold", rot=(-4, 0, 0), bevel=0)
+star = [((0.24 if k % 2 == 0 else 0.12) * math.sin(k * math.pi / 5), (0.24 if k % 2 == 0 else 0.12) * math.cos(k * math.pi / 5)) for k in range(10)]
+i.plate(star, 0.14, (0, 0.76, 0.8), "gold", rot=(-7, 0, 0), bevel=0)
 
 # Head: wide pear with stuffed cheeks
 head = i.lathe([(0, -0.8), (0.42, -0.71), (0.74, -0.47), (0.93, -0.1), (0.9, 0.26), (0.68, 0.57), (0.36, 0.74), (0, 0.8)],
-               (0, -0.08, 2.24), FUR, sides=16, smooth=80)
+               (0, -0.08, 2.24), FUR, sides=14, smooth=80)
 for v in head.data.vertices:
     v.co.y *= 0.86
     v.co.x *= 1.04 - 0.18 * v.co.z
@@ -106,10 +94,11 @@ for s in (-1, 1):
     i.ball((0.8, 0.8, 0.66), (s * 0.6, -0.42, 1.86), "cream", detail=2)
     i.lathe([(0, -0.18), (0.18, -0.11), (0.23, 0.02), (0.16, 0.13), (0, 0.18)], (s * 0.18, -0.92, 1.93), "cream", sides=9, smooth=80)
     i.lathe([(0, -0.13), (0.2, -0.09), (0.29, 0.02), (0.22, 0.13)], (s * 0.66, 0.05, 3.0), FUR,
-            rot=(90, s * 25, s * -12), sides=10, smooth=60)
+            rot=(90, s * 25, s * -12), sides=9, smooth=60)
     i.lathe([(0.18, -0.02), (0.13, 0.05), (0, 0.07)], (s * 0.64, -0.08, 3.0), "ham", rot=(90, s * 25, s * -12), sides=8, smooth=80)
 i.ball((0.28, 0.2, 0.19), (0, -1.1, 2.07), "rose", detail=1)
 i.box((0.28, 0.12, 0.26), (0, -1.0, 1.72), "white", bevel=0, taper=1.15, shade=False)
+i.ball((0.56, 0.4, 0.44), (0, -0.78, 1.74), "darkred", detail=1)
 i.eyes(0.36, -0.8, 2.32, 0.46, look=(0, -0.15), shine=False)
 for s in (-1, 1):
     i.box((0.62, 0.3, 0.21), (s * 0.35, -0.9, 2.53), "darkbrown", rot=(0, s * -24, s * 12), bevel=0.07, segments=1)
@@ -123,14 +112,14 @@ i.tube([(0.05, 0.7, 2.7), (-0.12, 0.95, 2.5), (-0.18, 1.0, 2.1)], [0.09, 0.16, 0
 # Huge flexed arms, one pumped a little higher
 for s, up in ((-1, 0.14), (1, 0)):
     i.ball((0.78, 0.78, 0.74), (s * 0.9, 0, 1.32), FUR, detail=2)
-    i.ball((0.6, 0.6, 0.7), (s * 1.2, -0.04, 1.42), FUR, detail=2)
-    i.tube([(s * 0.95, 0, 1.18), (s * 1.42, 0, 1.08), (s * 1.62, -0.06, 1.42), (s * 1.5, -0.16, 1.98 + up)],
+    i.ball((0.58, 0.62, 0.72), (s * 1.24, -0.06, 1.52), FUR, detail=2)
+    i.tube([(s * 0.95, 0, 1.18), (s * 1.5, 0, 1.08), (s * 1.72, -0.06, 1.42), (s * 1.6, -0.16, 1.98 + up)],
            [0.28, 0.32, 0.33, 0.2], color=FUR, sides=7, steps=2, smooth=80)
-    i.lathe([(0.24, -0.13), (0.31, 0), (0.24, 0.13)], (s * 1.51, -0.15, 1.92 + up), "red", rot=(10, s * -12, 0), sides=9)
-    i.box((0.56, 0.54, 0.52), (s * 1.46, -0.19, 2.24 + up), "ham", rot=(8, s * -12, 0), bevel=0.14, segments=1, smooth=80)
-    i.ball((0.42, 0.2, 0.2), (s * 1.4, -0.46, 2.2 + up), "ham", rot=(0, s * 14, 0), detail=1)
+    i.lathe([(0.24, -0.13), (0.31, 0), (0.24, 0.13)], (s * 1.61, -0.15, 1.92 + up), "red", rot=(10, s * -12, 0), sides=8)
+    i.box((0.56, 0.54, 0.52), (s * 1.56, -0.19, 2.24 + up), "ham", rot=(8, s * -12, 0), bevel=0.14, segments=1, smooth=80)
+    i.ball((0.42, 0.2, 0.2), (s * 1.5, -0.46, 2.2 + up), "ham", rot=(0, s * 14, 0), detail=1)
 
 # Stub tail
-i.ball((0.32, 0.4, 0.32), (0, 0.78, 0.36), "ham", rot=(-25, 0, 0), detail=1)
+i.ball((0.32, 0.4, 0.32), (0, 0.74, 0.32), "ham", rot=(-25, 0, 0), detail=1)
 trim(i)
 i.finish()

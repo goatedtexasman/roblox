@@ -2,19 +2,19 @@
  "id": "Hamster",
  "size": [
   3.0,
-  1.87,
-  2.54
+  1.78,
+  2.42
  ],
  "meshes": [
   {
    "name": "Hamster",
    "kind": "body",
    "color": null,
-   "triangles": 2126
+   "triangles": 2041
   }
  ],
- "triangles": 2126,
+ "triangles": 2041,
  "problems": [
-  "2126 triangles, limit 2000"
+  "2041 triangles, limit 2000"
  ]
 }

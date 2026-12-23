@@ -81,15 +81,15 @@ for x, y in ((-0.64, -0.5), (0.64, -0.5), (-0.66, 1.0), (0.66, 1.0)):
     i.lathe([(0.35, 0.28), (0.37, 0.65), (0.2, 1.0)], (x, y, 0), "pink", sides=10, smooth=70)
 
 # Snout
-i.lathe([(0.5, 0), (0.5, 0.34), (0.43, 0.42), (0, 0.44)], (0, -1.42, 1.86), "blush", rot=(86, 0, 0), sides=16, smooth=50).scale = (1, 0.7, 1)
+i.lathe([(0.5, 0), (0.5, 0.34), (0.43, 0.42), (0, 0.44)], (0, -1.42, 1.86), "blush", rot=(86, 0, 0), sides=14, smooth=50).scale = (1, 0.7, 1)
 for s in (-1, 1):
-    i.lathe([(0.09, -0.05), (0.075, 0.03), (0, 0.045)], (s * 0.18, -1.858, 1.89), "darkred", rot=(86, 0, 0), sides=9, smooth=80).scale = (1, 1.5, 1)
+    i.lathe([(0.09, -0.05), (0.075, 0.03), (0, 0.045)], (s * 0.18, -1.858, 1.89), "darkred", rot=(86, 0, 0), sides=8, smooth=80).scale = (1, 1.5, 1)
 
 # Eyes: lazy lids, looking down at you sideways, one brow cocked
 i.eyes(0.5, -1.42, 2.3, 0.64, look=(0.55, -0.05))
 for s, z, tilt in ((-1, 0.07, 8), (1, 0.15, 6)):
     lid = i.lathe([(0.38, 0), (0.33, 0.19), (0.19, 0.33), (0, 0.38)], (s * 0.5, -1.41, 2.3 + z), "pink",
-                  rot=(10, tilt, 0), sides=12, smooth=60)
+                  rot=(10, tilt, 0), sides=11, smooth=60)
     lid.scale = (1, 0.68, 0.95)
 
 
@@ -131,17 +131,16 @@ i.plate(star, 0.38, (0, 0.84, 3.0), "palegold", rot=(-6, 0, 12), bevel=0)
 
 # Curly tail
 P = [(0, 1.45, 1.42), (0, 1.68, 1.45)]
-P += [(0.24 * math.sin(a), 1.76 + 0.04 * k, 1.68 - 0.24 * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 451, 45))]
+P += [(0.24 * math.sin(a), 1.76 + 0.04 * k, 1.68 - 0.24 * math.cos(a)) for k, a in enumerate(math.radians(d) for d in range(0, 406, 45))]
 i.tube(P, [0.14] * (len(P) - 3) + [0.13, 0.11, 0.06], color="rose", sides=5, steps=1, smooth=80)
 
 # Cracked rump, patched with a plaster
 crack = [(-0.62, 0, 0.02), (-0.45, 0.06, 0.16), (-0.25, -0.1, 0.02), (0, 0.02, 0.16), (0.25, -0.12, 0), (0.45, 0.02, 0.14), (0.66, -0.06, -0.04)]
 sticker(BODY, (0.75, 0.8, 0.35), crack, "darkred", 0.05, roll=65, rows=1)
 W = 0.17
-ends = [(-0.46, 0.09), (-0.41, 0.15), (-0.3, W), (-0.14, W), (0.14, W), (0.3, W), (0.41, 0.15), (0.46, 0.09)]
+ends = [(-0.46, 0.09), (-0.41, 0.15), (-0.3, W), (0.3, W), (0.41, 0.15), (0.46, 0.09)]
 sticker(BODY, (0.75, 0.8, 0.35), [(u, -w, w) for u, w in ends], "bread", 0.09, roll=-15, rows=1)
 sticker(BODY, (0.75, 0.8, 0.35), [(u, -0.12, 0.12) for u in (-0.13, 0, 0.13)], "cream", 0.12, roll=-15, rows=1)
 
 trim(i)
-for o in i.pieces: print('PIECE', o['color'], sum(len(p.vertices) - 2 for p in o.data.polygons))
 i.finish()
