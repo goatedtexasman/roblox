@@ -13,13 +13,13 @@ return {
 	SpareBoost = 30, -- minutes given instead if someone pays for a pan they already have
 	Boxes = {
 		{ Price = 0, Boost = 5 },
-		{ Id = 0, Price = 7, Boost = 10 },
-		{ Id = 0, Price = 12, Pan = "Pizza" },
-		{ Id = 0, Price = 19, Boost = 25 },
-		{ Id = 0, Price = 29, Pan = "Ice" },
-		{ Id = 0, Price = 39, Boost = 60 },
-		{ Id = 0, Price = 59, Pan = "Lava" },
-		{ Id = 0, Price = 79, Boost = 120 },
-		{ Id = 0, Price = 99, Pan = "Void" },
+		{ Id = 3750524199, Price = 7, Boost = 10 },
+		{ Id = 3750524444, Price = 12, Pan = "Pizza" },
+		{ Id = 3750524522, Price = 19, Boost = 25 },
+		{ Id = 3750524612, Price = 29, Pan = "Ice" },
+		{ Id = 3750524842, Price = 39, Boost = 60 },
+		{ Id = 3750524971, Price = 59, Pan = "Lava" },
+		{ Id = 3750525065, Price = 79, Boost = 120 },
+		{ Id = 3750525180, Price = 99, Pan = "Void" },
 	},
 }
