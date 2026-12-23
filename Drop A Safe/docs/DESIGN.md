@@ -6,7 +6,7 @@ Based on Roblox's Most Popular row and guides to those games, December 2026.
 
 | Popular game | What works | How it is used here |
 |---|---|---|
-| Steal An Egg, Steal a Brainrot | Mystery item, carry it home, passive income, other players can take it | Loot on pedestals, stealing with a 2.5 s hold, base lock, Frying Pan |
+| Steal An Egg, Steal a Brainrot | Mystery item, carry it home, passive income, other players can take it from your base (never on the way there) | Loot on pedestals, stealing with a 2.5 s hold, base lock, Frying Pan |
 | Throw An Egg Into Space | One silly verb; distance equals luck | Drop height equals luck, tower floors as progression |
 | Real Plane Damage, Voxel Wars | Watching things break | Safes smash, and cars and stalls glow gold while you aim and pay cash when hit |
 | DON'T TRUST YOUR FRIENDS | Players are the danger | A falling safe flattens whoever is under it and makes them drop their loot |
@@ -78,7 +78,7 @@ Simulated with the pig from the first second: Gold Safe at 6:00 instead of 7:44,
 
 ## Not done yet, in suggested order
 
-1. Play with real people over the internet. Two simulated players already pass every stealing, pan, flattening, lock and race check (`node tools/studio.js two`), but without real lag.
+1. Play with real people over the internet. Two simulated players already pass every stealing, pan, flattening, lock and loot ownership check (`node tools/studio.js two`), but without real lag.
 2. Compare real play times with the simulator and adjust prices.
 3. Try the new map on a phone. Loot, safes and the map are all Blender models now, and the map draws about twice as many calls as the old one (60 fps on a PC). The menus were checked on simulated iPhones and an iPad, but speed and touch need a real phone.
 4. Publish privately with max players set to 6 (there are 6 player bases), then test saving and quick rejoins. Saving and the leaderboard survive a rejoin in Studio; two servers fighting over one save is untested.

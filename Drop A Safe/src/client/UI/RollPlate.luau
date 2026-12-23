@@ -1,6 +1,7 @@
 -- What is on screen during the drop cutscene: two black film bars, a skip button, and once the safe
 -- lands a sign with a safe dial. The dial has one mark per rarity and its needle points at the one
--- showing. Legendary and up gets a bigger sign with chasing bulbs.
+-- showing. Every rarity the safe climbs stamps the sign, harder each time. Then the loot's name is
+-- typed out and its price counts up. Legendary and up gets a bigger sign with chasing bulbs.
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local LootConfig = require(Shared.Config.Loot)
@@ -13,6 +14,9 @@ local Sign = require(script.Parent.Sign)
 local RollPlate = {}
 RollPlate.__index = RollPlate
 local BAR = 0.075 -- share of the screen height
+local LETTER = 0.03 -- seconds for each letter of the loot's name
+local COUNT = 0.5 -- seconds for the price to count up
+local SWING = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local function slide(object, seconds, goal)
 	TweenService:Create(object, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
@@ -30,18 +34,17 @@ function RollPlate.New(onSkip)
 	end
 	local small = Layout.Small
 	local cap = Layout.Key("SPACE", "A")
-	-- Above the Lucky Minute ticket, which has the corner on a computer
 	local capWidth = if not cap then 0 elseif #cap > 1 then 62 else 28
 	local skip = Theme.New("TextButton", {
 		Name = "Skip", Parent = screen, Text = "", BackgroundColor3 = Theme.Board, BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, if small then -34 else -96),
-		Size = UDim2.fromOffset(if cap then capWidth + 78 else 92, 44),
+		Size = UDim2.fromOffset(if cap then capWidth + 66 else 92, if small then 44 else 36),
 	}, { Theme.Corner(), Theme.Stroke(2.5, Theme.SteelLight, true) })
 	if cap then
 		Theme.KeyCap({ Parent = skip, Text = cap, TextSize = 16, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 9, 0.5, 0), Size = UDim2.fromOffset(capWidth, 26) })
 	end
 	Theme.Text({
-		Parent = skip, Text = "SKIP", FontFace = Theme.Font, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = skip, Text = "SKIP", FontFace = Theme.Font, TextSize = if small then 24 else 20, TextXAlignment = Enum.TextXAlignment.Center,
 		Position = UDim2.fromOffset(if cap then capWidth + 9 else 0, 0), Size = UDim2.new(1, if cap then -capWidth - 9 else 0, 1, 0),
 	})
 	skip.Activated:Connect(onSkip)
@@ -97,27 +100,41 @@ function RollPlate:_open()
 	self.Name = line(0.6, 0.28, { Name = "Item", TextSize = if small then 17 else 27 })
 	local right = Enum.TextXAlignment.Right
 	self.Price = line(0.08, 0.5, { Name = "Price", FontFace = Theme.Font, TextSize = if small then 26 else 44, TextColor3 = Theme.Green, TextXAlignment = right })
+	-- Hangs from its right edge, so that it pops towards the middle of the sign
+	self.Price.AnchorPoint, self.Price.Position = Vector2.new(1, 0.5), UDim2.new(1, -inset, 0.33, 0)
+	self.PriceScale = Theme.New("UIScale", { Parent = self.Price })
 	self.Luck = line(0.6, 0.28, { Name = "Luck", FontFace = Theme.Font, TextSize = if small then 15 else 23, TextColor3 = Theme.Gold, TextXAlignment = right })
 	self.Board = board
 end
 
--- One click of the dial
+-- Swings the needle to a rarity and puts its name up
+function RollPlate:_point(rarity)
+	TweenService:Create(self.Needle, SWING, { Rotation = angle(Reveal.Rank(rarity.Id)) }):Play()
+	self.Title.Text, self.Title.TextColor3 = string.upper(rarity.Id), rarity.Color
+end
+
+-- One rarity up: the sign gets stamped, harder for each rank
 function RollPlate:Step(rarity)
 	if not self.Board then
 		self:_open()
 	end
-	slide(self.Needle, 0.06, { Rotation = angle(Reveal.Rank(rarity.Id)) })
-	self.Title.Text, self.Title.TextColor3 = string.upper(rarity.Id), rarity.Color
+	self:_point(rarity)
+	self.Scale.Scale = 1.05 + 0.04 * Reveal.Rank(rarity.Id)
+	slide(self.Scale, 0.22, { Scale = 1 })
 end
 
--- Shot into the air: nobody knows any more
+-- Makes room under the rarity for the loot's name
+function RollPlate:_split()
+	self.Title.Position, self.Title.Size = UDim2.new(0, self.Height, 0.08, 0), UDim2.new(self.Title.Size.X, UDim.new(0.5, 0))
+end
+
+-- Shot into the air: the rarity is known, but not what it is
 function RollPlate:Mystery()
 	if not self.Board then
 		self:_open()
 	end
-	self.Title.Text, self.Title.TextColor3 = "???", Theme.White
-	self.Spin = TweenService:Create(self.Needle, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Rotation = self.Needle.Rotation + 1440 })
-	self.Spin:Play()
+	self:_split()
+	self.Name.Text = "???"
 end
 
 function RollPlate:Result(item, rarity, luck)
@@ -125,14 +142,8 @@ function RollPlate:Result(item, rarity, luck)
 		self:_open()
 	end
 	local small, rank = Layout.Small, Reveal.Rank(rarity.Id)
-	if self.Spin then
-		self.Spin:Cancel()
-	end
-	slide(self.Needle, 0.06, { Rotation = angle(rank) })
-	self.Title.Text, self.Title.TextColor3 = string.upper(rarity.Id), rarity.Color
-	self.Title.Position, self.Title.Size = UDim2.new(0, self.Height, 0.08, 0), UDim2.new(self.Title.Size.X, UDim.new(0.5, 0))
-	self.Name.Text = item.Name
-	self.Price.Text = Format.Cash(item.Income) .. "/s"
+	self:_point(rarity)
+	self:_split()
 	self.Luck.Text = string.format("%.1fx LUCK", luck)
 	self.Frame.Color = rarity.Color
 	local width, height = if small then 340 else 570, self.Height
@@ -150,9 +161,40 @@ function RollPlate:Result(item, rarity, luck)
 	self.Board.Size = UDim2.fromOffset(width, height)
 	self.Scale.Scale = 1.15
 	slide(self.Scale, 0.2, { Scale = 1 })
+	self:_write(item)
+end
+
+-- Types the name and counts the price up at the same time. Goes by the clock, so a slow phone
+-- skips letters instead of falling behind.
+function RollPlate:_write(item)
+	local letters = utf8.len(item.Name) or #item.Name
+	self.Name.MaxVisibleGraphemes = 0
+	self.Name.Text = item.Name
+	task.spawn(function()
+		local start, counting = os.clock(), true
+		while not self.Closed do
+			local elapsed = os.clock() - start
+			local typed = math.floor(elapsed / LETTER)
+			self.Name.MaxVisibleGraphemes = if typed < letters then typed else -1
+			if counting then
+				local left = 1 - math.min(elapsed / COUNT, 1)
+				counting = left > 0
+				self.Price.Text = Format.Cash(item.Income * (1 - left * left)) .. "/s"
+				if not counting then
+					self.PriceScale.Scale = 1.3
+					slide(self.PriceScale, 0.25, { Scale = 1 })
+				end
+			end
+			if typed >= letters and not counting then
+				break
+			end
+			task.wait()
+		end
+	end)
 end
 
 function RollPlate:Close()
+	self.Closed = true
 	self.Skip.Visible = false
 	if self.Board then
 		slide(self.Scale, 0.15, { Scale = 0 })

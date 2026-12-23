@@ -1,6 +1,6 @@
 # Drop A Safe
 
-Haul a safe up the tower, drop it off the edge, and grab what falls out before someone else does. Bring the loot to your base to earn cash, buy better safes and higher floors, and rob your neighbours.
+Haul a safe up the tower, drop it off the edge, and see what falls out. Bring the loot to your base to earn cash, buy better safes and higher floors, and rob your neighbours.
 
 The idea, the research behind it and what to build next are in [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -46,7 +46,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | VaultService | Opening vault boxes, timed 2x cash, chosen pan |
 | CarryService | The safe or loot over a player's head |
 | SafeService | Buying, dropping, falling, smashing |
-| LootService | Loot on the ground and who may grab it |
+| LootService | Loot on the ground. Only the player who dropped it can take it; airdrop loot is for anyone |
 | PlotService | Bases, pedestals, income, selling, stealing, locking, Grandpa's NPC base |
 | StunService, PanService | Getting flattened, the Frying Pan |
 | TowerService, UpgradeService | Lifts; the upgrade tree and rebirth |
@@ -100,10 +100,10 @@ Subscribers, and the Premium members who are left, get 10% more base cash, a dai
 
 ## The drop cutscene
 
-Pressing DROP over the edge sends the camera down beside the safe. In the wreck something flickers between random loot, slower and slower, and shakes harder the rarer it is. Legendary and up shoots into the air and crashes back down; Mythic and Secret are rainbow. SKIP (Space, or A on a gamepad) ends it at any point.
+Pressing DROP over the edge sends the camera down beside the safe. The safe lands whole, thumps once for every rarity it climbs (bigger each time, with its odds counting up over it), then rocks, cracks and bursts in a white flash. Loot flickers past and the real one is left. Legendary and up first shoots into the air and crashes back down; Mythic and Secret are rainbow. The model for it is the egg in Snipe for Animals, from the owner's own video. SKIP (Space, or A on a gamepad) ends it at any point.
 
-- `Controllers/CutsceneController` has the camera and decides when it ends, `Effects/LootRoll` is what happens in the wreck (players nearby see that part too), `UI/RollPlate` is the screen. `RevealController` shows the loot to anyone who skipped.
-- `LootService` marks the loot with `RevealAt`. Until then every screen keeps it invisible, and the dropper's 6 seconds alone with it only start after the cutscene. Airdrops have no owner, so no mystery.
+- `Controllers/CutsceneController` has the camera and decides when it ends, `Effects/LootRoll` runs the acts in the wreck (players nearby see that part too) with `SafeActor` (the safe), `Rays` (the light behind it) and `UI/OddsTag` (the odds over it). `UI/RollPlate` is the screen. `Config/Reveal` has the length of every act. `RevealController` shows the loot to anyone who skipped.
+- `LootService` marks the loot with `RevealAt`. Until then every screen keeps it invisible. Nobody but the dropper can ever pick it up, also after a pan hit, so watching costs nothing: bases are the only place to steal from. Airdrops have no owner, so no mystery.
 - To see a certain item: `game.ServerStorage.Debug:Invoke("NextLoot", "Universe")` on the server, then drop a safe.
 
 ## How the light should look
@@ -118,6 +118,6 @@ Soft, bright cartoon daylight: blue shadows that are never black, strong colours
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent, and buys everything for pretend. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/wreck.client.lua` (aiming at props and what they pay), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent, and buys everything for pretend. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/wreck.client.lua` (aiming at props and what they pay), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `tests/owner.server.lua`, then `tests/owner.client.lua`, checks alone that nobody can take another player's loose loot. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

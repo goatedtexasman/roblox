@@ -27,6 +27,13 @@ local ORDERS = {
 		connection:Disconnect()
 		prompt:InputHoldEnd()
 	end,
+	force = function(prompt) -- like a cheater, who can switch on a prompt that isn't for them
+		prompt.Enabled = true
+		prompt:InputHoldBegin()
+		task.wait(prompt.HoldDuration + 0.3)
+		prompt:InputHoldEnd()
+		prompt.Enabled = false
+	end,
 	drop = function() remotes.DropSafe:FireServer() end,
 	enabled = function(prompt) return prompt.Enabled end,
 	swing = function()

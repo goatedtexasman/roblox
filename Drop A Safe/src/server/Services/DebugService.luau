@@ -6,6 +6,7 @@
 	  game.ServerStorage.Debug:Invoke("Plus", true)     be a Roblox Plus member, or false
 	  game.ServerStorage.Debug:Invoke("Receipt", { PurchaseId = "a", ProductId = -2 })   a made-up purchase of vault box 2
 	  game.ServerStorage.Debug:Invoke("Airdrop")        or "Lucky"
+	  game.ServerStorage.Debug:Invoke("Leftover", "Dino")  loot of a made-up other player and an airdrop's, in front of the yard
 	  game.ServerStorage.Debug:Invoke("NextLoot", "Dino")  the next safe that smashes holds this
 ]]
 local Players = game:GetService("Players")
@@ -44,6 +45,12 @@ function DebugService.Init()
 		end
 		if command == "Receipt" then -- for the first player; returns what Roblox would be told
 			return ProductService.Process({ PurchaseId = value.PurchaseId, ProductId = value.ProductId, PlayerId = Players:GetPlayers()[1].UserId }).Name
+		end
+		if command == "Leftover" then -- tests/owner.client.lua
+			local item = LootConfig.ById[value]
+			LootService.Spawn(item, Vector3.new(-25, 0, 110), { UserId = 1, Parent = Players })
+			LootService.Spawn(item, Vector3.new(25, 0, 110), nil)
+			return
 		end
 		if command == "NextLoot" then
 			SafeService.NextLoot = LootConfig.ById[value]

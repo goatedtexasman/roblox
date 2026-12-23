@@ -42,7 +42,7 @@ local function sparkle(model)
 	emitter.Parent = model.PrimaryPart
 	if rank >= Reveal.RainbowRank then
 		local glow = Instance.new("Highlight")
-		glow.FillTransparency = 0.75
+		glow.FillTransparency = 0.9
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
 		glow.Parent = model
 		tracked[model].Rainbow = glow
@@ -54,23 +54,19 @@ local function secret(model)
 	return revealAt ~= nil and not unveiled[revealAt] and workspace:GetServerTimeNow() < revealAt
 end
 
-local function setHidden(model, hidden)
+-- hidden: still a mystery, nothing shows. bare: only the loot, because in the cutscene the sign on
+-- screen says the rest. Loot of another player gets no light beam and no prompt: only they can take it.
+local function dress(model, hidden, bare)
+	local owner = model:GetAttribute("OwnerId")
+	local mine = owner == nil or owner == player.UserId
 	for _, thing in model:GetDescendants() do
 		if thing:IsA("BasePart") then
-			thing.LocalTransparencyModifier = if hidden then 1 else 0
-		elseif thing:IsA("BillboardGui") or thing:IsA("ProximityPrompt") then
-			thing.Enabled = not hidden
-		end
-	end
-end
-
--- The words and the light beam over loot. In the cutscene the sign on screen says it all.
-local function setSigns(model, shown)
-	for _, thing in model:GetDescendants() do
-		if thing:IsA("BillboardGui") then
-			thing.Enabled = shown
-		elseif thing.Name == "Beam" and thing:IsA("BasePart") then
-			thing.LocalTransparencyModifier = if shown then 0 else 1
+			local gone = hidden or (thing.Name == "Beam" and (bare or not mine))
+			thing.LocalTransparencyModifier = if gone then 1 else 0
+		elseif thing:IsA("BillboardGui") then
+			thing.Enabled = not hidden and not bare
+		elseif thing:IsA("ProximityPrompt") then
+			thing.Enabled = mine and not hidden
 		end
 	end
 end
@@ -93,14 +89,25 @@ function LootController.Start()
 			local state = tracked[model]
 			if state and secret(model) then
 				state.Hidden = true
-				setHidden(model, true)
+				dress(model, true)
+				model.DescendantAdded:Connect(function() -- a part that arrives late would give it away
+					if state.Hidden then
+						dress(model, true)
+					end
+				end)
 			elseif state then
+				dress(model, false)
 				sparkle(model)
 			end
 		end
 	end
 	ground.ChildAdded:Connect(function(model)
 		task.defer(added, model, true)
+		if model:IsA("Model") then
+			model:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
+				added(model, true)
+			end)
+		end
 	end)
 
 	RunService.RenderStepped:Connect(function()
@@ -112,18 +119,15 @@ function LootController.Start()
 		for model, state in tracked do
 			if state.Bare and not player:GetAttribute("Cutscene") then
 				state.Bare = nil
-				setSigns(model, true)
+				dress(model, false)
 			end
 			if not model.Parent or not state.Root.Parent then
 				tracked[model] = nil
 			elseif state.Hidden then
 				if not secret(model) then
 					state.Hidden, state.Born = nil, now
-					setHidden(model, false)
-					if player:GetAttribute("Cutscene") then
-						state.Bare = true
-						setSigns(model, false)
-					end
+					state.Bare = player:GetAttribute("Cutscene")
+					dress(model, false, state.Bare)
 					sparkle(model)
 				end
 			elseif (state.Base.Position - eye).Magnitude < VIEW_DISTANCE then

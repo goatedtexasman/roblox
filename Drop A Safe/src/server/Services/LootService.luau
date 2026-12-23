@@ -1,13 +1,13 @@
 --[[
-	Loot lying on the ground. Whoever dropped the safe gets it to themselves for a few
-	seconds, then anyone can grab it. After a smash those seconds start once the reveal is over.
-	Ground models carry attributes OwnerId, FreeAt and RevealAt (server time) and LootId for the client.
+	Loot lying on the ground. It belongs to whoever dropped the safe, or was carrying it when it got
+	knocked loose, and nobody else can ever take it: bases are the only place to steal from.
+	Airdrop loot has no owner, so the first one there gets it.
+	Ground models carry attributes LootId, OwnerId and RevealAt (server time) for the client.
 ]]
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local LootConfig = require(Shared.Config.Loot)
-local Reveal = require(Shared.Config.Reveal)
 local Models = require(Shared.Util.Models)
 local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
@@ -26,21 +26,13 @@ function LootService.GroundPoint(position)
 	return if hit then hit.Position else flat
 end
 
--- owner gets it to themselves first, and every screen keeps it a mystery until RevealAt.
--- droppedBy is who had it knocked out of their hands.
-function LootService.Spawn(item, position, owner, droppedBy)
+-- Only owner can pick it up, or anyone if there is none. With revealAt (server time)
+-- every screen keeps it hidden until then.
+function LootService.Spawn(item, position, owner, revealAt)
 	local model = Models.Loot(item)
-	local freeAt = workspace:GetServerTimeNow()
-	if owner then
-		local times = Reveal.Times(item.Rarity)
-		local revealAt = freeAt + times.Roll + times.Launch
-		model:SetAttribute("RevealAt", revealAt)
-		freeAt = revealAt + times.Hold + Game.OwnerGrabSeconds
-	end
 	model:SetAttribute("LootId", item.Id)
 	model:SetAttribute("OwnerId", owner and owner.UserId)
-	model:SetAttribute("FreeAt", freeAt)
-	model:SetAttribute("DroppedBy", droppedBy and droppedBy.UserId)
+	model:SetAttribute("RevealAt", revealAt)
 	model.PrimaryPart.Anchored = true
 	model:PivotTo(CFrame.new(LootService.GroundPoint(position) + Vector3.new(0, 2.6, 0)))
 	Models.LootLabel(model, item)
@@ -67,10 +59,8 @@ function LootService.Spawn(item, position, owner, droppedBy)
 		if not model.Parent or not CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) then
 			return
 		end
-		if owner and owner.Parent and player ~= owner and workspace:GetServerTimeNow() < freeAt then
-			Remotes.Toast:FireClient(player, "That's " .. owner.DisplayName .. "'s for a few seconds", Color3.fromRGB(255, 120, 120))
-			Remotes.Sound:FireClient(player, "Error")
-			return
+		if owner and player ~= owner then
+			return -- other players don't even see the prompt (client LootController)
 		end
 		if CarryService.Get(player) then
 			Remotes.Toast:FireClient(player, "Hands full", Color3.fromRGB(255, 120, 120))
@@ -91,18 +81,23 @@ end
 -- Removes a player's unclaimed loot, so a rebirth can't be cheated by leaving something on the ground
 function LootService.ClearOwned(player)
 	for _, model in workspace.GroundLoot:GetChildren() do
-		if model:GetAttribute("OwnerId") == player.UserId or model:GetAttribute("DroppedBy") == player.UserId then
+		if model:GetAttribute("OwnerId") == player.UserId then
 			model:Destroy()
 		end
 	end
 end
 
--- Puts fresh loot in a player's hands. Knocked loose, it lands on the ground for anyone.
+-- Nobody else could take it, so it goes with them. Deferred, because what they carry falls down first.
+function LootService.PlayerRemoving(player)
+	task.defer(LootService.ClearOwned, player)
+end
+
+-- Puts fresh loot in a player's hands. Knocked loose, it lies there until they pick it up again.
 function LootService.Give(player, item)
 	return CarryService.Give(player, {
 		Kind = "Loot", Id = item.Id, Name = item.Name, Model = Models.Loot(item), Item = item,
 		OnDrop = function(position, dropper)
-			LootService.Spawn(item, position, nil, dropper)
+			LootService.Spawn(item, position, dropper)
 		end,
 	})
 end
