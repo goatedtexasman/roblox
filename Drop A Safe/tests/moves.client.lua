@@ -25,8 +25,13 @@ local function go(position, facing)
 	task.wait(0.35)
 end
 local function use(prompt)
+	-- Until it goes off, like a person would. A fixed time let go too early when Studio hitched.
+	local done = false
+	local connection = prompt.Triggered:Connect(function() done = true end)
 	prompt:InputHoldBegin()
-	task.wait(prompt.HoldDuration + 0.25)
+	local stop = os.clock() + prompt.HoldDuration + 1.5
+	repeat task.wait() until done or os.clock() > stop
+	connection:Disconnect()
 	prompt:InputHoldEnd()
 end
 waitFor(40, function() return player:GetAttribute("Plot") end)

@@ -18,8 +18,13 @@ local ORDERS = {
 		player.Character:PivotTo(CFrame.lookAt(position, Vector3.new(look.X, position.Y, look.Z)))
 	end,
 	use = function(prompt)
+		-- Until it goes off, like a person would. A fixed time let go too early when Studio hitched.
+		local done = false
+		local connection = prompt.Triggered:Connect(function() done = true end)
 		prompt:InputHoldBegin()
-		task.wait(prompt.HoldDuration + 0.3)
+		local stop = os.clock() + prompt.HoldDuration + 1.5
+		repeat task.wait() until done or os.clock() > stop
+		connection:Disconnect()
 		prompt:InputHoldEnd()
 	end,
 	drop = function() remotes.DropSafe:FireServer() end,
