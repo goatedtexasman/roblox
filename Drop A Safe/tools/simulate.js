@@ -107,7 +107,8 @@ function load() {
 	const boost = (row, key) => (new RegExp('\\b' + key + '\\s*=').test(row) ? field(row, key) : 0);
 	const pets = [...read('Pets').matchAll(/(\w+) = (\{ Id = [^\n]*)/g)].map((m) => ({ Id: m[1], Strength: boost(m[2], 'Strength'), Income: boost(m[2], 'Income'), LootSpeed: boost(m[2], 'LootSpeed') }));
 	const R = {};
-	for (const key of ['RollSeconds', 'RollPerRank', 'LaunchRank', 'LaunchSeconds', 'HoldSeconds', 'HoldPerRank']) R[key] = field(reveal, key);
+	for (const key of ['LandSeconds', 'TeaseSeconds', 'LaunchRank', 'LaunchSeconds', 'FlickSeconds', 'HoldSeconds', 'HoldPerRank']) R[key] = field(reveal, key);
+	R.Hops = block(reveal, 'Hops').split(',').map(math);
 	return { G, S, T, U, W, R, rarities, items, pets };
 }
 const { G, S, T, U, W, R, rarities, items, pets } = load();
@@ -115,7 +116,7 @@ const NO_PET = { Id: 'none', Strength: 0, Income: 0, LootSpeed: 0 };
 // Seconds the drop cutscene lasts after the smash, for loot worth this much
 const cutscene = (income) => {
 	const rank = rarities.findIndex((r) => r.Id === items.find((i) => i.Income === income).Rarity) + 1;
-	return R.RollSeconds + R.HoldSeconds + (R.RollPerRank + R.HoldPerRank) * rank + (rank >= R.LaunchRank ? R.LaunchSeconds : 0);
+	return R.LandSeconds + R.Hops.slice(0, rank).reduce((a, b) => a + b) + R.TeaseSeconds + R.FlickSeconds + R.HoldSeconds + R.HoldPerRank * rank + (rank >= R.LaunchRank ? R.LaunchSeconds : 0);
 };
 const pools = rarities.map((r) => items.filter((i) => i.Rarity === r.Id).map((i) => i.Income));
 

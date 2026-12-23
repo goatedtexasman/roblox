@@ -1,16 +1,20 @@
 --[[
 	The drop cutscene, only for whoever dropped the safe. The camera rides down beside it, watches
-	the loot roll (Effects/LootRoll) in the wreck, then goes back to the player.
+	the opening (Effects/LootRoll) in the wreck, then goes back to the player.
 
 	DropController calls Expect() when a drop is going to smash. SmashController calls Land() when
 	it does. Skipping, getting hit, dying or being robbed ends it at once; the loot is then shown
 	straight away and RevealController tells the player what it was.
-	The server keeps rivals off the loot while this plays (Config/Reveal), so it costs nothing to watch.
+	Nobody else can take the loot (LootService), so it costs nothing to watch.
 	While it runs, the local player has the attribute Cutscene.
 ]]
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Remotes = require(Shared.Remotes)
@@ -25,7 +29,7 @@ local RevealController = require(script.Parent.RevealController)
 
 local CutsceneController = {}
 local player = Players.LocalPlayer
-local HIDE = { "Drop", "Guide", "Shop", "Prompts" } -- screens that make no sense while watching
+local HIDE = { "Hud", "Drop", "Guide", "Shop", "Sprint", "Prompts" } -- screens that make no sense while watching
 local UP = Vector3.new(0, 1, 0)
 local EXPECT_SECONDS = 1.5 -- how long to wait for the server to throw the safe
 local FALL_LIMIT = 8
@@ -33,6 +37,7 @@ local LOST_SECONDS = 1 -- safe gone but no smash: it bounced or got stuck
 
 local expected -- { Until, Out, Old = safes already in the air }
 local scene
+local flash
 local mapOnly = RaycastParams.new()
 mapOnly.FilterType = Enum.RaycastFilterType.Include
 
@@ -117,48 +122,70 @@ local function clearSide(position, wanted)
 	local from = position + UP * 1.5
 	for _, turn in { 0, 40, -40, 80, -80, 125, -125, 180 } do
 		local direction = CFrame.Angles(0, math.rad(turn), 0) * wanted
-		if not workspace:Raycast(from, direction * 15 + UP * 5, mapOnly) then
+		if not workspace:Raycast(from, direction * 20 + UP * 4, mapOnly) then
 			return direction
 		end
 	end
 	return wanted
 end
 
+-- The white-out as the safe bursts
+local function whiteOut(strength)
+	if not GuiService.ReducedMotionEnabled then
+		flash.Brightness = strength
+		TweenService:Create(flash, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	end
+end
+
+-- Sounds and camera kicks for each moment of the opening. Everything here is quiet on purpose.
+local function onEvent(mine, event, rarity)
+	local item, plate = mine.Item, mine.Plate
+	local rank = Reveal.Rank(rarity.Id)
+	if event == "Step" then
+		plate:Step(rarity)
+		Sounds.Cue("Tick", nil, 0.7, 0.8 + rank * 0.12)
+		if rank > 1 then
+			Sounds.Cue("Metal", nil, 0.2, 0.9 + rank * 0.08)
+			CameraFx.Punch(0.3 + rank * 0.12)
+			CameraFx.Fov(-2 - rank) -- a jump closer
+		end
+	elseif event == "Launch" then
+		plate:Mystery()
+		Sounds.Cue("Throw", nil, 0.5, 0.8)
+		CameraFx.Shake(0.4)
+	elseif event == "Open" then
+		whiteOut(0.2 + rank * 0.03)
+		Sounds.Cue("Rubble", nil, 0.5, 1.1)
+		CameraFx.Shake(0.25 + rank * 0.08)
+		CameraFx.Fov(4 + rank)
+	else
+		mine.Shown = true
+		mine.EndsAt = os.clock() + Reveal.Times(item.Rarity).Hold
+		plate:Result(item, rarity, mine.Info.Luck)
+		Sounds.Cue(item.Rarity, nil, 0.7)
+		RevealController.Celebrate(plate.Board, rarity, rank)
+	end
+end
+
 -- Returns false when no cutscene is running, so the caller shows the loot some other way
-function CutsceneController.Land(info, item)
+function CutsceneController.Land(info, item, tier)
 	local mine = scene
 	if not mine or mine.Info then
 		return false
 	end
 	mine.Info, mine.Item = info, item
+	-- The opening moves this when it is done. Set now, so a failure in there can't trap the player here.
+	mine.EndsAt = os.clock() + math.max(info.RevealAt - workspace:GetServerTimeNow(), 0) + Reveal.Times(item.Rarity).Hold + 1
 	local flat = (mine.View.Position - info.LootPosition) * Vector3.new(1, 0, 1)
 	mine.Facing = clearSide(info.LootPosition, if flat.Magnitude > 1 then flat.Unit else mine.Out)
-	local rank = Reveal.Rank(item.Rarity)
-	local steps = 0
-	mine.Roll = LootRoll.Play(item, info.LootPosition, info.RevealAt, function(rarity, event)
-		if scene ~= mine then
-			return
-		end
-		if event == "Step" then
-			steps += 1
-			mine.Plate:Step(rarity)
-			Sounds.Cue("Tick", nil, 0.5, 0.9 + (steps % 3) * 0.12)
-		elseif event == "Launch" then
-			mine.Plate:Mystery()
-			Sounds.Cue("Throw", nil, 0.5, 0.8)
-			CameraFx.Shake(0.4)
-		else
-			mine.Shown = true
-			mine.EndsAt = os.clock() + Reveal.Times(item.Rarity).Hold
-			mine.Plate:Result(item, rarity, info.Luck)
-			Sounds.Cue(item.Rarity, nil, 0.7)
-			RevealController.Celebrate(mine.Plate.Board, rarity, rank)
-			if rank >= Reveal.LaunchRank then
-				Sounds.Cue("Metal", nil, 0.4, 0.8)
-				CameraFx.Punch(1.5)
+	mine.Roll = LootRoll.Play({
+		Item = item, Tier = tier, Position = info.LootPosition, RevealAt = info.RevealAt, Facing = mine.Facing,
+		OnEvent = function(event, rarity)
+			if scene == mine then
+				onEvent(mine, event, rarity)
 			end
-		end
-	end)
+		end,
+	})
 	return true
 end
 
@@ -182,14 +209,22 @@ local function fallView(now)
 	scene.View = if blend < 1 then scene.Home:Lerp(goal, 1 - (1 - blend) ^ 3) else goal
 end
 
+-- Low and close, so the safe towers over you as it grows
 local function lootView(dt)
-	local roll, position = scene.Roll, scene.Info.LootPosition
-	local height = if roll.Over then 0 else math.max(roll.Height, 0)
-	scene.Facing = CFrame.Angles(0, math.rad(9) * dt, 0) * scene.Facing
-	local eye = position + scene.Facing * (13 + height * 0.3) + UP * (4.5 + height * 0.2)
-	local target = position + UP * (1 + height)
-	local goal = CFrame.lookAt(eye, target)
-	scene.View = scene.View:Lerp(goal, 1 - math.exp(-(if height > 1 then 14 else 8) * dt))
+	local roll = scene.Roll
+	local height = math.max(roll.Height, 0)
+	scene.Facing = CFrame.Angles(0, math.rad(7) * dt, 0) * scene.Facing
+	local ground = scene.Info.LootPosition
+	local back = 8 + roll.Size * 4.6 + height * 0.3
+	back += (7 - back) * roll.Close -- the loot is much smaller than the safe
+	local eye = ground + scene.Facing * back + UP * (1.6 + roll.Size * (1 - roll.Close) + height * 0.2)
+	local from = ground + UP * 1.5
+	local hit = workspace:Raycast(from, eye - from, mapOnly)
+	if hit then
+		eye = from + (hit.Position - from) * 0.85
+	end
+	local goal = CFrame.lookAt(eye, roll.Focus - UP * 0.6) -- a bit low, so the sign doesn't cover it
+	scene.View = scene.View:Lerp(goal, 1 - math.exp(-(if height > 1 then 14 else 9) * dt))
 end
 
 local function step(dt)
@@ -212,10 +247,12 @@ local function step(dt)
 		return finish(true)
 	end
 	if scene.Info then
-		if scene.EndsAt and now > scene.EndsAt then
-			return finish(false)
+		if now > scene.EndsAt then
+			return finish(true)
 		end
-		lootView(dt)
+		if scene.Roll then
+			lootView(dt)
+		end
 	else
 		if not scene.Root.Parent or scene.Safe.Parent ~= workspace.ActiveSafes then
 			scene.LostAt = scene.LostAt or now
@@ -228,18 +265,27 @@ local function step(dt)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable -- a respawn or another script may have reset it
 	camera.CFrame = scene.View
+	camera.Focus = CFrame.new(if scene.Roll then scene.Roll.Focus else scene.Focus or scene.View.Position) -- Roblox lights what is near it best
+end
+
+local function typing()
+	local bar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	return UserInputService:GetFocusedTextBox() ~= nil or (bar ~= nil and bar.IsFocused)
 end
 
 function CutsceneController.Start()
 	mapOnly.FilterDescendantsInstances = { workspace:WaitForChild("Map") }
 	workspace:WaitForChild("ActiveSafes")
+	flash = Instance.new("ColorCorrectionEffect")
+	flash.Name = "CutsceneFlash"
+	flash.Parent = Lighting
 	-- Before CameraFx, which adds its shake on top
 	RunService:BindToRenderStep("DropASafeCutscene", Enum.RenderPriority.Camera.Value, step)
 	Remotes.Bonked.OnClientEvent:Connect(function()
 		finish(true)
 	end)
 	UserInputService.InputBegan:Connect(function(input)
-		if scene and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA) then
+		if scene and ((input.KeyCode == Enum.KeyCode.Space and not typing()) or input.KeyCode == Enum.KeyCode.ButtonA) then
 			finish(true)
 		end
 	end)

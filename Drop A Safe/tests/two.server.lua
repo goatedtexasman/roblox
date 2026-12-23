@@ -1,5 +1,5 @@
 --[[
-	Two real clients against one server: stealing, the pan, flattening, locks and races for loot.
+	Two real clients against one server: stealing, the pan, flattening, locks and whose loot it is.
 	    node tools/studio.js two
 	Opens two extra Studio windows for about a minute and prints one PASS / FAIL line per step.
 ]]
@@ -145,20 +145,46 @@ local function run()
 	end
 	local first = drop()
 	if check("A's safe smashes", first) then
-		-- It is A's for a few seconds, then anybody's
+		-- It is A's for good
 		local prompt = first.PrimaryPart.GrabPrompt
 		local ground = first.PrimaryPart.Position
 		go(b, ground + V(0, 1, 5), ground)
-		ask(b, "use", prompt)
-		check("B can't take it yet", holding(b) == nil and first.Parent ~= nil)
-		waitFor(20, function() return workspace:GetServerTimeNow() > first:GetAttribute("FreeAt") + 0.2 end)
+		ask(b, "force", prompt)
+		check("B can't take it during the opening", holding(b) == nil and first.Parent ~= nil)
+		waitFor(20, function() return workspace:GetServerTimeNow() > first:GetAttribute("RevealAt") + 8 end)
+		check("B is never offered it", ask(b, "enabled", prompt) == false)
+		ask(b, "force", prompt)
+		check("B can't take it later either", holding(b) == nil and first.Parent ~= nil)
 		go(a, ground + V(0, 1, -5), ground)
-		both(function() ask(a, "use", prompt) end, function() ask(b, "use", prompt) end)
-		task.wait(0.5)
-		check("both grab at once, one gets it", (holding(a) == "Loot") ~= (holding(b) == "Loot"), tostring(holding(a)) .. " " .. tostring(holding(b)))
-		for _, player in { a, b } do
-			if holding(player) then goHome(player) end
+		ask(a, "use", prompt)
+		check("A can", waitFor(2, function() return holding(a) == "Loot" end))
+
+		-- A pan hit knocks it loose, but it stays A's
+		task.wait(1)
+		local place = a.Character:GetPivot().Position
+		go(b, place + V(5, 0, 0), place)
+		ask(b, "swing")
+		check("the pan makes A drop fresh loot", waitFor(2, function() return holding(a) == nil end))
+		local function lying(player)
+			return waitFor(2, function()
+				for _, model in workspace.GroundLoot:GetChildren() do
+					if model:GetAttribute("OwnerId") == player.UserId and not model:GetAttribute("RevealAt") then return model end
+				end
+				return nil
+			end)
 		end
+		local loose = lying(a)
+		if check("it is still A's", loose) then
+			local spot = loose.PrimaryPart.Position
+			go(b, spot + V(0, 1, 5), spot)
+			ask(b, "force", loose.PrimaryPart.GrabPrompt)
+			check("B can't take what the pan knocked loose", holding(b) == nil and loose.Parent ~= nil)
+			task.wait(2) -- A's hands stay empty for a moment after a hit
+			go(a, spot + V(0, 1, -5), spot)
+			ask(a, "use", loose.PrimaryPart.GrabPrompt)
+			check("A picks it up again", waitFor(2, function() return holding(a) == "Loot" end))
+		end
+		goHome(a)
 		task.wait(1)
 
 		local height = b.Character.Humanoid:FindFirstChild("BodyHeightScale")
