@@ -13,6 +13,8 @@ local Safes = require(Shared.Config.Safes)
 local Tower = require(Shared.Config.Tower)
 local Luck = require(Shared.Util.Luck)
 local Passes = require(Shared.Util.Passes)
+local Stats = require(Shared.Util.Stats)
+local Upgrades = require(Shared.Config.Upgrades)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local PassPrice = require(script.Parent.PassPrice)
@@ -73,8 +75,8 @@ function OddsPage.New(parent)
 	local note = Theme.Text({
 		Name = "Note", Parent = list, LayoutOrder = order + 1, TextColor3 = Theme.Muted, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, -10, 0, 0),
 		Text = string.format(
-			"The pass gives %gx luck on every safe you drop, for good. Odds are for a drop to the ground from the floor's edge; a lower fall is less lucky. Lucky Minute gives everyone %gx for %d seconds, %d seconds after the last one. Airdrops ignore the pass. The free daily safe for Roblox Plus members is the best one you could buy when you claim it, at least a %s, with these same odds. Probabilities are rounded and may not sum to exactly 100%%.",
-			PASS.Multiplier, Game.LuckyMultiplier, Game.LuckySeconds, Game.LuckyEvery, Safes[2].Name
+			"The pass gives %gx luck on every safe you drop, for good. Odds include your own Luck upgrades and are for a drop to the ground from the floor's edge; a lower fall is less lucky. Lucky Minute gives everyone %gx for %d seconds, %d seconds after the last one. Airdrops ignore the pass. The free daily safe for Roblox Plus members is the best one you could buy when you claim it, at least a %s, with these same odds. Double Drop has a %g%% chance of a second item, with these same odds. Probabilities are rounded and may not sum to exactly 100%%.",
+			PASS.Multiplier, Game.LuckyMultiplier, Game.LuckySeconds, Game.LuckyEvery, Safes[2].Name, Upgrades.Twin.Chance * 100
 		),
 	})
 	Theme.New("UIPadding", { Parent = note, PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
@@ -109,7 +111,7 @@ function OddsPage.New(parent)
 		-- For someone who has the pass, "with" is what they get now
 		head.Now.Text = "WITHOUT"
 		head.With.Text = if owned then "YOU, 2X LUCK" else "WITH 2X LUCK"
-		local luck = Safes[safe].Luck * Luck.ForFall(Tower.Heights[floor]) * (if lucky then Game.LuckyMultiplier else 1)
+		local luck = Stats.SafeLuck(player, Safes[safe].Luck, { NoPass = true }) * Luck.ForFall(Tower.Heights[floor]) * (if lucky then Game.LuckyMultiplier else 1)
 		local now, with = Luck.Chances(luck), Luck.Chances(luck * PASS.Multiplier)
 		for _, rarity in LootConfig.Rarities do
 			local entry = rarityRows[rarity.Id]
@@ -173,6 +175,7 @@ function OddsPage.New(parent)
 		Remotes.BuyPass:FireServer("Luck")
 	end)
 	player:GetAttributeChangedSignal(Passes.Attribute("Luck")):Connect(draw)
+	player:GetAttributeChangedSignal("Luck"):Connect(draw)
 	workspace:GetAttributeChangedSignal("LuckMultiplier"):Connect(function()
 		lucky = Luck.Boosts(nil) > 1
 		draw()
