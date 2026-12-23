@@ -1,7 +1,7 @@
 --[[
 	Game passes: who owns what, and opening Roblox's purchase window.
 	Keeps the attributes that Util/Passes reads. Ownership is asked again every minute and never
-	saved, because a free trial or a refund can end it.
+	saved, because a free trial or a refund can end it. Only a Kept one is saved, by KeptService.
 
 	Pretend purchases (Studio, passes without an Id) last until the player leaves.
 ]]
@@ -11,8 +11,11 @@ local PolicyService = game:GetService("PolicyService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config.Passes)
+local Vault = require(Shared.Config.Vault)
 local Passes = require(Shared.Util.Passes)
 local Remotes = require(Shared.Remotes)
+local DataService = require(script.Parent.DataService)
+local KeptService = require(script.Parent.KeptService)
 
 local PassService = {}
 local CHECK_SECONDS = 60
@@ -24,6 +27,9 @@ local GOLD = Color3.fromRGB(255, 220, 90)
 
 -- true, false, or nil if Roblox did not answer
 local function owns(player, id)
+	if Config[id].Kept then
+		return KeptService.Owns(player, Config[id].Kept)
+	end
 	if Config[id].Id == 0 then
 		return pretend[player] ~= nil and pretend[player][id] == true
 	end
@@ -71,7 +77,7 @@ local function check(player, id)
 	end
 	local before = player:GetAttribute(key)
 	player:SetAttribute(key, if owned then "Owned" else "ForSale")
-	if owned and before == "ForSale" then
+	if owned and before == "ForSale" and not pass.Kept then -- KeptService says it itself
 		Remotes.Toast:FireClient(player, pass.Name .. " is yours. Thank you", GOLD)
 	end
 	return true
@@ -96,7 +102,9 @@ function PassService.Buy(player, id)
 	if type(id) ~= "string" or not table.find(Config.Order, id) or Passes.State(player, id) ~= "ForSale" then
 		return
 	end
-	if Config[id].Id == 0 then
+	if Config[id].Kept then
+		KeptService.Buy(player, Config[id].Kept)
+	elseif Config[id].Id == 0 then
 		PassService.Pretend(player, id, true)
 	else
 		MarketplaceService:PromptGamePassPurchase(player, Config[id].Id)
@@ -106,8 +114,12 @@ end
 -- Studio only: own a pass without buying it, or stop owning it
 function PassService.Pretend(player, id, owned)
 	if RunService:IsStudio() and Config[id].Id == 0 then
-		pretend[player] = pretend[player] or {}
-		pretend[player][id] = owned
+		if Config[id].Kept then
+			DataService.Set(player, Config[id].Kept, owned)
+		else
+			pretend[player] = pretend[player] or {}
+			pretend[player][id] = owned
+		end
 		check(player, id)
 	end
 end
@@ -132,6 +144,14 @@ function PassService.PlayerAdded(player)
 end
 
 function PassService.Init()
+	KeptService.Sell(Config.Luck.Kept, {
+		Item = Config.Luck,
+		StandIn = -201,
+		Spare = Vault.SpareBoost,
+		Given = function(player)
+			task.spawn(check, player, "Luck") -- may wait for Roblox
+		end,
+	})
 	Remotes.BuyPass.OnServerEvent:Connect(PassService.Buy)
 	-- Cheaters can fake this event, so it only means "ask Roblox again now"
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)

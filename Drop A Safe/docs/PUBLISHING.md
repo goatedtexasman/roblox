@@ -32,7 +32,7 @@ Everything starts at [Creator Hub > Creations](https://create.roblox.com/dashboa
 
 ## Game passes
 
-Created on 2026-12-23 at the owner's request: 2x Cash (2132437103) and VIP (2132485551) are on sale, 2x Luck (2130073267) is off sale. Managed pricing and free trials are off. The steps below are for making more.
+Created on 2026-12-23 at the owner's request: 2x Cash (2132437103) and VIP (2132485551) are passes on sale. 2x Luck is a developer product instead, see step 4. Managed pricing and free trials are off. The steps below are for making more.
 
 1. [Creator Hub > Creations](https://create.roblox.com/dashboard/creations) > the game > Monetization > Passes > Create pass. Pictures are in `assets/store/final`.
 
@@ -44,7 +44,7 @@ Created on 2026-12-23 at the owner's request: 2x Cash (2132437103) and VIP (2132
 
 2. Put each one on sale at its price. The owner approved these prices on 2026-12-23. Roblox keeps 30%.
 3. On each pass: ⋯ > Copy Asset ID. Put it in `Id` in `src/shared/Config/Passes.luau`, push, and publish. Until then the pass is hidden from players.
-4. **Keep 2x Luck off sale for now.** Roblox always lists passes ("Passes are always listed and cannot be removed"), so on sale it could be bought outside the game, where nobody sees the odds and the game can't hide it from players who may not have it. Its `Id` stays 0, which hides it in the live game, until the owner picks how to sell it.
+4. **2x Luck is a developer product, not a pass** (3750527694, 249 Robux, unlisted), at the owner's choice. Roblox always lists passes, so a pass could be bought outside the game, where nobody sees the odds and the game can't hide it from players who may not have it. KeptService saves who owns it. The old 2x Luck pass (2130073267) must stay off sale: buying it gives nothing.
 5. Prices in the game follow Creator Hub by themselves.
 
 ## The vault

@@ -23,7 +23,7 @@ function PassPrice.Of(item, infoType)
 end
 
 function PassPrice.Text(id)
-	return PassPrice.Of(Config[id], Enum.InfoType.GamePass)
+	return PassPrice.Of(Config[id], if Config[id].Kept then Enum.InfoType.Product else Enum.InfoType.GamePass)
 end
 
 return PassPrice
