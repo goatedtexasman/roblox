@@ -36,13 +36,13 @@ Checked on 2026-12-23. Creating them and choosing prices is the owner's to do. T
 
 1. [Creator Hub > Creations](https://create.roblox.com/dashboard/creations) > the game > Monetization > Passes > Create pass. Pictures are in `assets/store/final`.
 
-| Pass | Picture | Suggested price | Description to paste |
+| Pass | Picture | Price | Description to paste |
 |---|---|---|---|
 | 2x Cash | `pass_cash.png` | 199 Robux | Double cash from your loot, sales and wreckage. Forever. |
 | 2x Luck | `pass_luck.png` | 249 Robux | 2x luck on every safe you drop. Does not affect airdrops. See the odds of every item in the in-game shop under PASSES. |
 | VIP | `pass_vip.png` | 299 Robux | Gold Frying Pan, gold name on your base, [VIP] in chat, and 2x the cash you earn while away. |
 
-2. Put each one on sale at its price. The prices are guesses: guides put 2x passes at about 100 to 250. Roblox keeps 30%.
+2. Put each one on sale at its price. The owner approved these prices on 2026-12-23. Roblox keeps 30%.
 3. On each pass: ⋯ > Copy Asset ID. Put it in `Id` in `src/shared/Config/Passes.luau`, push, and publish. Until then the pass is hidden from players.
    The four pets are passes too: names, suggested prices and boosts are in `docs/DESIGN.md` under Pets, and their ids go in `src/shared/Config/Pets.luau`. Upload the pet models first (`assets/pets/README.md`).
 4. **Leave 2x Luck unlisted** in Monetization > Shop. A listed pass can be bought outside the game, where nobody sees the odds and the game can't hide it from players who may not have it. The other two can be listed.
@@ -50,7 +50,7 @@ Checked on 2026-12-23. Creating them and choosing prices is the owner's to do. T
 
 ## The vault
 
-Eight developer products: Monetization > Developer Products > Create developer product. Suggested prices are below; all of them together cost 343 Robux. Copy each id into `src/shared/Config/Vault.luau`. The vault stays hidden from players until all eight have one. Leave them unlisted, because they are meant to be opened in order.
+Eight developer products: Monetization > Developer Products > Create developer product. Prices are below; all of them together cost 343 Robux. Copy each id into `src/shared/Config/Vault.luau`. The vault stays hidden from players until all eight have one. Leave them unlisted, because they are meant to be opened in order.
 
 | Box | Name | Price | Description to paste |
 |---|---|---|---|

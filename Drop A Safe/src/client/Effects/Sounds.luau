@@ -19,7 +19,7 @@ local Sounds = { Master = 0.3 }
 
 local group = Instance.new("SoundGroup")
 group.Name = "Effects"
-group.Volume = if game:GetService("ReplicatedStorage"):GetAttribute("Muted") then 0 else Sounds.Master -- muted in "studio.js fresh"
+group.Volume = if game:GetService("RunService"):IsStudio() and game:GetService("ReplicatedStorage"):GetAttribute("Muted") then 0 else Sounds.Master -- muted in "studio.js fresh"
 group.Parent = SoundService
 Sounds.Group = group
 
