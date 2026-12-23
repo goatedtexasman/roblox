@@ -31,7 +31,7 @@ const GUESS = {
 	Prompt: 1, // reaction time per button
 	LiftHold: 0.4, // MapBuilder
 	Gravity: 196.2,
-	PropsPerSmash: 0.7, // wrecked props in an average landing spot (MapBuilder's prop rings)
+	PropsPerSmash: 1.2, // wrecked props per drop, now that people aim for them (0.7 without aiming)
 	AirdropHeight: 650, AirdropGold: 0.2, // EventService
 	AirdropSeconds: 14, // detour to reach one
 	GrandpaSlots: 5, // PlotService

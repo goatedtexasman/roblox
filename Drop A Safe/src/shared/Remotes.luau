@@ -3,7 +3,7 @@
 	Client to server: DropSafe(), BuyUpgrade(id), Rebirth(), BuyPass(id), OpenVault(), ChoosePan(id), GetPlus(), ClaimPlus(),
 	                  Sprint(on), UseAbility(id)
 	Server to client: Toast(text, color?)
-	                  Smashed({ Position, SafeId, Fall, Luck, LootId?, TwinId?, OwnerId?, Wrecked = {Vector3},
+	                  Smashed({ Position, SafeId, Fall, Luck, LootId?, TwinId?, OwnerId?, Wrecked = {Vector3}, WreckCash (each),
 	                            LootPosition, RevealAt? })  RevealAt is server time, nil when nobody owns the loot
 	                  Bonked(velocity, seconds)
 	                  Sound(name, position?)  names are in client Effects/Sounds

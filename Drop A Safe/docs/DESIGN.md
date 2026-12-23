@@ -8,7 +8,7 @@ Based on Roblox's Most Popular row and guides to those games, December 2026.
 |---|---|---|
 | Steal An Egg, Steal a Brainrot | Mystery item, carry it home, passive income, other players can take it | Loot on pedestals, stealing with a 2.5 s hold, base lock, Frying Pan |
 | Throw An Egg Into Space | One silly verb; distance equals luck | Drop height equals luck, tower floors as progression |
-| Real Plane Damage, Voxel Wars | Watching things break | Safes smash, cars and stalls get wrecked for bonus cash |
+| Real Plane Damage, Voxel Wars | Watching things break | Safes smash, and cars and stalls glow gold while you aim and pay cash when hit |
 | DON'T TRUST YOUR FRIENDS | Players are the danger | A falling safe flattens whoever is under it and makes them drop their loot |
 
 The twist: the drop that makes you lucky also puts your loot far below you, next to everyone else. You get 6 seconds alone with it, counted from the end of the drop cutscene. Higher is luckier but takes longer to climb.

@@ -32,7 +32,7 @@ return {
 
 	-- Wreckage
 	SmashRadius = 16,
-	PropCash = 6, -- times the drop's total luck, per wrecked prop
+	PropCash = 40, -- times the drop's total luck, per wrecked prop. Worth aiming for early on
 	PropRespawnSeconds = 20,
 
 	-- Server events

@@ -14,7 +14,7 @@ local Tower = require(Shared.Config.Tower)
 local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
-local Passes = require(Shared.Util.Passes)
+local Wreck = require(Shared.Util.Wreck)
 local Stats = require(Shared.Util.Stats)
 local Plus = require(Shared.Util.Plus)
 local Remotes = require(Shared.Remotes)
@@ -135,15 +135,16 @@ local function smash(model, state, position)
 			Remotes.Toast:FireClient(owner, "Double drop: " .. twin.Name .. " too", Color3.fromRGB(255, 220, 90))
 		end)
 	end
+	local each = if owner then Wreck.Cash(luck, owner) else 0
 	if owner and #wrecked > 0 then
-		local cash = math.floor(#wrecked * Game.PropCash * luck * Passes.Multiplier(owner, "Cash"))
+		local cash = #wrecked * each
 		DataService.AddCash(owner, cash)
 		Remotes.Toast:FireClient(owner, "Wreckage: +" .. Format.Cash(cash), Color3.fromRGB(120, 255, 130))
 		Remotes.Sound:FireClient(owner, "Coins")
 	end
 	Remotes.Smashed:FireAllClients({
 		Position = position, SafeId = state.Tier.Id, Fall = fall, Luck = luck,
-		LootId = item.Id, TwinId = twin and twin.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked,
+		LootId = item.Id, TwinId = twin and twin.Id, OwnerId = owner and owner.UserId, Wrecked = wrecked, WreckCash = each,
 		LootPosition = loot.PrimaryPart.Position, RevealAt = loot:GetAttribute("RevealAt"),
 	})
 end
