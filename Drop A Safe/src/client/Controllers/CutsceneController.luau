@@ -36,15 +36,10 @@ local scene
 local mapOnly = RaycastParams.new()
 mapOnly.FilterType = Enum.RaycastFilterType.Include
 
+-- Walking around blind could take the player off the edge
 local function controls(on)
 	local ok, problem = pcall(function()
-		local module = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5))
-		local list = module:GetControls()
-		if on then
-			list:Enable()
-		else
-			list:Disable()
-		end
+		require("@rbx/PlayerModule").ControlModule.Enabled = on
 	end)
 	if not ok then
 		warn("[Cutscene] Could not switch the controls:", problem)
@@ -64,9 +59,9 @@ local function finish(early)
 		gui.Enabled = true
 	end
 	ProximityPromptService.Enabled = true
+	done.Plate:Close()
 	player:SetAttribute("Cutscene", nil)
 	controls(true)
-	done.Plate:Close()
 	if done.Roll then
 		done.Roll:Cancel()
 	end

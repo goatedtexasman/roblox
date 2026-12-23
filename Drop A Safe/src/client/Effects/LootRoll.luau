@@ -102,7 +102,7 @@ function LootRoll:_launch()
 	trail.Color = if self.IsRainbow then rainbowTrail() else ColorSequence.new(Color3.new(1, 1, 1), color)
 	trail.Transparency = NumberSequence.new(0.1, 1)
 	trail.Lifetime = 0.6
-	trail.LightEmission, trail.LightInfluence = 0.7, 0
+	trail.LightEmission, trail.LightInfluence = if self.IsRainbow then 0.15 else 0.7, 0
 	trail.Parent = real.PrimaryPart
 	Burst.Shockwave(self.Ground, 16, color, 0.4)
 	Burst.Emit(self.Ground + Vector3.new(0, 1, 0), { { Burst.Dust(0.9, Color3.fromRGB(205, 198, 185)), 16 * Burst.Detail(self.Ground) } })
@@ -127,7 +127,7 @@ function LootRoll.Finale(ground, item)
 			if rainbow then
 				Burst.Shockwave(ground + Vector3.new(0, i * 0.3, 0), 14 + i * 6, tint, 0.7)
 			end
-			Burst.Emit(ground + Vector3.new(0, 3, 0), { { Burst.Sparks(0.8 + rank * 0.08, tint), rank * (if rainbow then 3 else 7) * detail } }, tint)
+			Burst.Emit(ground + Vector3.new(0, 3, 0), { { Burst.Sparks(0.8 + rank * 0.08, tint), rank * (if rainbow then 3 else 7) * detail } }, if rainbow then nil else tint) -- five lamps at once would white out the screen
 		end)
 	end
 end
@@ -199,7 +199,7 @@ function LootRoll.Play(item, position, revealAt, onStep)
 	self.Disc = Burst.Part({ Name = "Glow", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Transparency = 0.45, Size = Vector3.new(0.15, 9, 9), CFrame = CFrame.new(self.Ground + Vector3.new(0, 0.15, 0)) * FLAT })
 	self.Disc.Parent = folder
 	self.Lamp = Instance.new("PointLight")
-	self.Lamp.Brightness, self.Lamp.Range = 3, 18
+	self.Lamp.Brightness, self.Lamp.Range = 1.5, 16
 	self.Lamp.Parent = self.Disc
 	self.Following = RunService.RenderStepped:Connect(function()
 		self:_place(ends)
