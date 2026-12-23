@@ -9,7 +9,7 @@ for _, name in {
 	"HudController", "ShopController", "DropController", "GuideController", "PromptController", "PromptSignController", -- screens
 	"RevealController", "SmashController", "FallingController", "BonkController", -- safes landing
 	"AnimationController",
-	"SoundController", "MusicController", "LootController", "AlertController", "LuckyController", "LightingController",
+	"SoundController", "MusicController", "LootController", "AlertController", "LuckyController", "ChatController", "LightingController",
 } do
 	task.spawn(function()
 		require(Controllers[name]).Start()

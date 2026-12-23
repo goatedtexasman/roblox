@@ -1,4 +1,5 @@
--- The Upgrades panel and the button that opens it.
+-- The shop board and the button that opens it. Two tabs: UPGRADES (here) and PASSES (Shop/PassPage,
+-- with the odds in Shop/OddsPage).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -17,6 +18,9 @@ local Sign = require(script.Parent.Parent.UI.Sign)
 local Showcase = require(script.Parent.Parent.UI.Showcase)
 local CameraFx = require(script.Parent.Parent.Effects.CameraFx)
 local Sounds = require(script.Parent.Parent.Effects.Sounds)
+
+local PassPage = require(script.Parent.Parent.Shop.PassPage)
+local OddsPage = require(script.Parent.Parent.Shop.OddsPage)
 
 local ShopController = {}
 local player = Players.LocalPlayer
@@ -83,7 +87,16 @@ function ShopController.Start()
 	local awning = Sign.Awning({ Name = "Awning", Parent = panel }, 16)
 	local chase = Sign.Bulbs({ Name = "Bulbs", Parent = panel, ZIndex = 4, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(1, 0, 0, 14) }, 17, 11)
 	chase()
-	local title = Theme.Text({ Name = "Title", Parent = panel, FontFace = Theme.Font, Text = "UPGRADES", TextColor3 = Theme.Gold })
+	-- The tabs are the board's heading: the open one is gold
+	local tabRow = Theme.New("Frame", { Name = "Tabs", Parent = panel, BackgroundTransparency = 1 }, {
+		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local tabs = {}
+	for i, name in { "UPGRADES", "PASSES" } do
+		tabs[i] = Theme.New("TextButton", { Name = name, Parent = tabRow, LayoutOrder = i, Text = name, FontFace = Theme.Font, BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1) }, {
+			Theme.New("UIPadding", { PaddingRight = UDim.new(0, 22) }),
+		})
+	end
 	local close = Theme.New("TextButton", {
 		Name = "Close", Parent = panel, Text = "X", FontFace = Theme.Font, TextColor3 = Theme.Gold, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0),
 	}, { Theme.Corner(), Theme.Stroke(2, Theme.Gold, true) })
@@ -93,6 +106,30 @@ function ShopController.Start()
 	}, {
 		Theme.New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+
+	local show
+	local odds = OddsPage.New(panel)
+	local passes = PassPage.New(panel, function()
+		show(odds)
+	end)
+	local upgradesPage = { Frame = list }
+	-- Turns the board to one page
+	function show(page)
+		for _, other in { upgradesPage, passes, odds } do
+			other.Frame.Visible = other == page
+		end
+		tabs[1].TextColor3 = if page == upgradesPage then Theme.Gold else Theme.Off
+		tabs[2].TextColor3 = if page == upgradesPage then Theme.Off else Theme.Gold
+		tabs[2].Visible = PassPage.AnyPasses()
+		if page == odds then
+			odds.Open()
+		elseif page == passes then
+			passes.Refresh()
+		end
+		if Layout.Gamepad and panel.Visible then
+			GuiService.SelectedObject = page.First()
+		end
+	end
 
 	local rows = {}
 	local all = {}
@@ -121,6 +158,17 @@ function ShopController.Start()
 			Remotes.BuyUpgrade:FireServer(id)
 		end)
 	end
+	function upgradesPage.First()
+		return rows[Upgrades.Order[1]].Buy
+	end
+	for i, page in { upgradesPage, passes } do
+		tabs[i].Activated:Connect(function()
+			if not page.Frame.Visible then
+				show(page)
+				Sounds.Cue("Open")
+			end
+		end)
+	end
 	-- Rebirth wipes progress, so it takes two presses
 	local rebirth = row(#Upgrades.Order + 1, "Rebirth", Models.Safe(Safes[#Safes]), 0)
 	local confirmUntil = 0
@@ -136,7 +184,7 @@ function ShopController.Start()
 			-- Between the thumbs, and above the hotbar
 			panel.AnchorPoint, panel.Position, panel.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8), UDim2.new(0.64, 0, 1, -78)
 			awning.Position, awning.Size = UDim2.new(), UDim2.new(1, 0, 0, 14)
-			title.Position, title.Size, title.TextSize = UDim2.fromOffset(12, 17), UDim2.new(0.6, 0, 0, 28), 24
+			tabRow.Position, tabRow.Size = UDim2.fromOffset(12, 17), UDim2.new(1, -70, 0, 28)
 			close.Position, close.Size, close.TextSize = UDim2.new(1, -8, 0, 18), UDim2.fromOffset(40, 27), 18
 			list.Position, list.Size = UDim2.fromOffset(8, 50), UDim2.new(1, -14, 1, -56)
 		else
@@ -150,9 +198,16 @@ function ShopController.Start()
 			open.Size = UDim2.fromOffset(150, 52)
 			panel.AnchorPoint, panel.Position, panel.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(0.92, 0, 0.86, 0)
 			awning.Position, awning.Size = UDim2.new(), UDim2.new(1, 0, 0, 30)
-			title.Position, title.Size, title.TextSize = UDim2.fromOffset(18, 34), UDim2.new(0.6, 0, 0, 52), 52
+			tabRow.Position, tabRow.Size = UDim2.fromOffset(18, 34), UDim2.new(1, -90, 0, 52)
 			close.Position, close.Size, close.TextSize = UDim2.new(1, -14, 0, 42), UDim2.fromOffset(40, 38), 24
 			list.Position, list.Size = UDim2.fromOffset(14, 92), UDim2.new(1, -22, 1, -104)
+		end
+		for _, tab in tabs do
+			tab.TextSize = if small then 24 else 48
+		end
+		for _, page in { passes, odds } do
+			page.Frame.Position, page.Frame.Size = list.Position, list.Size
+			page.Layout(small)
 		end
 		local height = if small then 56 else 88
 		local left = height + 6
@@ -247,9 +302,7 @@ function ShopController.Start()
 					task.wait(0.45)
 				end
 			end)
-			if Layout.Gamepad then
-				GuiService.SelectedObject = rows[Upgrades.Order[1]].Buy
-			end
+			show(upgradesPage)
 		end
 	end
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
