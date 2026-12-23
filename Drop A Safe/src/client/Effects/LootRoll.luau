@@ -86,7 +86,7 @@ function LootRoll.Finale(ground, item)
 		local tint = if rainbow then Color3.fromHSV(i / 5, 0.75, 1) else color
 		task.delay((i - 1) * 0.09, function()
 			Burst.Ring(ground, 12 + rank * 2 + i * 3, tint, 0.7)
-			Burst.Emit(ground + Vector3.new(0, 1, 0), { { Burst.Sparks(0.7 + rank * 0.05, tint), (if rainbow then 16 else 12) * detail } })
+			Burst.Emit(ground + Vector3.new(0, 1, 0), { { Burst.Sparks(0.45, tint), (if rainbow then 7 else 10) * detail } })
 		end)
 	end
 end
@@ -153,15 +153,14 @@ function LootRoll:_star(now)
 		end
 		local staring = math.clamp((age - LEAP) / stare, 0, 1)
 		local look = camera.CFrame
-		local close = look.Position + look.LookVector * (card.Reach * 0.75 + 2.2 - 0.5 * staring)
+		local close = look.Position + look.LookVector * (card.Reach * 0.75 + 2.6 - 0.5 * staring)
 		self:_place(rest:Lerp(close, near * (if calm then 0.4 else 1)), (1 - near) * (if age < LEAP then 2.5 else 0), 0.1 * math.sin(age * 9) * near, 0.5 + 0.5 * math.min(age / LEAP, 1))
 		return
 	end
 	if not self.SlammedAt then
 		self.SlammedAt = now
-		Burst.Shockwave(self.Ground, 11, WHITE, 0.3)
 		Burst.Ring(self.Ground, 16, self.Color, 0.5)
-		Burst.Emit(self.Ground + Vector3.new(0, 0.5, 0), { { Burst.Dust(0.8, Color3.fromRGB(205, 198, 185)), 14 * Burst.Detail(self.Ground) } })
+		Burst.Emit(self.Ground + Vector3.new(0, 0.5, 0), { { Burst.Dust(0.45, Color3.fromRGB(205, 198, 185)), 8 * Burst.Detail(self.Ground) } })
 		LootRoll.Finale(self.Ground, self.Item)
 		self.OnEvent("Slam", self.Rarity)
 	end
@@ -271,7 +270,7 @@ function LootRoll:_update(dt)
 		if self.Act == "Hold" then
 			strength *= math.clamp((self.HoldEnds - now) / 0.4, 0, 1)
 		end
-		self.Rays:Place(self.Focus, camera.CFrame.Position, 9 + self.Rung * 0.9 + 3 * self.Close, self.Color:Lerp(WHITE, 0.45), math.min(strength, 1))
+		self.Rays:Place(self.Focus, camera.CFrame.Position, 9 + self.Rung * 0.9 + 3 * self.Close, self.Color:Lerp(WHITE, 0.2), math.min(strength, 1))
 	end
 end
 

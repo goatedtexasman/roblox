@@ -30,7 +30,7 @@ local RevealController = require(script.Parent.RevealController)
 
 local CutsceneController = {}
 local player = Players.LocalPlayer
-local HIDE = { "Hud", "Drop", "Guide", "Shop", "Sprint", "Prompts" } -- screens that make no sense while watching
+local HIDE = { "Hud", "Drop", "Guide", "Shop", "Sprint", "Prompts", "Invite" } -- screens that make no sense while watching
 local HIDE_CORE = { Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Chat, Enum.CoreGuiType.Backpack } -- Roblox's own, which would sit on the film bars
 local UP = Vector3.new(0, 1, 0)
 local EXPECT_SECONDS = 1.5 -- how long to wait for the server to throw the safe
@@ -54,11 +54,11 @@ local function controls(on)
 end
 
 -- Over the whole picture: a flash, darkness, or strong colours. Without seconds it is there at once.
-local function grade(brightness, saturation, seconds)
+local function grade(brightness, saturation, contrast, seconds)
 	if seconds then
-		TweenService:Create(flash, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = brightness, Saturation = saturation }):Play()
+		TweenService:Create(flash, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = brightness, Saturation = saturation, Contrast = contrast }):Play()
 	else
-		flash.Brightness, flash.Saturation = brightness, saturation
+		flash.Brightness, flash.Saturation, flash.Contrast = brightness, saturation, contrast
 	end
 end
 
@@ -77,7 +77,7 @@ local function finish(early)
 	for _, kind in done.HiddenCore do
 		StarterGui:SetCoreGuiEnabled(kind, true)
 	end
-	grade(0, 0, 0.1)
+	grade(0, 0, 0, 0.1)
 	ProximityPromptService.Enabled = true
 	done.Plate:Close()
 	player:SetAttribute("Cutscene", nil)
@@ -169,20 +169,21 @@ local function onEvent(mine, event, rarity)
 	elseif event == "Open" then
 		plate:Mystery()
 		if not GuiService.ReducedMotionEnabled then
-			grade(0.3, 0)
+			grade(0.3, 0, 0)
 		end
-		grade(-0.2, -0.25, 0.3) -- the world goes dark around the glowing shapes
+		grade(-0.3, -0.25, 0, 0.25) -- the world goes dark around the glowing shapes
 		Sounds.Cue("Rubble", nil, 0.5, 1.1)
 		CameraFx.Shake(0.25 + rank * 0.08)
 		CameraFx.Fov(4 + rank)
 	elseif event == "Done" then
 		mine.ShownAt = os.clock()
+		plate:Duck()
 		mine.EndsAt = os.clock() + Reveal.Times(item.Rarity).Hold
-		grade(0, 0.3)
-		grade(0, 0, 1)
+		grade(-0.1, 0.3, 0.3) -- its colours pop, and daylight only comes back when it lands
 		Sounds.Cue(item.Rarity, nil, 0.7)
 		CameraFx.Fov(-6 - rank)
 	elseif event == "Slam" then
+		grade(0, 0, 0, 0.8)
 		mine.Shown = true
 		plate:Result(item, rarity, mine.Info.Luck)
 		Sounds.Cue("Metal", nil, 0.5, 0.8)
@@ -241,9 +242,9 @@ local function lootView(dt)
 	local height = math.max(roll.Height, 0)
 	scene.Facing = CFrame.Angles(0, math.rad(7) * dt, 0) * scene.Facing
 	local ground = scene.Info.LootPosition
-	local back = 8 + roll.Size * 4.6 + height * 0.3
+	local back = 8 + roll.Size * 5.8 + height * 0.3
 	local shown = if scene.ShownAt then os.clock() - scene.ShownAt else 0
-	back += (9 - math.min(shown * 0.35, 1) - back) * roll.Close -- creeping closer while you look
+	back += (8.3 - math.min(shown * 0.35, 1) - back) * roll.Close -- creeping closer while you look
 	local eye = ground + scene.Facing * back + UP * (1.6 + roll.Size * (1 - roll.Close) + height * 0.2)
 	local from = ground + UP * 1.5
 	local hit = workspace:Raycast(from, eye - from, mapOnly)

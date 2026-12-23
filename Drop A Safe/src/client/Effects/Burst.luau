@@ -100,11 +100,12 @@ function Burst.Ring(position, radius, color, seconds)
 	local holder = Burst.Part({ Name = "Ring", Size = Vector3.one, Transparency = 1, CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0)) })
 	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local bend = 0.5523 -- makes four curves a circle
+	local first = radius * 0.3 -- any smaller and it is a blob
 	local points = {}
 	for i = 1, 4 do
 		local turn = CFrame.Angles(0, i * math.pi / 2, 0)
 		local point = Instance.new("Attachment")
-		point.CFrame = turn * CFrame.new(0, 0, -1) -- its X axis runs along the ring
+		point.CFrame = turn * CFrame.new(0, 0, -first) -- its X axis runs along the ring
 		point.Parent = holder
 		TweenService:Create(point, info, { CFrame = turn * CFrame.new(0, 0, -radius) }):Play()
 		points[i] = point
@@ -116,7 +117,7 @@ function Burst.Ring(position, radius, color, seconds)
 		beam.FaceCamera, beam.Segments = true, 12
 		beam.Color, beam.Transparency = ColorSequence.new(color), NumberSequence.new(0.1)
 		beam.LightEmission, beam.LightInfluence = 0.4, 0
-		beam.CurveSize0, beam.CurveSize1, beam.Width0, beam.Width1 = bend, bend, 1.4, 1.4
+		beam.CurveSize0, beam.CurveSize1, beam.Width0, beam.Width1 = first * bend, first * bend, 1.2, 1.2
 		beam.Parent = holder
 		TweenService:Create(beam, info, { CurveSize0 = radius * bend, CurveSize1 = radius * bend, Width0 = 0, Width1 = 0 }):Play()
 	end

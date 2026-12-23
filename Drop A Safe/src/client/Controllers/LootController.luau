@@ -15,7 +15,7 @@ local player = Players.LocalPlayer
 local VIEW_DISTANCE = 170
 local POP_SECONDS = 0.5
 local POP_HEIGHT = 5
-local tracked = {} -- [model] = { Root, Base, Phase, Born?, Hidden?, Rainbow? }
+local tracked = {} -- [model] = { Root, Base, Phase, Born?, Hidden?, Rainbow?, Sparkles? }
 local unveiled = {} -- [RevealAt] = true for loot shown early on this screen
 
 local function track(model, isNew)
@@ -30,9 +30,10 @@ local function sparkle(model)
 	local item = LootConfig.ById[model:GetAttribute("LootId") or ""]
 	local rarity = item and LootConfig.RarityById[item.Rarity]
 	local rank = rarity and table.find(LootConfig.Rarities, rarity) or 1
-	if rank < 3 or not model.PrimaryPart then
+	if rank < 3 or not model.PrimaryPart or tracked[model].Sparkles then
 		return
 	end
+	tracked[model].Sparkles = true
 	local emitter = Burst.Emitter({
 		Texture = Burst.Sparkle, Color = ColorSequence.new(rarity.Color), LightEmission = 1, LightInfluence = 0,
 		Size = NumberSequence.new(0.8 + rank * 0.1, 0), Lifetime = NumberRange.new(0.7, 1.3), Speed = NumberRange.new(3, 6),
@@ -67,7 +68,7 @@ local function dress(model, hidden)
 		if thing:IsA("BasePart") then
 			local gone = hidden or (thing.Name == "Beam" and not mine)
 			thing.LocalTransparencyModifier = if gone then 1 else 0
-		elseif thing:IsA("BillboardGui") then
+		elseif thing:IsA("BillboardGui") or thing:IsA("ParticleEmitter") or thing:IsA("Highlight") then
 			thing.Enabled = not hidden
 		elseif thing:IsA("ProximityPrompt") then
 			thing.Enabled = mine and not hidden
@@ -123,6 +124,9 @@ function LootController.Start()
 		for model, state in tracked do
 			if not model.Parent or not state.Root.Parent then
 				tracked[model] = nil
+			elseif not state.Hidden and secret(model) then -- left over from an earlier drop, in the way of the cutscene
+				state.Hidden = true
+				dress(model, true)
 			elseif state.Hidden then
 				if not secret(model) then
 					state.Hidden, state.Born = nil, now

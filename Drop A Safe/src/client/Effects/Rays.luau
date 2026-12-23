@@ -22,7 +22,7 @@ local WHITE = Color3.new(1, 1, 1)
 local FADE = { { 0, 0.75 }, { 0.4, 0.6 }, { 0.75, 0.3 }, { 1, 0 } }
 
 local function tint(color)
-	return ColorSequence.new(color:Lerp(WHITE, 0.6), color)
+	return ColorSequence.new(color:Lerp(WHITE, 0.35), color)
 end
 
 -- Made once, so cycling the rainbow creates nothing
@@ -53,7 +53,7 @@ function Rays.New(parent)
 		beam.Attachment0, beam.Attachment1 = middle, tip
 		beam.FaceCamera = true
 		beam.Segments = 8 -- the fade is only worked out at the segment ends
-		beam.LightEmission, beam.LightInfluence = 0.6, 0
+		beam.LightEmission, beam.LightInfluence = 0.25, 0 -- more washes out the loot in front
 		beam.Width0 = 0.05
 		beam.Parent = part
 		list[i] = {

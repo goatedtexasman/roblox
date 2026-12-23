@@ -210,7 +210,7 @@ function SafeActor:Open(color)
 	Burst.FlashBall(middle, 8 * scale, WHITE)
 	Burst.Shockwave(floor, 26 * scale, color, 0.6)
 	if detail > 0 then
-		Burst.Emit(floor + Vector3.new(0, 1, 0), { { Burst.Dust(1.1, DUST), 22 * detail } })
+		Burst.Emit(floor + Vector3.new(0, 1, 0), { { Burst.Dust(0.8, DUST), 10 * detail } })
 		Burst.Emit(middle, { { Burst.Sparks(1.1, color), 34 * detail } }) -- no lamp: it would tint everything around the loot
 	end
 end
