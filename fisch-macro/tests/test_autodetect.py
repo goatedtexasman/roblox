@@ -361,6 +361,26 @@ class TestKnownPlace(unittest.TestCase):
         geom = autodetect.detect_reel_ui(img, fish_hint=(132, 133, 135))
         self.assertEqual(geom.fish_color, list(FISH))
 
+    def test_bad_saved_fish_colour_heals_when_it_shows_too(self):
+        # 1.0.6 saved the arrow icons' grey; arrow pixels also reach into the strip, so "is the
+        # saved colour on screen?" said yes and 1.0.7 kept following the arrows.
+        img, info = make_frame()
+        geom = autodetect.detect_reel_ui(img)
+        x, y, w, h = geom.region
+        img[y:y + h, info["bl"] + 15:info["bl"] + 35] = (133, 134, 136)
+        again = autodetect.detect_reel_ui(img, fish_hint=(132, 133, 135))
+        self.assertEqual(again.fish_color, list(FISH))
+
+    def test_arrow_grey_is_never_guessed_as_the_fish(self):
+        img, info = make_frame()
+        geom = autodetect.detect_reel_ui(img)
+        x, y, w, h = geom.region
+        fx = int(info["fx"])
+        img[y - 20:y + h + 20, fx - 10:fx + 10] = BAR      # hide the fish line
+        img[y:y + h, info["bl"] + 15:info["bl"] + 19] = (133, 134, 136)  # thin arrow sliver
+        again = autodetect.detect_reel_ui(img, fish_hint=(10, 200, 10))
+        self.assertNotEqual(again.fish_color, [133, 134, 136])
+
     def test_known_place_bad_boxes(self):
         img, _ = make_frame()
         for m in (None, [], [1, 2, 3], [10, 20, 15, 30, 5, 9], [0, 5, 10, 5000, 5, 9],
