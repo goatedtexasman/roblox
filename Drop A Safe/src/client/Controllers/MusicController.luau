@@ -28,7 +28,7 @@ local GAP = 4 -- seconds of quiet between tracks
 function MusicController.Start()
 	local group = Instance.new("SoundGroup")
 	group.Name = "Music"
-	group.Volume = if ReplicatedStorage:GetAttribute("Muted") then 0 else 1 -- muted in "studio.js fresh"
+	group.Volume = if game:GetService("RunService"):IsStudio() and ReplicatedStorage:GetAttribute("Muted") then 0 else 1 -- muted in "studio.js fresh"
 	group.Parent = SoundService
 
 	local sound = Instance.new("Sound")
