@@ -59,8 +59,8 @@ end
 
 function PassModels.Cash()
 	local model = Instance.new("Model")
-	for i, turn in { 30, -4, -34 } do -- notes bursting out of the top
-		local bundle = CFrame.new((2 - i) * 1.9, 3.1 - math.abs(2 - i) * 0.6, 0) * CFrame.Angles(0, 0, math.rad(-turn))
+	for i, turn in { 30, -4, -34 } do -- notes bursting out of the top, each at its own depth or they flicker where they cross
+		local bundle = CFrame.new((2 - i) * 1.9, 3.1 - math.abs(2 - i) * 0.6, (i - 2) * 0.25) * CFrame.Angles(0, 0, math.rad(-turn))
 		part(model, Vector3.new(2.9, 0.9, 1.7), bundle, if i % 2 == 0 then BILL_DARK else BILL)
 		part(model, Vector3.new(0.7, 1, 1.8), bundle, PAPER)
 	end
@@ -96,7 +96,7 @@ function PassModels.Luck()
 		-- Each leaf is two round lobes and a corner that meets the stem
 		local leaf = CFrame.new(0, 1, 1.4) * CFrame.Angles(0, 0, math.rad(45 + i * 90))
 		for _, side in { -1, 1 } do
-			part(model, Vector3.new(0.7, 1.9, 1.9), leaf * CFrame.new(side * 0.68, 2.1, 0) * CFrame.Angles(0, math.rad(90), 0), LEAF, Enum.PartType.Cylinder)
+			part(model, Vector3.new(0.7, 1.9, 1.9), leaf * CFrame.new(side * 0.68, 2.1, side * 0.03) * CFrame.Angles(0, math.rad(90), 0), LEAF, Enum.PartType.Cylinder)
 		end
 		part(model, Vector3.new(1.75, 1.75, 0.68), leaf * CFrame.new(0, 1.35, 0) * CFrame.Angles(0, 0, math.rad(45)), LEAF)
 	end
