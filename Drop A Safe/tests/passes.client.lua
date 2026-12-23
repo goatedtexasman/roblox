@@ -145,4 +145,17 @@ check("pick another pan", waitFor(2, function() return panColor() == Pans.Pizza.
 remotes.ChoosePan:FireServer("")
 check("back to the usual pan", waitFor(2, function() return panColor() == Pans.Gold.Color end))
 check("still nine boxes", player:GetAttribute("Vault") == #Vault.Boxes)
+
+-- Roblox Plus: run tests/plus.server.lua first, which turns it on
+if player:GetAttribute("Plus") then
+	check("gold name", player.Character.Head:FindFirstChild("PlusName") ~= nil)
+	check("Roblox's own name is off", player.Character.Humanoid.DisplayDistanceType == Enum.HumanoidDisplayDistanceType.None)
+	remotes.ClaimPlus:FireServer()
+	check("the daily safe is in hand", waitFor(3, function() return player:GetAttribute("Carrying") == "Safe" end), player:GetAttribute("CarryId"))
+	local safe = player.Character:FindFirstChildWhichIsA("Model")
+	check("and it shines", safe and safe:FindFirstChild("Glints", true) ~= nil)
+	check("only once a day", player:GetAttribute("PlusDay") == math.floor(workspace:GetServerTimeNow() / 86400))
+else
+	table.insert(results, "SKIPPED  Roblox Plus: not a member")
+end
 return table.concat(results, "\n")

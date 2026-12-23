@@ -40,6 +40,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | DataService | Load, save, the only place player values change |
 | PassService | Game passes: asks Roblox who owns what, opens the purchase window |
 | ProductService | Developer products: the one receipt handler |
+| PlusService | Roblox Plus perks: daily safe, gold name |
 | VaultService | Opening vault boxes, timed 2x cash, chosen pan |
 | CarryService | The safe or loot over a player's head |
 | SafeService | Buying, dropping, falling, smashing |
@@ -72,6 +73,10 @@ After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/
 - Anything that uses or shows luck multiplies by `Luck.Boosts(player)`, which covers Lucky Minute and the pass.
 - `Luck.Chances` must match `Luck.Roll`, because the odds page shows it to people paying. `tests/passes.client.lua` checks.
 - 2x Luck counts as a [paid random item](https://create.roblox.com/docs/production/monetization/paid-random-items): sold only from the odds page, and hidden and switched off for players Roblox says can't have those. A new thing that changes luck must be added to that page.
+
+### Roblox Plus
+
+Subscribers, and the Premium members who are left, get 10% more base cash, a daily safe, a gold name and shiny safes: `Config/Plus`, `Util/Plus`, `PlusService`, `Shop/PlusStrip`. Test with `Debug:Invoke("Plus", true)`. The daily safe holds random loot and comes with something paid, so its odds are on the odds page, and players Roblox restricts get 10 minutes of 2x cash instead.
 
 ### The vault
 

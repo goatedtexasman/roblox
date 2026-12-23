@@ -14,6 +14,7 @@ local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
 local Passes = require(Shared.Util.Passes)
+local Plus = require(Shared.Util.Plus)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
 local CarryService = require(script.Parent.CarryService)
@@ -29,9 +30,10 @@ local rng = Random.new()
 local MAX_RESTING = 3 -- unbroken safes one player can leave lying around
 local RED = Color3.fromRGB(255, 110, 110)
 
-local function give(player, tier)
+-- Puts a safe in their hands. Returns false if it can't.
+function SafeService.Give(player, tier)
 	return CarryService.Give(player, {
-		Kind = "Safe", Id = tier.Id, Name = tier.Name, Model = Models.Safe(tier), Tier = tier,
+		Kind = "Safe", Id = tier.Id, Name = tier.Name, Model = Models.Safe(tier, Plus.Has(player)), Tier = tier,
 		OnDrop = function(position, dropper)
 			SafeService.Rest(tier, position, dropper)
 		end,
@@ -52,7 +54,7 @@ function SafeService.Rest(tier, position, owner)
 			resting[1]:Destroy()
 		end
 	end
-	local model = Models.Safe(tier)
+	local model = Models.Safe(tier, Plus.Has(owner))
 	model:SetAttribute("DroppedBy", owner and owner.UserId)
 	model.PrimaryPart.Anchored = true
 	local params = RaycastParams.new()
@@ -68,7 +70,7 @@ function SafeService.Rest(tier, position, owner)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = model.PrimaryPart
 	prompt.Triggered:Connect(function(player)
-		if model.Parent and CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) and not CarryService.Get(player) and give(player, tier) then
+		if model.Parent and CharacterService.Near(player, model.PrimaryPart, prompt.MaxActivationDistance) and not CarryService.Get(player) and SafeService.Give(player, tier) then
 			model:Destroy()
 		end
 	end)
@@ -80,7 +82,7 @@ end
 
 -- owner = nil makes it an airdrop: the loot is free for all
 function SafeService.Release(tier, cframe, velocity, owner, startY)
-	local model = Models.Safe(tier)
+	local model = Models.Safe(tier, Plus.Has(owner))
 	local root = model.PrimaryPart
 	model:PivotTo(cframe)
 	root.CanCollide = true
@@ -235,7 +237,7 @@ function SafeService.Init()
 				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
-			if not give(player, tier) then
+			if not SafeService.Give(player, tier) then
 				DataService.AddCash(player, tier.Cost)
 			end
 		end)

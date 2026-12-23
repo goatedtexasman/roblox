@@ -14,6 +14,7 @@ local Models = require(Shared.Util.Models)
 local Format = require(Shared.Util.Format)
 local Luck = require(Shared.Util.Luck)
 local Passes = require(Shared.Util.Passes)
+local Plus = require(Shared.Util.Plus)
 local PassConfig = require(Shared.Config.Passes)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
@@ -40,7 +41,7 @@ local function isLocked(plot)
 end
 
 local function incomeMultiplier(player)
-	return (1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus) * Passes.Multiplier(player, "Cash")
+	return (1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus) * Passes.Multiplier(player, "Cash") * Plus.IncomeMultiplier(player)
 end
 
 local function salePrice(player, item)
@@ -376,8 +377,8 @@ function PlotService.PlayerAdded(player)
 	player:GetAttributeChangedSignal("Slots"):Connect(function()
 		updatePedestals(plot)
 	end)
-	for _, id in { "Cash", "Vip" } do
-		player:GetAttributeChangedSignal(Passes.Attribute(id)):Connect(function()
+	for _, attribute in { Passes.Attribute("Cash"), Passes.Attribute("Vip"), "Plus" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
 			if plot.Owner == player then
 				applyPasses(plot)
 			end

@@ -3,6 +3,7 @@
 	  game.ServerStorage.Debug:Invoke("Cash", 1e6)      give every player cash
 	  game.ServerStorage.Debug:Invoke("Loot", "Dino")   put loot in every player's hands
 	  game.ServerStorage.Debug:Invoke("Pass", "Luck")   own a pass that has no Id yet; "NoPass" takes it back
+	  game.ServerStorage.Debug:Invoke("Plus", true)     be a Roblox Plus member, or false
 	  game.ServerStorage.Debug:Invoke("Receipt", { PurchaseId = "a", ProductId = -2 })   a made-up purchase of vault box 2
 	  game.ServerStorage.Debug:Invoke("Airdrop")        or "Lucky"
 	  game.ServerStorage.Debug:Invoke("NextLoot", "Dino")  the next safe that smashes holds this
@@ -13,6 +14,7 @@ local LootConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Lo
 local DataService = require(script.Parent.DataService)
 local LootService = require(script.Parent.LootService)
 local PassService = require(script.Parent.PassService)
+local PlusService = require(script.Parent.PlusService)
 local ProductService = require(script.Parent.ProductService)
 local SafeService = require(script.Parent.SafeService)
 local StunService = require(script.Parent.StunService)
@@ -25,6 +27,7 @@ local COMMANDS = {
 	Loot = function(player, id) LootService.Give(player, LootConfig.ById[id]) end,
 	Pass = function(player, id) PassService.Pretend(player, id, true) end,
 	NoPass = function(player, id) PassService.Pretend(player, id, false) end,
+	Plus = function(player, has) PlusService.Pretend(player, has) end,
 	Bonk = function(player) StunService.Bonk(player, Vector3.new(0, 35, 0), true) end,
 }
 

@@ -16,14 +16,15 @@ local ProductService = require(script.Parent.ProductService)
 local VaultService = {}
 local GOLD = Color3.fromRGB(255, 220, 90)
 
-local function addBoost(player, minutes)
+-- Timed 2x cash
+function VaultService.AddBoost(player, minutes)
 	DataService.Set(player, "CashBoost", DataService.Get(player).CashBoost + minutes * 60)
 	Remotes.Toast:FireClient(player, "2x cash for " .. minutes .. " more minutes", GOLD)
 end
 
 local function give(player, box)
 	if box.Boost then
-		addBoost(player, box.Boost)
+		VaultService.AddBoost(player, box.Boost)
 	else
 		DataService.Set(player, "Pan", box.Pan)
 		Remotes.Toast:FireClient(player, Pans[box.Pan].Name .. " is yours", GOLD)
@@ -37,7 +38,7 @@ local function opened(player, n)
 		return false
 	end
 	if data.Vault >= n then -- paid for twice
-		addBoost(player, Vault.Boxes[n].Boost or Vault.SpareBoost)
+		VaultService.AddBoost(player, Vault.Boxes[n].Boost or Vault.SpareBoost)
 		return true
 	end
 	for i = data.Vault + 1, n do

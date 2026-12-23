@@ -1,4 +1,4 @@
--- The PASSES side of the shop: one card per game pass this player can have.
+-- The PASSES tab: one card per game pass this player can have, and Roblox Plus under them.
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config.Passes)
@@ -9,19 +9,21 @@ local Showcase = require(script.Parent.Parent.UI.Showcase)
 local OddsPage = require(script.Parent.OddsPage)
 local PassModels = require(script.Parent.PassModels)
 local PassPrice = require(script.Parent.PassPrice)
+local PlusStrip = require(script.Parent.PlusStrip)
 
 local PassPage = {}
 local player = Players.LocalPlayer
 
 function PassPage.New(parent, board)
 	local odds = OddsPage.New(parent) -- the only place luck can be bought
-	local frame = Theme.New("Frame", { Name = "Passes", Parent = parent, Visible = false, BackgroundTransparency = 1 }, {
+	local frame = Theme.New("Frame", { Name = "Passes", Parent = parent, Visible = false, BackgroundTransparency = 1 })
+	local row = Theme.New("Frame", { Name = "Cards", Parent = frame, BackgroundTransparency = 1 }, {
 		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local cards = {}
 	for i, id in Config.Shop do
 		local pass = Config[id]
-		local card = Theme.New("Frame", { Name = id, Parent = frame, LayoutOrder = i, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, Size = UDim2.new(1 / 3, -6, 1, 0) }, { Theme.Corner() })
+		local card = Theme.New("Frame", { Name = id, Parent = row, LayoutOrder = i, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, Size = UDim2.new(1 / 3, -6, 1, 0) }, { Theme.Corner() })
 		local picture = Showcase.New({ Name = "Picture", Parent = card })
 		Showcase.Set(picture, PassModels[id]())
 		local title = Theme.Text({ Name = "Title", Parent = card, FontFace = Theme.Font, Text = string.upper(pass.Name), TextXAlignment = Enum.TextXAlignment.Center })
@@ -39,17 +41,13 @@ function PassPage.New(parent, board)
 
 	local page = { Frame = frame }
 	board.Add(odds, page)
-
-	function page.Ready()
-		for _, id in Config.Shop do
-			if Passes.State(player, id) then
-				return true
-			end
-		end
-		return false
-	end
+	local plus = PlusStrip.New(frame, function()
+		board.Show(odds)
+	end)
 
 	function page.Layout(small)
+		plus.Layout(small)
+		row.Size = UDim2.new(1, 0, 1, if small then -52 else -78)
 		local titleHeight, lineHeight, buyHeight = if small then 24 else 40, if small then 32 else 60, if small then 36 else 54
 		for _, card in cards do
 			local words = titleHeight + lineHeight + buyHeight + (if small then 16 else 26)
@@ -61,6 +59,7 @@ function PassPage.New(parent, board)
 	end
 
 	function page.Refresh()
+		plus.Refresh()
 		for id, card in cards do
 			local state = Passes.State(player, id)
 			card.Frame.Visible = state ~= nil
@@ -89,7 +88,7 @@ function PassPage.New(parent, board)
 				return cards[id].Buy
 			end
 		end
-		return nil
+		return plus.Button
 	end
 
 	for _, id in Config.Shop do

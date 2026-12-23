@@ -10,6 +10,7 @@
 	board has Show(page), Close() and SetBadge(on), the green dot on the button.
 ]]
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -18,6 +19,7 @@ local Sign = require(script.Parent.Parent.UI.Sign)
 local Sounds = require(script.Parent.Parent.Effects.Sounds)
 
 local ShopController = {}
+local player = Players.LocalPlayer
 local panel
 
 -- In order. A tab whose file does not exist is left out.
@@ -47,7 +49,6 @@ function ShopController.Start()
 	local tabRow = Theme.New("Frame", { Name = "Tabs", Parent = panel, BackgroundTransparency = 1 }, {
 		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local tabs = {}
 	local close = Theme.New("TextButton", {
 		Name = "Close", Parent = panel, Text = "X", FontFace = Theme.Font, TextColor3 = Theme.Gold, BackgroundColor3 = Theme.Inset, BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 0),
 	}, { Theme.Corner(), Theme.Stroke(2, Theme.Gold, true) })
@@ -66,6 +67,24 @@ function ShopController.Start()
 		else
 			panel.AnchorPoint, panel.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 			panel.Size = if small then UDim2.new(1, -16, 1, -16) elseif wide then UDim2.fromScale(0.92, 0.88) else UDim2.fromScale(0.92, 0.86)
+		end
+	end
+
+	-- As big as fits next to the X
+	local function sizeTabs()
+		local size = if Layout.Small then 21 else 38
+		for _ = 1, 4 do
+			for _, page in pages do
+				if page.Tab then
+					page.Tab.TextSize = size
+				end
+			end
+			task.wait()
+			local width, room = tabRow.UIListLayout.AbsoluteContentSize.X, tabRow.AbsoluteSize.X
+			if width <= room or room <= 0 then
+				break
+			end
+			size = math.floor(size * room / width)
 		end
 	end
 
@@ -147,12 +166,10 @@ function ShopController.Start()
 			pagePosition, pageSize = UDim2.fromOffset(14, 92), UDim2.new(1, -22, 1, -104)
 		end
 		for _, page in pages do
-			if page.Tab then
-				page.Tab.TextSize = if small then 21 else 38
-			end
 			page.Frame.Position, page.Frame.Size = pagePosition, pageSize
 			page.Layout(small)
 		end
+		task.spawn(sizeTabs)
 	end)
 
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -175,6 +192,7 @@ function ShopController.Start()
 				end
 			end)
 			board.Show(pages[1])
+			task.spawn(sizeTabs)
 		end
 	end
 	panel:GetPropertyChangedSignal("Visible"):Connect(function()
