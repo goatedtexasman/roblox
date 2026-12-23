@@ -88,12 +88,22 @@ local target
 for _, child in grandpa:GetChildren() do
 	if child:GetAttribute("OwnerId") then target = child break end
 end
+local name, spot = target.Name, target:GetPivot().Position
 go(target.PrimaryPart.Position + Vector3.new(0, 1, 5))
 use(target.PrimaryPart.StealPrompt)
 waitFor(2, function() return player:GetAttribute("Carrying") == "Loot" end)
+-- Grandpa restocks an empty pedestal every minute, which can land in the middle of this. So
+-- follow the stolen item itself: gone from its pedestal, then back on the same one.
 local during = count()
+local taken = target.Parent == nil
 player.Character.Humanoid.Health = 0
-check("dying returns stolen loot", waitFor(3, function() return player:GetAttribute("Carrying") == nil and count() == before end) and during == before - 1, before .. " > " .. during .. " > " .. count())
+local function back()
+	for _, child in grandpa:GetChildren() do
+		if child:GetAttribute("OwnerId") and child.Name == name and (child:GetPivot().Position - spot).Magnitude < 1 then return true end
+	end
+	return false
+end
+check("dying returns stolen loot", waitFor(3, function() return player:GetAttribute("Carrying") == nil and back() end) and taken, before .. " > " .. during .. " > " .. count())
 
 local plot = map.Plots[player:GetAttribute("Plot")]
 check("respawn at own base", waitFor(10, function()
