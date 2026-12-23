@@ -3,6 +3,7 @@
 	  game.ServerStorage.Debug:Invoke("Cash", 1e6)      give every player cash
 	  game.ServerStorage.Debug:Invoke("Loot", "Dino")   put loot in every player's hands
 	  game.ServerStorage.Debug:Invoke("Pass", "Luck")   own a pass that has no Id yet; "NoPass" takes it back
+	  game.ServerStorage.Debug:Invoke("Receipt", { PurchaseId = "a", ProductId = -2 })   a made-up purchase of vault box 2
 	  game.ServerStorage.Debug:Invoke("Airdrop")        or "Lucky"
 ]]
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local LootConfig = require(game:GetService("ReplicatedStorage").Shared.Config.Lo
 local DataService = require(script.Parent.DataService)
 local LootService = require(script.Parent.LootService)
 local PassService = require(script.Parent.PassService)
+local ProductService = require(script.Parent.ProductService)
 local StunService = require(script.Parent.StunService)
 local EventService = require(script.Parent.EventService)
 
@@ -34,6 +36,9 @@ function DebugService.Init()
 		if command == "Airdrop" or command == "Lucky" then
 			task.spawn(EventService[command])
 			return
+		end
+		if command == "Receipt" then -- for the first player; returns what Roblox would be told
+			return ProductService.Process({ PurchaseId = value.PurchaseId, ProductId = value.ProductId, PlayerId = Players:GetPlayers()[1].UserId }).Name
 		end
 		for _, player in Players:GetPlayers() do
 			COMMANDS[command](player, value)

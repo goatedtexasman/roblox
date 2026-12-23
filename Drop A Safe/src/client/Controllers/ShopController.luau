@@ -6,7 +6,7 @@
 	  Refresh()      called every time the page is shown
 	  First()        the button a gamepad starts on, or nil
 	  Ready()        optional; false hides the tab
-	  Wide           optional; true gives the page a bigger board
+	  Wide           optional; true gives the page nearly the whole screen
 	board has Show(page), Close() and SetBadge(on), the green dot on the button.
 ]]
 local GuiService = game:GetService("GuiService")
@@ -57,6 +57,18 @@ function ShopController.Start()
 	local badgeOn = false
 	local board = {}
 
+	local function sizeBoard()
+		local wide, small = current ~= nil and current.Wide, Layout.Small
+		limit.MaxSize = if wide then Vector2.new(math.huge, math.huge) else Vector2.new(580, 486)
+		if small and not wide then
+			-- Between the thumbs, and above the hotbar
+			panel.AnchorPoint, panel.Position, panel.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8), UDim2.new(0.64, 0, 1, -78)
+		else
+			panel.AnchorPoint, panel.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+			panel.Size = if small then UDim2.new(1, -16, 1, -16) elseif wide then UDim2.fromScale(0.92, 0.88) else UDim2.fromScale(0.92, 0.86)
+		end
+	end
+
 	-- Turns the board to one page
 	function board.Show(page)
 		current = page
@@ -69,7 +81,7 @@ function ShopController.Start()
 				other.Tab.TextColor3 = if other == tabbed then Theme.Gold else Theme.Muted
 			end
 		end
-		limit.MaxSize = if page.Wide then Vector2.new(980, 640) else Vector2.new(580, 486)
+		sizeBoard()
 		page.Refresh()
 		if Layout.Gamepad and panel.Visible then
 			GuiService.SelectedObject = page.First()
@@ -109,14 +121,13 @@ function ShopController.Start()
 
 	Layout.Bind(function()
 		local small = Layout.Small
+		sizeBoard()
 		local key = Layout.Key("G", "Y")
 		openKey.Visible, openKey.Text = key ~= nil, key or ""
 		open.TextSize = if small then 21 else 32
 		if small then
 			open.AnchorPoint, open.Position, open.Size = Vector2.new(1, 0), UDim2.new(1, -12, 0, 6), UDim2.fromOffset(126, 38)
 			badge.Position = UDim2.new(1, -136, 0, 8)
-			-- Between the thumbs, and above the hotbar
-			panel.AnchorPoint, panel.Position, panel.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8), UDim2.new(0.64, 0, 1, -78)
 			awning.Position, awning.Size = UDim2.new(), UDim2.new(1, 0, 0, 14)
 			tabRow.Position, tabRow.Size = UDim2.fromOffset(12, 17), UDim2.new(1, -70, 0, 28)
 			close.Position, close.Size, close.TextSize = UDim2.new(1, -8, 0, 18), UDim2.fromOffset(40, 27), 18
@@ -130,7 +141,6 @@ function ShopController.Start()
 				badge.Position = UDim2.new(0, 18, 0.5, -25)
 			end
 			open.Size = UDim2.fromOffset(150, 52)
-			panel.AnchorPoint, panel.Position, panel.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(0.92, 0, 0.86, 0)
 			awning.Position, awning.Size = UDim2.new(), UDim2.new(1, 0, 0, 30)
 			tabRow.Position, tabRow.Size = UDim2.fromOffset(18, 34), UDim2.new(1, -90, 0, 52)
 			close.Position, close.Size, close.TextSize = UDim2.new(1, -14, 0, 42), UDim2.fromOffset(40, 38), 24
