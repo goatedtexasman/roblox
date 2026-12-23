@@ -32,7 +32,7 @@ end
 -- not see-through, glowing or paint-thin. The tag lets phones turn it off again.
 local function addSmallShadows(map)
 	for _, part in map:GetDescendants() do
-		if part:IsA("BasePart") and not part.CastShadow and not Config.NoShadow[part.Name] then
+		if part:IsA("BasePart") and not part.CastShadow and not Config.NoShadow[part.Name] and not part:GetAttribute("NoShadow") then
 			local size = part.Size
 			local thin = math.min(size.X, size.Y, size.Z) <= 0.3
 			local glows = part.Material == M.Neon or part.Material == M.ForceField

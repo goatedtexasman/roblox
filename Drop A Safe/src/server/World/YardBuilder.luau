@@ -13,13 +13,12 @@ local C = Color3.fromRGB
 local M = Enum.Material
 local V = Vector3.new
 local WHITE = C(250, 250, 250)
-local BLACK = C(35, 35, 45)
-local YELLOW = C(255, 200, 40)
 
 local function buildStand(yard, decor, tier, x)
 	local z = World.YardZ
-	local stand = Kit.Solid(Kit.Block(yard, tier.Id, V(9, 1.5, 9), CFrame.new(x, 1.3, z), C(50, 55, 75)))
-	Kit.Block(decor, "StandGlow", V(9.6, 0.4, 9.6), CFrame.new(x, 1.5, z), tier.Color:Lerp(WHITE, 0.2), M.Neon)
+	local stand = Kit.Hull(Kit.Block(yard, tier.Id, V(9, 1.5, 9), CFrame.new(x, 1.3, z), C(50, 55, 75)), "YardStand")
+	Kit.Piece(decor, "YardStand", CFrame.new(x, 0.55, z))
+	Kit.Block(decor, "StandGlow", V(9.6, 0.4, 9.6), CFrame.new(x, 1.55, z), tier.Color:Lerp(WHITE, 0.2), M.Neon)
 	local model = Models.Safe(tier)
 	model:PivotTo(CFrame.new(x, 4.9, z) * CFrame.Angles(0, math.pi, 0))
 	model.PrimaryPart.Anchored = true
@@ -37,15 +36,15 @@ local function buildStand(yard, decor, tier, x)
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = stand
-	-- Awning post right behind the stand, clear of the gaps
-	Kit.Cylinder(decor, "Post", 14, 1, CFrame.new(x, 7.6, z - 5.2), WHITE)
 
 	if tier.Cost == 0 then
 		-- Big arrow over the one everybody can take
-		local shaft = Kit.Block(decor, "StartArrow", V(6, 5, 1.6), CFrame.new(x, 23, z + 2), C(90, 235, 110))
-		Kit.Text(shaft, Enum.NormalId.Back, "FREE", WHITE, 30)
-		Kit.Text(shaft, Enum.NormalId.Front, "FREE", WHITE, 30)
-		Kit.Triangle(decor, "StartArrow", 11, 5.5, 1.6, CFrame.new(x, 17.75, z + 2), C(90, 235, 110), nil, true)
+		local tip = CFrame.new(x, 15, z + 2)
+		Kit.Piece(decor, "StartArrow", tip)
+		local word = Kit.Block(decor, "StartArrowText", V(6, 5, 1.86), tip * CFrame.new(0, 8, 0), C(90, 235, 110))
+		word.Transparency = 1
+		Kit.Text(word, Enum.NormalId.Back, "FREE", WHITE, 30)
+		Kit.Text(word, Enum.NormalId.Front, "FREE", WHITE, 30)
 	end
 end
 
@@ -62,55 +61,24 @@ function YardBuilder.Build(map)
 	local z = World.YardZ
 	local width = #Safes * 13 + 6
 
-	Kit.Block(decor, "Floor", V(width, 0.2, 22), CFrame.new(0, 0.6, z + 1), C(75, 85, 115))
+	-- Turned round because the stands are a little off the middle
+	Kit.Piece(decor, "YardFloor", CFrame.new(0, 0.6, z + 1) * CFrame.Angles(0, math.pi, 0), { NoShadow = true })
+	Kit.Piece(decor, "YardAwning", CFrame.new(0, 0.6, z - 5))
 	for _, side in { -1, 1 } do
-		Kit.Block(decor, "FloorLine", V(width, 0.2, 1), CFrame.new(0, 0.64, z + 1 + side * 10.5), YELLOW)
-		Kit.Block(decor, "FloorLine", V(1, 0.2, 20), CFrame.new(side * (width / 2 - 0.5), 0.64, z + 1), YELLOW)
+		local sign = Kit.Block(decor, "YardSign", V(44, 7.6, 0.2), CFrame.new(0, 22.1, z - 5 + side * 0.7), C(40, 45, 75))
+		local face = if side > 0 then Enum.NormalId.Back else Enum.NormalId.Front
+		Kit.Text(sign, face, if side > 0 then "GRAB A SAFE!" else "SAFE YARD", C(255, 225, 80), 20)
+		Kit.Piece(decor, "YardFence", CFrame.new(side * (width / 2 + 1), 0.6, z + 0.6))
 	end
 
 	for i, tier in Safes do
 		buildStand(yard, decor, tier, (i - (#Safes + 1) / 2) * 13)
 	end
 
-	-- Striped awning behind the price tags
-	local panels = 14
-	local panel = width / panels
-	for i = 0, panels - 1 do
-		local x = -width / 2 + (i + 0.5) * panel
-		local color = if i % 2 == 0 then C(240, 65, 75) else WHITE
-		Kit.Block(decor, "Awning", V(panel, 0.7, 8), CFrame.new(x, 15.4, z - 5) * CFrame.Angles(math.rad(14), 0, 0), color)
-		Kit.Block(decor, "Valance", V(panel, 1.6, 0.5), CFrame.new(x, 13.8, z - 1.1), color)
-	end
-
-	local board = CFrame.new(0, 21.5, z - 5)
-	Kit.Block(decor, "SignFrame", V(46, 9.6, 0.8), board, YELLOW)
-	local sign = Kit.Block(decor, "YardSign", V(44, 7.6, 1.6), board, C(40, 45, 75))
-	Kit.Text(sign, Enum.NormalId.Back, "GRAB A SAFE!", C(255, 225, 80), 20)
-	Kit.Text(sign, Enum.NormalId.Front, "SAFE YARD", C(255, 225, 80), 20)
-	for i = 0, 10 do
-		for _, side in { -1, 1 } do
-			Kit.Ball(decor, "Bulb", 1.1, board * CFrame.new(-22.5 + i * 4.5, side * 4.3, 0), if i % 2 == 0 then C(255, 245, 190) else C(255, 120, 120), M.Neon)
-		end
-	end
-
-	-- Side fences
-	for _, side in { -1, 1 } do
-		local x = side * (width / 2 + 1)
-		for i = 0, 3 do
-			Kit.Solid(Kit.Block(decor, "FencePost", V(1.2, 5, 1.2), CFrame.new(x, 3, z - 9 + i * 6.4), if i % 2 == 0 then YELLOW else BLACK))
-		end
-		for _, y in { 2.2, 4.3 } do
-			Kit.Solid(Kit.Block(decor, "FenceRail", V(0.6, 1, 19), CFrame.new(x, y, z + 0.6), YELLOW))
-		end
-	end
-
 	-- How to play, facing the way players arrive from
-	local help = CFrame.new(width / 2 - 1, 9.5, z + 16) * CFrame.Angles(0, math.rad(-20), 0)
-	for _, x in { -6, 6 } do
-		Kit.Block(decor, "HelpPost", V(1, 9, 1), help * CFrame.new(x, -5, 0), WHITE)
-	end
-	Kit.Block(decor, "HelpFrame", V(17.6, 12.6, 0.6), help, YELLOW)
-	local helpBoard = Kit.Block(decor, "HelpBoard", V(16.4, 11.4, 1), help, C(40, 45, 75))
+	local help = CFrame.new(width / 2 - 1, 0.6, z + 16) * CFrame.Angles(0, math.rad(-20), 0)
+	Kit.Piece(decor, "HelpSign", help)
+	local helpBoard = Kit.Block(decor, "HelpBoard", V(16.4, 11.4, 0.2), help * CFrame.new(0, 9.5, 0.4), C(40, 45, 75))
 	Kit.Text(helpBoard, Enum.NormalId.Back, "1. Grab a safe\n2. Ride the lift\n3. DROP IT!\n4. Take the loot home", WHITE, 30)
 
 	for _, at in { 88, 82, 76 } do

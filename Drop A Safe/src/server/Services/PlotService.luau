@@ -56,7 +56,9 @@ end
 local function updatePedestals(plot)
 	local open = if plot.Owner then plot.Owner:GetAttribute("Slots") else (if plot.Npc then 5 else 0)
 	for n = 1, 10 do
-		plot.Model["Slot" .. n].Transparency = if n <= open then 0 else 0.8
+		local slot = plot.Model["Slot" .. n]
+		local look = slot:FindFirstChildWhichIsA("MeshPart") or slot -- the model drawn over it, if imported
+		look.Transparency = if n <= open then 0 else 0.8
 	end
 end
 

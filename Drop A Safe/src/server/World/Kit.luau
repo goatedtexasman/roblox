@@ -5,9 +5,15 @@
 	players pass straight through them, so decoration can never spoil a drop.
 	Wrap a part in Kit.Solid to make it real. Never make something collide without also letting
 	rays hit it, or a safe would bounce off it instead of smashing.
+
+	The looks come from Blender models (assets/map): Kit.Piece places one. They are ghosts too; what
+	players hit are plain hidden parts, either Kit.Hull or the shapes in PieceHulls. If the models
+	are not imported, those plain parts are drawn instead, so the game can still be played.
 ]]
 local World = require(game:GetService("ReplicatedStorage").Shared.Config.World)
 local Fonts = require(game:GetService("ReplicatedStorage").Shared.Util.Fonts)
+
+local PieceHulls = require(script.Parent.PieceHulls)
 
 local Kit = {}
 local M = Enum.Material
@@ -76,6 +82,64 @@ function Kit.Triangle(parent, name, width, height, thickness, cframe, color, mat
 		table.insert(halves, make("WedgePart", parent, name, Vector3.new(thickness, height, width / 2), place, color, material))
 	end
 	return halves
+end
+
+local function model(name)
+	local models = game:GetService("ServerStorage"):FindFirstChild("MapModels")
+	return models and models:FindFirstChild(name)
+end
+
+-- A solid part that a piece is drawn over: hidden once that piece is imported
+function Kit.Hull(p, piece)
+	Kit.Solid(p)
+	if model(piece) then
+		p.Transparency = 1
+		p.CastShadow = false
+	end
+	return p
+end
+
+--[[
+	Places a Blender piece and the hidden shapes that belong to it. cframe is the piece's origin.
+	options (all optional): Scale (number or Vector3), Name for the parts, NoShadow, NoHulls
+]]
+function Kit.Piece(parent, name, cframe, options)
+	options = options or {}
+	local scale = options.Scale or 1
+	if type(scale) == "number" then
+		scale = Vector3.new(scale, scale, scale)
+	end
+	local source = model(name)
+	for _, mesh in if source then source:GetChildren() else {} do
+		local p = mesh:Clone()
+		p.Name = options.Name or name
+		p.Size = mesh.Size * scale
+		p.CFrame = cframe * CFrame.new(mesh.Position * scale) * mesh.CFrame.Rotation
+		-- Small ones are left to LightingSetup, which lets phones skip their shadow
+		p.CastShadow = not options.NoShadow and p.Material ~= M.Neon and math.max(p.Size.X, p.Size.Y, p.Size.Z) > 7
+		if options.NoShadow then
+			p:SetAttribute("NoShadow", true)
+		end
+		p.Parent = parent
+	end
+	for _, hull in if options.NoHulls then {} else PieceHulls[name] or {} do
+		if hull.Ghost and source then
+			continue
+		end
+		local place = cframe * CFrame.new(hull.At * scale) * CFrame.Angles(0, math.rad(hull.Turn), 0)
+		local size, hullName = hull.Size * scale, (options.Name or name) .. "Hull"
+		local p
+		if hull.Kind == "cyl" then
+			p = Kit.Cylinder(parent, hullName, size.Y, size.X, place, hull.Color)
+		elseif hull.Kind == "ball" then
+			p = Kit.Ball(parent, hullName, size.X, place, hull.Color)
+		else
+			p = Kit.Block(parent, hullName, size, place, hull.Color)
+		end
+		if not hull.Ghost then
+			Kit.Hull(p, name)
+		end
+	end
 end
 
 -- Text covering one face of a part. The label is <part>.SurfaceGui.Text
