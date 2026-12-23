@@ -23,7 +23,7 @@ local player = Players.LocalPlayer
 local panel
 
 -- In order. A tab whose file does not exist is left out.
-local TABS = { { "UPGRADES", "UpgradesPage" }, { "PASSES", "PassPage" }, { "VAULT", "VaultPage" }, { "PETS", "PetsPage" } }
+local TABS = { { "UPGRADES", "UpgradesPage" }, { "PASSES", "PassPage" }, { "VAULT", "VaultPage" }, { "PETS", "PetsPage" }, { "CODES", "CodesPage" } }
 
 function ShopController.IsOpen()
 	return panel ~= nil and panel.Visible

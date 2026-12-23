@@ -50,6 +50,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | TowerService, UpgradeService | Lifts; the upgrade tree and rebirth |
 | SprintService, ZipService | Sprinting and its stamina meter; the Zip Home ability |
 | PropService, EventService | Smashable cars and stalls; Lucky Minute and airdrops |
+| CodeService, FriendService | Promo codes (the list is `src/server/Codes`); rewards for inviting friends |
 | DebugService | Studio-only cheats, listed at the top of the file |
 | LeaderboardService | Fills Map.Leaderboard: most cash held at once and rebirths, saved in two OrderedDataStores |
 
@@ -112,6 +113,6 @@ Soft, bright cartoon daylight: blue shadows that are never black, strong colours
 
 1. Edit files in `src`.
 2. Get them into Studio with `node tools/studio.js push`, or run `rojo serve` and connect the Rojo plugin.
-3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other.
+3. Check it: `node tools/studio.js fresh` (plays from zero and leaves your Studio save alone), then `node tools/studio.js run Client tests/loop.client.lua`. Every line should say PASS. `fresh` is silent. `saved` is too, but loads and saves a separate test save, for checking saving and the leaderboard; `tests/edges.client.lua` (run `tests/cash.server.lua` first) `tests/passes.client.lua` (pretend purchases; `fresh` only), `tests/receipts.server.lua` (made-up receipts; `saved` only), `tests/moves.client.lua` (arms, pan, leaderboard) and `tests/sounds.client.lua` cover the rest, and `tests/tree.client.lua` the upgrade tree, sprint and abilities. `node tools/studio.js two` opens two extra windows for a minute and plays two real clients against each other. `tests/codes.client.lua`, then `tests/friends.server.lua`, cover promo codes and invites.
 
 `push` also bakes the map into Workspace so you can see it without playing. The game uses a baked map if there is one, so after changing `MapBuilder` or `World`, push again (or raise `Version` in `World`). Hand edits to the map in Studio are lost on the next push.

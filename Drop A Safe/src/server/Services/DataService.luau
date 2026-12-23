@@ -23,7 +23,7 @@ local busy = 0 -- loads and saves in progress; the server stays open until they 
 local closing = false
 local store
 
-local MIRRORED = { "Cash", "Rebirths", "Vault", "CashBoost", "Pan", "PlusDay", table.unpack(Upgrades.Order) }
+local MIRRORED = { "Cash", "Rebirths", "Vault", "CashBoost", "Pan", "PlusDay", "Friends", table.unpack(Upgrades.Order) }
 local LOCK_SECONDS = Game.AutosaveSeconds * 2 + 30 -- every autosave refreshes the lock
 local LOCK_WAIT = 30 -- how long a joining player waits for their last server
 
@@ -34,6 +34,8 @@ local function newData()
 		Loot = {}, -- [slot number as string] = loot id
 		Vault = 0, CashBoost = 0, Pan = "", -- VaultService
 		PlusDay = 0, -- PlusService
+		Codes = {}, -- [promo code] = true once used, CodeService
+		Referrer = 0, Friends = 0, -- FriendService
 		Receipts = {}, -- Robux purchases already given, ProductService
 		LastSeen = 0,
 	}
@@ -122,6 +124,7 @@ local function save(player, profile, final)
 	local copy = table.clone(profile.Data)
 	copy.Loot = table.clone(profile.Data.Loot)
 	copy.Receipts = table.clone(profile.Data.Receipts)
+	copy.Codes = table.clone(profile.Data.Codes)
 	if not final then
 		copy.Session = { Id = profile.Session, At = os.time() }
 	end
