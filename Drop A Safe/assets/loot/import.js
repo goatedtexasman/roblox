@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /*
   Uploads models/AllLoot.glb to the place owner's Roblox account and builds
-  ReplicatedStorage.LootModels in the open Studio (Edit mode).
+  ReplicatedStorage.LootModels in the open Studio (Edit mode). Add "safes" to do the same
+  with ../safes/models/AllSafes.glb and ReplicatedStorage.SafeModels.
 
     node import.js upload       uploads once and writes the asset id to roblox.json. PERMANENT: ask the owner first.
+    node import.js upload safes
     node import.js build        inserts that asset and builds LootModels.<Id>; safe to repeat
 
   Needs, in Studio: Start Page > Background agents > Permissions, with this folder's `models`
@@ -32,7 +34,11 @@ async function call(name, args = {}) {
   return text;
 }
 const luau = (code) => call("execute_luau", { datamodel_type: "Edit", code });
-const RECORD = path.join(__dirname, "roblox.json");
+const set = {
+  loot: { dir: __dirname, file: "AllLoot", folder: "LootModels", name: "Drop A Safe loot" },
+  safes: { dir: path.join(__dirname, "..", "safes"), file: "AllSafes", folder: "SafeModels", name: "Drop A Safe safes" },
+}[process.argv[3] || "loot"];
+const RECORD = set && path.join(set.dir, "roblox.json");
 
 async function upload() {
   if (fs.existsSync(RECORD)) throw new Error("roblox.json exists: already uploaded. Delete it only to upload a new, separate asset.");
@@ -41,8 +47,8 @@ async function upload() {
   const scopes = ["asset:read", "asset:write"];
   const made = await call("open_cloud_invoke", {
     method: "POST", endpoint: "/assets/v1/assets", scopes,
-    body: JSON.stringify({ request: { assetType: "Model", displayName: "Drop A Safe loot", description: "Loot models for Drop A Safe", creationContext: { creator: { userId: user[1] } } } }),
-    files: [{ name: "fileContent", path: path.join(__dirname, "models", "AllLoot.glb") }],
+    body: JSON.stringify({ request: { assetType: "Model", displayName: set.name, description: "Models for Drop A Safe", creationContext: { creator: { userId: user[1] } } } }),
+    files: [{ name: "fileContent", path: path.join(set.dir, "models", set.file + ".glb") }],
   });
   console.log(made);
   const op = made.match(/operations\/([\w-]+)/);
@@ -59,7 +65,7 @@ async function upload() {
 
 async function build() {
   const { assetId } = JSON.parse(fs.readFileSync(RECORD));
-  const info = fs.readFileSync(path.join(__dirname, "models", "AllLoot.json"), "utf8");
+  const info = fs.readFileSync(path.join(set.dir, "models", set.file + ".json"), "utf8");
   console.log(await call("insert_asset", { assetId, assetType: "Model", assetName: "LootImport", parentPath: "game.Workspace" }));
   console.log(await luau(`
 local info = game:GetService("HttpService"):JSONDecode([==[${info}]==])
@@ -75,7 +81,7 @@ for _, d in source:GetDescendants() do
 end
 local neon = { ["8CFF3C"] = "3CDC14" } -- Neon washes light green out to yellow
 local missing, folder = {}, Instance.new("Folder")
-folder.Name = "LootModels"
+folder.Name = "${set.folder}"
 for name, spec in info do
   local mesh = found[name] or found[name .. "_Node"]
   if not mesh then table.insert(missing, name) continue end
@@ -99,15 +105,16 @@ for name, spec in info do
   p.Parent = model
 end
 if #missing > 0 then folder:Destroy() return "NOT BUILT. Missing meshes: " .. table.concat(missing, ", ") end
-local old = game.ReplicatedStorage:FindFirstChild("LootModels")
+local old = game.ReplicatedStorage:FindFirstChild("${set.folder}")
 if old then old:Destroy() end
 folder.Parent = game.ReplicatedStorage
 source:Destroy()
-game:GetService("ChangeHistoryService"):SetWaypoint("Built LootModels")
+game:GetService("ChangeHistoryService"):SetWaypoint("Built ${set.folder}")
 return "built " .. #folder:GetChildren() .. " models, texture " .. texture`));
 }
 
 (async () => {
+  if (!set) throw new Error("Unknown set. Use loot or safes.");
   await send("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "loot-import", version: "1" } });
   child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   let list = [];
@@ -116,6 +123,6 @@ return "built " .. #folder:GetChildren() .. " models, texture " .. texture`));
   if (list[0].mode !== "Edit") throw new Error("Studio is playing. Wait until it is back in Edit mode.");
   studio = list[0];
   const command = { upload, build }[process.argv[2]];
-  if (!command) throw new Error("Use: node import.js upload | build");
+  if (!command) throw new Error("Use: node import.js upload | build [safes]");
   await command();
 })().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => { child.kill(); setTimeout(() => process.exit(), 100); });

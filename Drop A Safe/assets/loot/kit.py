@@ -102,6 +102,9 @@ def material(kind, color=None):
 
 
 class Item:
+    # assets/safes/kit.py changes these for the safes
+    OUT, BOTTOM, MAX_TRIANGLES, VIEW = HERE, BOTTOM, 2000, 8.6   # VIEW: camera distance in the renders
+
     def __init__(self, id, size=3.7):
         """size: longest side in studs after finish(), 4 at most."""
         self.id, self.size, self.pieces = id, min(size, 4), []
@@ -276,7 +279,7 @@ class Item:
             groups.setdefault((kind, color if kind != "body" else ""), []).append(me)
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)
         turn = Matrix.Rotation(math.pi, 4, "Z")
-        stand = Matrix.Translation((0, 0, half - BOTTOM))   # every item stands at the same height
+        stand = Matrix.Translation((0, 0, half - self.BOTTOM))   # every item stands at the same height
         out, report = [], {"id": self.id, "size": [round(float(d), 2) for d in dims], "meshes": []}
         for (kind, color), meshes in sorted(groups.items()):
             parts = [bpy.data.objects.new("p", me) for me in meshes]
@@ -297,19 +300,19 @@ class Item:
             out.append(obj)
         report["triangles"] = sum(m["triangles"] for m in report["meshes"])
         problems = []
-        if report["triangles"] > 2000: problems.append(f"{report['triangles']} triangles, limit 2000")
+        if report["triangles"] > self.MAX_TRIANGLES: problems.append(f"{report['triangles']} triangles, limit {self.MAX_TRIANGLES}")
         if len(out) > 3: problems.append(f"{len(out)} meshes, limit 3 (too many glow/glass colours)")
         report["problems"] = problems
         self._render(half)
         for o in out: o.data.transform(turn @ stand)
         bpy.ops.object.select_all(action="DESELECT")
         for o in out: o.select_set(True)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, "models", self.id + ".glb"), export_format="GLB",
+        bpy.ops.export_scene.gltf(filepath=os.path.join(self.OUT, "models", self.id + ".glb"), export_format="GLB",
                                   use_selection=True, export_apply=True, export_yup=True)
         for o in out: o.data.transform(turn)
         bpy.context.preferences.filepaths.save_version = 0
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "blend", self.id + ".blend"), compress=True)
-        with open(os.path.join(HERE, "models", self.id + ".json"), "w") as f: json.dump(report, f, indent=1)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(self.OUT, "blend", self.id + ".blend"), compress=True)
+        with open(os.path.join(self.OUT, "models", self.id + ".json"), "w") as f: json.dump(report, f, indent=1)
         print("REPORT", json.dumps(report))
 
     def _render(self, half):
@@ -332,7 +335,7 @@ class Item:
         floor.data.materials.append(fm)
         cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); extra.append(cam)
         sc.camera = cam; cam.data.lens = 60
-        tmp = os.path.join(bpy.app.tempdir or HERE, self.id + "_view.png")
+        tmp = os.path.join(bpy.app.tempdir or self.OUT, self.id + "_view.png")
         sc.render.filepath = tmp; sc.render.image_settings.file_format = "PNG"
 
         def shot(yaw, pitch, dist, px):
@@ -345,16 +348,16 @@ class Item:
             arr = np.array(img.pixels[:], np.float32).reshape(px, px, 4)
             bpy.data.images.remove(img); return arr
 
-        big = shot(-32, 18, 8.6, 720)
-        small = [shot(0, 8, 8.6, 360), shot(150, 22, 8.6, 360)]
+        big = shot(-32, 18, self.VIEW, 720)
+        small = [shot(0, 8, self.VIEW, 360), shot(150, 22, self.VIEW, 360)]
         far = shot(-20, 12, 60, 360)          # about how big it looks from 60 studs away
         c = 180; zoom = far[c - 60:c + 60, c - 60:c + 60].repeat(3, 0).repeat(3, 1)
-        side = shot(90, 10, 8.6, 360)
+        side = shot(90, 10, self.VIEW, 360)
         right = np.vstack([small[1], small[0]])   # rows start at the bottom
         last = np.vstack([zoom, side])
         sheet = np.hstack([big, right, last]).astype(np.float32)
         img = bpy.data.images.new("sheet", sheet.shape[1], sheet.shape[0])
         img.pixels.foreach_set(sheet.ravel())
-        img.filepath_raw = os.path.join(HERE, "renders", self.id + ".png"); img.file_format = "PNG"; img.save()
+        img.filepath_raw = os.path.join(self.OUT, "renders", self.id + ".png"); img.file_format = "PNG"; img.save()
         bpy.data.images.remove(img)
         for o in extra: bpy.data.objects.remove(o)

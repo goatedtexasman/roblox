@@ -1,0 +1,18 @@
+{
+ "id": "Steel",
+ "size": [
+  5.1,
+  6.11,
+  6.02
+ ],
+ "meshes": [
+  {
+   "name": "Steel",
+   "kind": "body",
+   "color": null,
+   "triangles": 2868
+  }
+ ],
+ "triangles": 2868,
+ "problems": []
+}

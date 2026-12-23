@@ -1,0 +1,30 @@
+{
+ "id": "Lava",
+ "size": [
+  6.06,
+  6.47,
+  6.28
+ ],
+ "meshes": [
+  {
+   "name": "Lava",
+   "kind": "body",
+   "color": null,
+   "triangles": 2223
+  },
+  {
+   "name": "Lava_glow_amber",
+   "kind": "glow",
+   "color": "FFB02E",
+   "triangles": 152
+  },
+  {
+   "name": "Lava_glow_lava",
+   "kind": "glow",
+   "color": "FF5A1C",
+   "triangles": 456
+  }
+ ],
+ "triangles": 2831,
+ "problems": []
+}
