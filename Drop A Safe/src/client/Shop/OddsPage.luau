@@ -1,5 +1,6 @@
 --[[
 	The chance of every item, with and without the 2x Luck pass, and the button that buys it.
+	Also what the free daily safe of Roblox Plus members can hold.
 	Roblox requires this before luck can be sold: every outcome, as a percentage, for every case
 	that changes it, and always up to date. So it covers each safe, floor and Lucky Minute.
 ]]
@@ -72,8 +73,8 @@ function OddsPage.New(parent)
 	local note = Theme.Text({
 		Name = "Note", Parent = list, LayoutOrder = order + 1, TextColor3 = Theme.Muted, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, -10, 0, 0),
 		Text = string.format(
-			"The pass gives %gx luck on every safe you drop, for good. Odds are for a drop to the ground from the floor's edge; a lower fall is less lucky. Lucky Minute gives everyone %gx for %d seconds, %d seconds after the last one. Airdrops ignore the pass. Probabilities are rounded and may not sum to exactly 100%%.",
-			PASS.Multiplier, Game.LuckyMultiplier, Game.LuckySeconds, Game.LuckyEvery
+			"The pass gives %gx luck on every safe you drop, for good. Odds are for a drop to the ground from the floor's edge; a lower fall is less lucky. Lucky Minute gives everyone %gx for %d seconds, %d seconds after the last one. Airdrops ignore the pass. The free daily safe for Roblox Plus members is the best one you could buy when you claim it, at least a %s, with these same odds. Probabilities are rounded and may not sum to exactly 100%%.",
+			PASS.Multiplier, Game.LuckyMultiplier, Game.LuckySeconds, Game.LuckyEvery, Safes[2].Name
 		),
 	})
 	Theme.New("UIPadding", { Parent = note, PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
@@ -118,6 +119,7 @@ function OddsPage.New(parent)
 				itemRows[item].Now.Text, itemRows[item].With.Text = percent(now[rarity.Id] / #pool), percent(with[rarity.Id] / #pool)
 			end
 		end
+		buy.Visible = Passes.State(player, "Luck") ~= nil -- not for sale yet
 		buy.BackgroundColor3 = if owned then Theme.Off else Theme.Green
 		buy.TextColor3 = if owned then Theme.Muted else Theme.Ink
 		if owned then

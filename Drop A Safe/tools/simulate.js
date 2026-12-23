@@ -35,6 +35,7 @@ const GUESS = {
 	AirdropHeight: 650, AirdropGold: 0.2, // EventService
 	AirdropSeconds: 14, // detour to reach one
 	GrandpaSlots: 5, // PlotService
+	Skips: [0, 0.5], // share of cutscenes a player skips
 	Robbers: 0.6, // share of players who ever rob Grandpa
 	SprintUse: 0.7, // share of the sprinting they could do that people actually do
 	ZipUse: 0.45, // share of hauls home that use Zip Home (one takes about 50 seconds)
@@ -66,7 +67,7 @@ const block = (text, key) => { // the { ... } after "key ="
 };
 
 function load() {
-	const [game, loot, safes, tower, upgrades, world] = ['Game', 'Loot', 'Safes', 'Tower', 'Upgrades', 'World'].map(read);
+	const [game, loot, safes, tower, upgrades, world, reveal] = ['Game', 'Loot', 'Safes', 'Tower', 'Upgrades', 'World', 'Reveal'].map(read);
 	const G = {};
 	for (const key of ['WalkSpeed', 'SafeSpeedMin', 'SafeSpeedMax', 'LootSpeed', 'StolenSpeed', 'SprintSpeed', 'TopSpeed', 'StaminaSeconds', 'StaminaRefill', 'StealHoldSeconds', 'SellSeconds',
 		'NpcRestockSeconds', 'PropCash', 'LuckyEvery', 'LuckySeconds', 'LuckyMultiplier', 'AirdropEvery']) G[key] = field(game, key);
@@ -102,9 +103,16 @@ function load() {
 	const W = { PlotCount: field(world, 'PlotCount'), PlotRadius: field(world, 'PlotRadius'), YardZ: field(world, 'YardZ') };
 	const S = [...safes.matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Cost: field(m[0], 'Cost'), Luck: field(m[0], 'Luck') }));
 	if (!S.length || !rarities.length || rarities.some((r) => !items.some((i) => i.Rarity === r.Id))) throw new Error('Every rarity needs an item');
-	return { G, S, T, U, W, rarities, items };
+	const R = {};
+	for (const key of ['RollSeconds', 'RollPerRank', 'LaunchRank', 'LaunchSeconds', 'HoldSeconds', 'HoldPerRank']) R[key] = field(reveal, key);
+	return { G, S, T, U, W, R, rarities, items };
 }
-const { G, S, T, U, W, rarities, items } = load();
+const { G, S, T, U, W, R, rarities, items } = load();
+// Seconds the drop cutscene lasts after the smash, for loot worth this much
+const cutscene = (income) => {
+	const rank = rarities.findIndex((r) => r.Id === items.find((i) => i.Income === income).Rarity) + 1;
+	return R.RollSeconds + R.HoldSeconds + (R.RollPerRank + R.HoldPerRank) * rank + (rank >= R.LaunchRank ? R.LaunchSeconds : 0);
+};
 const pools = rarities.map((r) => items.filter((i) => i.Rarity === r.Id).map((i) => i.Income));
 
 // ---------------------------------------------------------------- Loot (same rules as Util/Luck.luau)
@@ -213,6 +221,7 @@ function play(seed, opts) {
 	const plot = Math.floor(traits() * (W.PlotCount - 1));
 	const others = Math.floor(traits() * (W.PlotCount - 1)); // other people on the server, 0 to 5
 	const robber = traits() < GUESS.Robbers;
+	const skips = between(GUESS.Skips); // how often they skip the cutscene
 	const caps = { ...Object.fromEntries(U.Order.map((id) => [id, U[id].Max])), ...opts.cap };
 	const ban = opts.ban || {};
 	const limit = opts.limit || 12 * 3600;
@@ -346,7 +355,7 @@ function play(seed, opts) {
 		const luck = drop.luck * luckNow();
 		cash += Math.floor(rng() * 2 * GUESS.PropsPerSmash + 0.5) * Math.floor(G.PropCash * luck * PASS.Cash);
 		let item = roll(luck, rng);
-		wait(clumsy * t.toLoot);
+		wait((rng() < skips ? 0 : cutscene(item)) + clumsy * t.toLoot);
 
 		const twin = level.Twin && rng() < U.Twin.Chance ? roll(luck, rng) : 0;
 

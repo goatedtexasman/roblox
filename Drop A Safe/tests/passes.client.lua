@@ -114,8 +114,48 @@ check("a drop is twice as lucky", smashed and math.abs(smashed.Luck - Luck.ForFa
 
 -- VIP
 local sign = plot.Sign.SurfaceGui.Text
+local function panColor()
+	local pan = player.Backpack:FindFirstChild("Frying Pan") or player.Character:FindFirstChild("Frying Pan")
+	local part = pan and pan:FindFirstChild("Pan")
+	return part and part.Color
+end
+local Pans = require(Shared.Config.Pans)
 check("buy VIP", buy("Vip"))
 check("gold sign", waitFor(2, function() return sign.TextColor3 == Color3.fromRGB(255, 205, 60) end))
-local pan = player.Backpack:FindFirstChild("Frying Pan") or player.Character:FindFirstChild("Frying Pan")
-check("gold pan", pan and waitFor(2, function() return pan.Pan.Color == Color3.fromRGB(255, 195, 45) end))
+check("gold pan", waitFor(2, function() return panColor() == Pans.Gold.Color end))
+
+-- The vault, box by box
+local Vault = require(Shared.Config.Vault)
+local before = player:GetAttribute("Income")
+remotes.ChoosePan:FireServer("Void") -- not out yet, must be ignored
+remotes.OpenVault:FireServer()
+check("the free box opens", waitFor(3, function() return player:GetAttribute("Vault") == 1 end))
+check("its 2x cash works on top of the pass", waitFor(2, function() return player:GetAttribute("Income") == before * 2 end), player:GetAttribute("Income"))
+check("the boost runs down", waitFor(4, function() return player:GetAttribute("CashBoost") < Vault.Boxes[1].Boost * 60 - 1.5 end), player:GetAttribute("CashBoost"))
+check("a shut pan can't be used", panColor() == Pans.Gold.Color)
+for n = 2, #Vault.Boxes do
+	remotes.OpenVault:FireServer()
+	waitFor(2, function() return player:GetAttribute("Vault") == n end)
+end
+check("every box opens in order", player:GetAttribute("Vault") == #Vault.Boxes, player:GetAttribute("Vault"))
+check("the last pan is in hand", waitFor(2, function() return panColor() == Pans.Void.Color end))
+remotes.OpenVault:FireServer() -- nothing left, must be ignored
+remotes.ChoosePan:FireServer("Pizza")
+check("pick another pan", waitFor(2, function() return panColor() == Pans.Pizza.Color end))
+remotes.ChoosePan:FireServer("")
+check("back to the usual pan", waitFor(2, function() return panColor() == Pans.Gold.Color end))
+check("still nine boxes", player:GetAttribute("Vault") == #Vault.Boxes)
+
+-- Roblox Plus: run tests/plus.server.lua first, which turns it on
+if player:GetAttribute("Plus") then
+	check("gold name", player.Character.Head:FindFirstChild("PlusName") ~= nil)
+	check("Roblox's own name is off", player.Character.Humanoid.DisplayDistanceType == Enum.HumanoidDisplayDistanceType.None)
+	remotes.ClaimPlus:FireServer()
+	check("the daily safe is in hand", waitFor(3, function() return player:GetAttribute("Carrying") == "Safe" end), player:GetAttribute("CarryId"))
+	local safe = player.Character:FindFirstChildWhichIsA("Model")
+	check("and it shines", safe and safe:FindFirstChild("Glints", true) ~= nil)
+	check("only once a day", player:GetAttribute("PlusDay") == math.floor(workspace:GetServerTimeNow() / 86400))
+else
+	table.insert(results, "SKIPPED  Roblox Plus: not a member")
+end
 return table.concat(results, "\n")

@@ -1,5 +1,6 @@
 -- A safe hits the ground: debris, dust, sparks, flash, scorch mark, sound and camera punch,
--- all bigger for longer falls. The player who dropped it also gets the loot reveal.
+-- all bigger for longer falls. Then the loot roll: with the cutscene for the player who dropped it,
+-- just the roll in the wreck for anyone nearby.
 local Lighting = game:GetService("Lighting")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,12 +13,16 @@ local Burst = require(script.Parent.Parent.Effects.Burst)
 local CameraFx = require(script.Parent.Parent.Effects.CameraFx)
 local Chunks = require(script.Parent.Parent.Effects.Chunks)
 local Sounds = require(script.Parent.Parent.Effects.Sounds)
+local LootRoll = require(script.Parent.Parent.Effects.LootRoll)
+local CutsceneController = require(script.Parent.CutsceneController)
+local LootController = require(script.Parent.LootController)
 local RevealController = require(script.Parent.RevealController)
 
 local SmashController = {}
 local player = Players.LocalPlayer
 local rng = Random.new()
 local BIGGEST_FALL = 600
+local ROLL_DISTANCE = 250 -- further away nobody sees the roll
 local STONE = Color3.fromRGB(165, 170, 180)
 local flash
 
@@ -69,8 +74,8 @@ local function onSmashed(info)
 		end
 	end
 	Burst.Shockwave(position, 12 + fall * 40, Color3.fromRGB(255, 240, 200), 0.45 + fall * 0.2)
-	if item then
-		-- A second ring in the loot's colour tells everyone nearby how good it was
+	if item and not info.RevealAt then
+		-- Nobody's loot, so no mystery: a second ring in its colour tells everyone how good it is
 		local rarity = LootConfig.RarityById[item.Rarity]
 		local rank = table.find(LootConfig.Rarities, rarity) or 1
 		if rank >= 3 then
@@ -82,7 +87,8 @@ local function onSmashed(info)
 	end
 
 	-- Three layers, up to 1.6x louder and deeper from the top floor
-	local loud = 1 + fall * 0.6
+	-- The cutscene puts your ears right next to it, so it is turned down there.
+	local loud = (1 + fall * 0.6) * (if mine and player:GetAttribute("Cutscene") then 0.5 else 1)
 	Sounds.Cue("Boom", position, loud, 0.62 - fall * 0.15)
 	Sounds.Cue("Metal", position, loud, rng:NextNumber(0.85, 1))
 	Sounds.Cue("Rubble", position, loud, rng:NextNumber(0.9, 1.1))
@@ -99,7 +105,15 @@ local function onSmashed(info)
 		CameraFx.Fov(feel * 14)
 		screenFlash(feel * 0.16)
 	end
-	if mine and item then
+	if not item or not info.RevealAt then
+		return
+	end
+	if not mine then
+		if distance < ROLL_DISTANCE then
+			LootRoll.Play(item, info.LootPosition, info.RevealAt)
+		end
+	elseif not CutsceneController.Land(info, item) then
+		LootController.Unveil(info.RevealAt)
 		RevealController.Show(item, info.Luck)
 	end
 end

@@ -64,6 +64,16 @@ function PassModels.Cash()
 	return model
 end
 
+-- Minutes of 2x cash, for the vault
+function PassModels.Boost()
+	local model = Instance.new("Model")
+	local bundle = CFrame.new(0, 0, 0.6) * CFrame.Angles(0, 0, math.rad(-9))
+	part(model, Vector3.new(5, 2.8, 1), bundle, BILL)
+	part(model, Vector3.new(1.1, 2.9, 1.1), bundle, PAPER)
+	write(model, "2X", CFrame.new(-0.3, -0.5, -0.7), 0.55, Theme.Gold)
+	return model
+end
+
 function PassModels.Luck()
 	local model = Instance.new("Model")
 	part(model, Vector3.new(0.5, 3.6, 0.5), CFrame.new(0.9, -1.9, 1.4) * CFrame.Angles(0, 0, math.rad(-24)), BILL_DARK)

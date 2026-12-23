@@ -376,7 +376,7 @@ function PlotService.PlayerAdded(player)
 
 	if data.LastSeen > 0 then
 		local away = math.min(os.time() - data.LastSeen, Game.OfflineMaxHours * 3600)
-		local earned = math.floor(away * player:GetAttribute("Income") * Game.OfflineShare * (if Passes.Has(player, "Vip") then PassConfig.Vip.AwayMultiplier else 1))
+		local earned = math.floor(away * player:GetAttribute("Income") / Passes.CashBoost(player) * Game.OfflineShare * (if Passes.Has(player, "Vip") then PassConfig.Vip.AwayMultiplier else 1))
 		if earned > 0 then
 			DataService.AddCash(player, earned)
 			task.delay(4, toast, player, "Your loot earned " .. Format.Cash(earned) .. " while you were away!", GREEN)
@@ -389,13 +389,20 @@ function PlotService.PlayerAdded(player)
 	player:GetAttributeChangedSignal("Payday"):Connect(function()
 		PlotService.RefreshIncome(player)
 	end)
-	for _, id in { "Cash", "Vip" } do
-		player:GetAttributeChangedSignal(Passes.Attribute(id)):Connect(function()
+	for _, attribute in { Passes.Attribute("Cash"), Passes.Attribute("Vip"), "Plus" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
 			if plot.Owner == player then
 				applyPasses(plot)
 			end
 		end)
 	end
+	local boosted = Passes.CashBoost(player)
+	player:GetAttributeChangedSignal("CashBoost"):Connect(function() -- every second, so only act on a start or an end
+		if Passes.CashBoost(player) ~= boosted and plot.Owner == player then
+			boosted = Passes.CashBoost(player)
+			applyPasses(plot)
+		end
+	end)
 	player.CharacterAdded:Connect(function(character)
 		toSpawn(plot, character)
 	end)

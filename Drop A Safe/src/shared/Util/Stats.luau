@@ -7,6 +7,7 @@ local Config = script.Parent.Parent.Config
 local Game = require(Config.Game)
 local Upgrades = require(Config.Upgrades)
 local Passes = require(script.Parent.Passes)
+local Plus = require(script.Parent.Plus)
 
 local Stats = {}
 
@@ -16,7 +17,7 @@ end
 
 function Stats.IncomeMultiplier(player)
 	local rebirths = 1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus
-	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each) * Passes.Multiplier(player, "Cash")
+	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each) * Passes.Multiplier(player, "Cash") * Plus.IncomeMultiplier(player)
 end
 
 -- Cash per second from loot that earns this much before any boost

@@ -47,16 +47,19 @@ local function dress(safe, root)
 	wind.Looped = true
 	wind.RollOffMaxDistance = 350
 	wind:Play()
-	Sounds.New("Whistle", root):Play()
+	Sounds.New("Whistle", root, if safe:GetAttribute("DroppedBy") == player.UserId then 0.5 else 1):Play()
 
 	local shadow = Burst.Part({ Name = "SafeShadow", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Theme.Red, Transparency = 1 })
-	return { Root = root, Wind = wind, Shadow = shadow, Warned = safe:GetAttribute("DroppedBy") == player.UserId }
+	local mine = safe:GetAttribute("DroppedBy") == player.UserId
+	return { Root = root, Wind = wind, Shadow = shadow, Mine = mine, Warned = mine }
 end
 
 local function update(state, params, me)
 	local root = state.Root
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	state.Wind.Volume = math.clamp(speed / 200, 0, 1) * Sounds.List.Wind.Volume
+	-- The cutscene camera rides right next to your own safe, so its wind is turned down
+	local close = if state.Mine and player:GetAttribute("Cutscene") then 0.35 else 1
+	state.Wind.Volume = math.clamp(speed / 200, 0, 1) * Sounds.List.Wind.Volume * close
 	state.Wind.PlaybackSpeed = 0.8 + math.clamp(speed / 400, 0, 1)
 
 	local hit = workspace:Raycast(root.Position, Vector3.new(0, -900, 0), params)

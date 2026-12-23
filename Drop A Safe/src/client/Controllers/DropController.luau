@@ -15,6 +15,7 @@ local Burst = require(script.Parent.Parent.Effects.Burst)
 local CameraFx = require(script.Parent.Parent.Effects.CameraFx)
 local Sounds = require(script.Parent.Parent.Effects.Sounds)
 local ShopController = require(script.Parent.ShopController)
+local CutsceneController = require(script.Parent.CutsceneController)
 
 local DropController = {}
 local player = Players.LocalPlayer
@@ -94,10 +95,15 @@ function DropController.Start()
 	local marker = Burst.Part({ Name = "LandingMarker", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 10, 10), Material = Enum.Material.Neon, Transparency = 0.35 })
 	marker.Parent = nil
 
+	local position, fall -- where the safe would land right now
 	local lastDrop = 0
 	local function drop()
 		if player:GetAttribute("Carrying") == "Safe" and os.clock() - lastDrop > 0.4 then
 			lastDrop = os.clock()
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root and position and fall >= Tower.MinSmashFall then
+				CutsceneController.Expect((root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit)
+			end
 			Remotes.DropSafe:FireServer()
 			Sounds.Cue("Throw")
 			CameraFx.Fov(5)
@@ -137,7 +143,6 @@ function DropController.Start()
 	end
 
 	local predictAt = 0
-	local position, fall
 	RunService.RenderStepped:Connect(function()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -146,7 +151,7 @@ function DropController.Start()
 		info.Visible = hauling
 		if not hauling then
 			marker.Parent = nil
-			model, predictAt = nil, 0
+			model, predictAt, position = nil, 0, nil
 			return
 		end
 		-- See through your own safe, or it blocks the camera. Other players still see it solid.

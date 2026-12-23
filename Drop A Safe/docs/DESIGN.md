@@ -11,7 +11,7 @@ Based on Roblox's Most Popular row and guides to those games, December 2026.
 | Real Plane Damage, Voxel Wars | Watching things break | Safes smash, cars and stalls get wrecked for bonus cash |
 | DON'T TRUST YOUR FRIENDS | Players are the danger | A falling safe flattens whoever is under it and makes them drop their loot |
 
-The twist: the drop that makes you lucky also puts your loot far below you, next to everyone else. You get 6 seconds alone with it. Higher is luckier but takes longer to climb.
+The twist: the drop that makes you lucky also puts your loot far below you, next to everyone else. You get 6 seconds alone with it, counted from the end of the drop cutscene. Higher is luckier but takes longer to climb.
 
 Searching for "Drop A Safe" and close names found no game with this loop. The nearest was Break and Steal, where you open safes at pedestals. Search Roblox itself before settling on the name.
 
@@ -21,7 +21,7 @@ Roblox says its recommendations look at engagement, retention and monetization (
 
 1. Take a safe from the yard. Rusty is free.
 2. Ride the lifts. Each floor must be unlocked.
-3. Face over the edge and drop. Luck = safe luck x (1 + fall / 60) x Lucky Minute.
+3. Face over the edge and drop. A cutscene follows the safe down and rolls through the rarities. Luck = safe luck x (1 + fall / 60) x Lucky Minute.
 4. Jump down and grab the loot. There is no fall damage.
 5. Bring it home. It pays every second.
 6. Spend it in the upgrade tree and on better safes. Rebirth for +50% income: it resets the tree, except abilities.
@@ -30,7 +30,7 @@ Side action: rob Grandpa's Garage (an NPC base, so stealing works in an empty se
 
 ## Numbers
 
-Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:36, floor 2 at 4:06, floor 3 at 7:35, Gold Safe 7:45, first rebirth 12:46, and rebirths 2 to 4 at 27, 42 and 59 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
+Tuned with `node tools/simulate.js`, which reads the Config files and plays hundreds of pretend players. For the median one: first smash 0:36, floor 2 at 4:13, floor 3 at 8:05, Gold Safe 8:07, first rebirth 13:13, and rebirths 2 to 4 at 28, 44 and 62 min. Real players have not confirmed any of it. The simulator ignores players robbing each other.
 
 Safes are paid for on every drop. The longest wait for an upgrade in the first hour is about 2 and a half minutes.
 
@@ -57,7 +57,9 @@ Everyone can sprint from the start: 1.45x speed for 3 seconds, refilled at 0.4 s
 | 2x Luck | Double luck on every safe you drop | Every item can still drop for everyone. Airdrops ignore it. |
 | VIP | Gold pan and base sign, [VIP] in chat, 2x cash while away | Looks, plus something that only counts when not playing |
 
-Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 12:46 without passes, 9:24 with cash, 10:25 with luck, 7:41 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
+The vault (`Config/Vault`) is the cheap way in, after Grow a Garden's Forever Pack: nine boxes opened in order, free then 7 to 99 Robux, for minutes of 2x cash and pan looks. Unlike that one it ends, shows every reward and price up front, and has no timer.
+
+Permanent passes, not timed boosts: one price, nothing to run out, and no pressure to keep buying. Simulated first rebirth: 13:13 without passes, 9:38 with cash, 11:00 with luck, 8:08 with both. Run `node tools/simulate.js --quick --cash 2 --luck 2` after changing one.
 
 ## Not done yet, in suggested order
 

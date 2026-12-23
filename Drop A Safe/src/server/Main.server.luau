@@ -7,7 +7,7 @@ require(script.Parent.World.Map) -- builds the map
 
 -- DataService waits for the save to load. Everything after it only sees players who have their data.
 local ORDER = {
-	"CharacterService", "DataService", "PassService", "CarryService", "SprintService", "StunService", "LootService", "PlotService",
+	"CharacterService", "DataService", "PassService", "ProductService", "VaultService", "PlusService", "CarryService", "SprintService", "StunService", "LootService", "PlotService",
 	"PropService", "SafeService", "TowerService", "UpgradeService", "ZipService", "PanService", "EventService", "LeaderboardService", "DebugService",
 }
 
