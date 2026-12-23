@@ -104,7 +104,7 @@ function GuideController.Start()
 	Layout.Bind(function()
 		local small = Layout.Small
 		local height = if small then 28 else 46
-		-- On phones it sits between the cash and the Upgrades button
+		-- On phones it sits between the cash and the Lucky Minute ticket
 		board.Position, board.Size = UDim2.new(0.5, if small then 16 else 0, 0, if small then 6 else 14), UDim2.fromOffset(0, height)
 		limit.MaxSize = Vector2.new(if small then 330 else 700, height)
 		tape.Size = UDim2.new(0, height / 2, 1, 0)

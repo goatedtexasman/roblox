@@ -52,19 +52,19 @@ function HudController.Start()
 		end
 		event.TextSize, clock.TextSize = if small then 14 else 21, if small then 14 else 21
 		toastHeight, maxToasts = if small then 22 else 32, if small then 3 else 4
-		-- Toasts pile up from the cash plate: downwards on phones and tablets, upwards on desktop
+		-- Toasts pile up from the cash plate, past UPGRADES and SHOP (Shop/SideButtons): downwards on phones and tablets, upwards on desktop
 		stack.VerticalAlignment = if small or Layout.Touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
 		if small then
 			-- Phones: everything along the top, the thumbs keep both bottom corners
 			plate.AnchorPoint, plate.Position = Vector2.zero, UDim2.fromOffset(12, 4)
-			ticket.AnchorPoint, ticket.Position, ticket.Size = Vector2.new(1, 0), UDim2.new(1, -12, 0, 50), UDim2.fromOffset(126, 24)
-			toasts.AnchorPoint, toasts.Position, toasts.Size = Vector2.zero, UDim2.fromOffset(12, 58), UDim2.fromOffset(320, 84)
+			ticket.AnchorPoint, ticket.Position, ticket.Size = Vector2.new(1, 0), UDim2.new(1, -12, 0, 6), UDim2.fromOffset(126, 24)
+			toasts.AnchorPoint, toasts.Position, toasts.Size = Vector2.zero, UDim2.fromOffset(12, 108), UDim2.fromOffset(320, 84)
 			popStart, popRise, popHeight = UDim2.fromOffset(176, 14), -10, 24
 		elseif Layout.Touch then
 			-- Tablets: chat is top left, the thumbstick bottom left
 			plate.AnchorPoint, plate.Position = Vector2.zero, UDim2.new(0, 18, 0.36, 0)
-			ticket.AnchorPoint, ticket.Position, ticket.Size = Vector2.new(1, 0), UDim2.new(1, -16, 0.45, 64), UDim2.fromOffset(190, 36)
-			toasts.AnchorPoint, toasts.Position, toasts.Size = Vector2.zero, UDim2.new(0, 18, 0.36, 90), UDim2.fromOffset(500, 150)
+			ticket.AnchorPoint, ticket.Position, ticket.Size = Vector2.new(1, 0), UDim2.new(1, -16, 0.45, 0), UDim2.fromOffset(190, 36)
+			toasts.AnchorPoint, toasts.Position, toasts.Size = Vector2.zero, UDim2.new(0, 18, 0.36, 156), UDim2.fromOffset(500, 150)
 			popStart, popRise, popHeight = UDim2.new(0, 24, 0.36, -40), -26, 34
 		else
 			plate.AnchorPoint, plate.Position = Vector2.new(0, 1), UDim2.new(0, 18, 1, -18)
