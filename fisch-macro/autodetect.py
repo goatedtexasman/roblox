@@ -153,6 +153,41 @@ def detect_reel_ui(img: np.ndarray, y0: int | None = None,
     if mk is None:
         return None
     tl, tr, my0, my1, boxes = mk
+    return _reel_between(img, tl, tr, my0, my1, boxes, fish_hint, fish_tol, bright_min)
+
+
+# Where the end markers can't be told from the ground (red-brown ground is within a few levels of
+# their brown), detect_reel_at() looks for the reel where it was last found. Without the markers to
+# vouch for it the track must be really dark: red-brown ground passes the usual < 110 test (73% of
+# a row of it, measured), the reel's track is mostly < 40.
+KNOWN_PLACE_DARK = 70
+
+
+def detect_reel_at(img: np.ndarray, markers, fish_hint=DEFAULT_FISH, fish_tol: int = 18,
+                   bright_min: int = 170) -> ReelGeometry | None:
+    """The reel UI at a place it was found before. markers: its marker boxes [lx0, lx1, rx0, rx1,
+    y0, y1] (ReelGeometry.markers, cfg.reel_markers) in img's coordinates. None unless the bar and
+    a dark track are there."""
+    if not markers or len(markers) != 6:
+        return None
+    lx0, lx1, rx0, rx1, my0, my1 = (int(v) for v in markers)
+    H, W = img.shape[:2]
+    tl, tr = lx1 + 1, rx0 - 1
+    if not (0 <= lx0 and tl < tr and rx1 < W and 0 <= my0 <= my1 < H):
+        return None
+    if tr - tl + 1 < 0.15 * W:
+        return None
+    return _reel_between(img, tl, tr, my0, my1, [lx0, lx1, rx0, rx1, my0, my1], fish_hint,
+                         fish_tol, bright_min, known_place=True)
+
+
+def _reel_between(img: np.ndarray, tl: int, tr: int, my0: int, my1: int, boxes,
+                  fish_hint, fish_tol: int, bright_min: int,
+                  known_place: bool = False) -> ReelGeometry | None:
+    """The reel UI on the track between inner x tl..tr, its markers on rows my0..my1.
+    known_place: the markers were not seen (detect_reel_at), so be stricter about the track."""
+    dark_max = KNOWN_PLACE_DARK if known_place else 110
+    H, W = img.shape[:2]
     yc = (my0 + my1) // 2
     tw = tr - tl + 1
 
@@ -180,8 +215,11 @@ def detect_reel_ui(img: np.ndarray, y0: int | None = None,
     outside[s:e + 1] = False
     outside[:edge] = False
     outside[tw - edge:] = False
-    # With Control >= 0.7 the bar fills the whole track, leaving nothing outside it to test.
-    if outside.sum() >= max(3.0, 0.02 * tw) and (row[outside] < 110).mean() < 0.6:
+    # With Control >= 0.7 the bar fills the whole track, leaving nothing outside it to test. At a
+    # known place (no markers seen) some dark track must show: bright ground passes for a bar too.
+    if known_place and outside.sum() < max(3.0, 0.02 * tw):
+        return None
+    if outside.sum() >= max(3.0, 0.02 * tw) and (row[outside] < dark_max).mean() < 0.6:
         return None                                      # not a dark track around the bar
     # Bar colour and height come from the bright columns of the run outside the end zones, so
     # world pixels next to a bar at the end of the track don't count (they matter for tiny bars).

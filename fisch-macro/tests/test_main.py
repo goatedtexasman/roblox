@@ -746,6 +746,43 @@ class TestAutoFindShift(ControlBase):
         self.assertFalse(getattr(m.cfg, "reel_markers", None))
 
 
+class TestAutoFindKnownPlace(ControlBase):
+    """On red-brown ground the brown end markers can't be picked out (every cast there ran out
+    of time); the reel is then looked for where it was found before."""
+    MARKERS = [984, 1009, 2430, 2455, 1197, 1221]       # client coords, 3440x1417 client
+
+    def frame(self, name):
+        import cv2
+        data = np.fromfile(os.path.join(os.path.dirname(__file__), "data", name), np.uint8)
+        crop = cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+        img = np.full((1417, 3440, 3), (95, 44, 47), np.uint8)       # red-brown ground
+        img[1150:1150 + crop.shape[0], 940:940 + crop.shape[1]] = crop
+        return img
+
+    def find(self, name, markers):
+        m = self.make(auto_detect=True)
+        m.client = (0, 0, 3440, 1417)
+        m.cfg.reel_markers = markers
+        frame = self.frame(name)
+        return m, [m.auto_find_reel(frame) for _ in range(3)]
+
+    def test_found_where_it_was_before(self):
+        m, found = self.find("red_ground_reel.png", list(self.MARKERS))
+        self.assertTrue(found[-1])
+        x, y, w, h = m.cfg.reel_region
+        self.assertEqual((x, w, h), (1010, 1420, 14))
+        self.assertLessEqual(abs(y - 1180), 3)
+        self.assertEqual(m.cfg.reel_markers, self.MARKERS)
+
+    def test_not_found_without_the_reel(self):
+        _, found = self.find("red_ground_no_reel.png", list(self.MARKERS))
+        self.assertFalse(any(found))
+
+    def test_not_found_with_no_known_place(self):
+        _, found = self.find("red_ground_reel.png", None)
+        self.assertFalse(any(found))
+
+
 class TestReelLostWithMarkers(ControlBase):
     """No bar for a moment while the track's end markers are on screen must not end the reel
     (the macro would cast again in the middle of it)."""
