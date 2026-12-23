@@ -5,7 +5,7 @@ local LootConfig = require(script.Parent.Loot)
 
 local Reveal = {
 	LandSeconds = 0.6, -- the safe settles in its crater
-	HopSeconds = 0.6, -- one thump for every rarity it climbs
+	Hops = { 0, 0.35, 0.4, 0.55, 0.75, 0.95, 1.4 }, -- one thump for every rarity it climbs, up to that rank: quick at first
 	TeaseSeconds = 0.8, -- rocking and cracking, about to go
 	LaunchRank = 5, -- from Legendary up it shoots into the air and crashes back down
 	LaunchSeconds = 1.5,
@@ -22,7 +22,10 @@ end
 -- Mystery is all of it up to the moment the loot shows
 function Reveal.Times(rarityId)
 	local rank = Reveal.Rank(rarityId)
-	local climb = Reveal.HopSeconds * (rank - 1)
+	local climb = 0
+	for i = 1, rank do
+		climb += Reveal.Hops[i]
+	end
 	local launch = if rank >= Reveal.LaunchRank then Reveal.LaunchSeconds else 0
 	return {
 		Land = Reveal.LandSeconds, Climb = climb, Tease = Reveal.TeaseSeconds, Launch = launch, Flick = Reveal.FlickSeconds,

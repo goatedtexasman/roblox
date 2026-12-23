@@ -7,6 +7,7 @@ local OddsTag = {}
 OddsTag.__index = OddsTag
 local WIDTH, HEIGHT = 9, 1.6 -- studs
 local COUNT = 0.3 -- seconds
+local BIG = 350 -- from these odds up (Legendary) the words stay bigger
 local PUNCH = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local function size(scale)
@@ -43,9 +44,10 @@ function OddsTag:Set(oneIn, color)
 		return
 	end
 	self.Label.TextColor3 = color
-	-- Rarer punches harder: about 1.4 times the size at 1 in 4, 1.9 at 1 in 20,000
-	self.Gui.Size = size(1.3 + 0.14 * math.log10(oneIn))
-	TweenService:Create(self.Gui, PUNCH, { Size = size(1) }):Play()
+	-- Rarer punches harder
+	local rest = if oneIn >= BIG then 1.25 else 1
+	self.Gui.Size = size(rest * (1.3 + 0.07 * math.log10(oneIn)))
+	TweenService:Create(self.Gui, PUNCH, { Size = size(rest) }):Play()
 	task.spawn(function()
 		local start = os.clock()
 		while self.Run == run do

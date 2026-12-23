@@ -29,7 +29,7 @@ local RevealController = require(script.Parent.RevealController)
 
 local CutsceneController = {}
 local player = Players.LocalPlayer
-local HIDE = { "Drop", "Guide", "Shop", "Sprint", "Prompts" } -- screens that make no sense while watching
+local HIDE = { "Hud", "Drop", "Guide", "Shop", "Sprint", "Prompts" } -- screens that make no sense while watching
 local UP = Vector3.new(0, 1, 0)
 local EXPECT_SECONDS = 1.5 -- how long to wait for the server to throw the safe
 local FALL_LIMIT = 8
@@ -215,7 +215,9 @@ local function lootView(dt)
 	local height = math.max(roll.Height, 0)
 	scene.Facing = CFrame.Angles(0, math.rad(7) * dt, 0) * scene.Facing
 	local ground = scene.Info.LootPosition
-	local eye = ground + scene.Facing * (8 + roll.Size * 4.6 + height * 0.3) + UP * (1.6 + roll.Size + height * 0.2)
+	local back = 8 + roll.Size * 4.6 + height * 0.3
+	back += (7 - back) * roll.Close -- the loot is much smaller than the safe
+	local eye = ground + scene.Facing * back + UP * (1.6 + roll.Size * (1 - roll.Close) + height * 0.2)
 	local from = ground + UP * 1.5
 	local hit = workspace:Raycast(from, eye - from, mapOnly)
 	if hit then

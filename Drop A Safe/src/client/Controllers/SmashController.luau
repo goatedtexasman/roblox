@@ -86,7 +86,7 @@ local function onSmashed(info)
 		Burst.Scorch(position, 6 + fall * 9)
 		for _, spot in info.Wrecked or {} do
 			if typeof(spot) == "Vector3" then
-				Chunks.Throw(spot, 8 * detail, Color3.fromHSV(rng:NextNumber(), 0.55, 0.9), Enum.Material.Metal, speed)
+				Chunks.Throw(spot, (if mine and info.RevealAt then 4 else 8) * detail, Color3.fromHSV(rng:NextNumber(), 0.55, 0.9), Enum.Material.Metal, speed)
 				if detail >= 0.5 then
 					Burst.Emit(spot, { { Burst.Dust(0.7, Color3.fromRGB(120, 118, 125)), 10 * detail } })
 				end

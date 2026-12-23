@@ -10,6 +10,7 @@
 	  roll.Focus     what a camera should look at
 	  roll.Size      how big the safe is now, 1 = normal
 	  roll.Height    how far it has shot up, in studs
+	  roll.Close     0 while the safe is whole, 1 once only the loot is left
 	  roll:Cancel()  stop and clear everything up
 	OnEvent(event, rarity): "Step" for each rarity, "Launch", "Open" when it bursts, "Done" at the end.
 	The light rays stay behind the loot for the Hold time after that.
@@ -149,6 +150,9 @@ function LootRoll:_update(dt)
 			self.Actor:Glow(if self.Rank >= Reveal.RainbowRank then LootRoll.Rainbow() else self.Color, 0.6)
 			self.Carrier.Position = self.Actor.Position
 		end
+		if self.Act == "Climb" then
+			self.Actor:Rock(0.06 * self.Rung) -- every rarity makes it harder to keep shut
+		end
 		self.Actor:Update(dt)
 		if not self.OpenedAt then
 			self.Focus, self.Size = self.Actor.Position, self.Actor.Size
@@ -157,7 +161,7 @@ function LootRoll:_update(dt)
 	if self.OpenedAt then
 		local near = 1 - math.exp(-12 * dt)
 		self.Focus = self.Focus:Lerp(self.Rest, near)
-		self.Size += (0.3 - self.Size) * near -- the loot is smaller, so the camera comes in
+		self.Close += (1 - self.Close) * near
 	end
 	if self.Card then
 		self.Card:PivotTo(CFrame.new(self.Rest) * CFrame.Angles(0, now * 6, 0))
@@ -172,6 +176,7 @@ function LootRoll:_update(dt)
 			strength += 0.4 * math.exp(-4 * (now - self.OpenedAt))
 		end
 		if self.Act == "Hold" then
+			strength = math.min(strength, 0.5) -- behind the loot, not over it
 			strength *= math.clamp((self.HoldEnds - now) / 0.4, 0, 1)
 		end
 		self.Rays:Place(self.Focus, camera.CFrame.Position, 9 + self.Rung * 0.9, self.Color:Lerp(WHITE, 0.45), math.min(strength, 1))
@@ -212,7 +217,7 @@ function LootRoll:_run(ends, pace, times)
 	for rank = 2, self.Rank do
 		self.Rung = rank
 		self:_climb(rank)
-		if not act(Reveal.HopSeconds) then
+		if not act(Reveal.Hops[rank]) then
 			return
 		end
 	end
@@ -274,7 +279,7 @@ function LootRoll.Play(spec)
 	local actor = SafeActor.New(spec.Tier, ground, facing, folder)
 	local self = setmetatable({
 		Item = item, Rarity = LootConfig.RarityById[item.Rarity], Rank = rank, OnEvent = spec.OnEvent or function() end,
-		Ground = ground, Rest = spec.Position + Vector3.new(0, 0.8, 0), Focus = actor.Position, Size = 1, Height = 0,
+		Ground = ground, Rest = spec.Position + Vector3.new(0, 0.8, 0), Focus = actor.Position, Size = 1, Height = 0, Close = 0,
 		Folder = folder, Actor = actor, Rays = Rays.New(folder), Tag = OddsTag.New(folder), Cards = deck(),
 		Color = LootConfig.Rarities[1].Color, Rung = 1, Act = "Climb", Gone = false,
 	}, LootRoll)

@@ -42,7 +42,7 @@ local function sparkle(model)
 	emitter.Parent = model.PrimaryPart
 	if rank >= Reveal.RainbowRank then
 		local glow = Instance.new("Highlight")
-		glow.FillTransparency = 0.75
+		glow.FillTransparency = 0.9
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
 		glow.Parent = model
 		tracked[model].Rainbow = glow
