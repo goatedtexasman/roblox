@@ -13,7 +13,7 @@ local Passes = {
 	Order = { "Cash", "Luck", "Vip" },
 	Cash = { Id = 2132437103, Price = 199, Name = "2x Cash", Line = "Everything pays double", Multiplier = 2 },
 	Luck = { Id = 3750527694, Kept = "Kept_Luck", Price = 249, Name = "2x Luck", Line = "Every safe you drop", Multiplier = 2, ChangesOdds = true },
-	Vip = { Id = 2132485551, Price = 299, Name = "VIP", Line = "Gold pan and sign, chat tag, 2x cash while offline", AwayMultiplier = 2 },
+	Vip = { Id = 2132485551, Price = 299, Name = "VIP", Line = "Gold pan, sign and tag, 2x offline cash", AwayMultiplier = 2 },
 }
 
 if require(script.Parent.Parent.Util.TestMode) then -- a test must never open Roblox's real purchase window

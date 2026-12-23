@@ -138,14 +138,14 @@ function VaultPage.New(parent)
 			if box.Pan then
 				Showcase.Set(entry.View, panModel(box.Pan, if small then 35 else 64), 0.4)
 			end
-			local titleHeight, lineHeight, buttonHeight = if small then 17 else 28, if small then 12 else 18, if small then 21 else 32
+			local titleHeight, lineHeight, buttonHeight = if small then 16 else 28, if small then 11 else 18, if small then 18 else 32
 			local x, width = 0.5, UDim2.new(1, -28, 0, buttonHeight)
 			-- Phones have wide, short boxes: the picture goes on the left
 			if small then
 				x, width = 0.69, UDim2.new(0.62, -16, 0, buttonHeight)
 				entry.View.Position, entry.View.Size = UDim2.fromOffset(12, 14), UDim2.new(0.38, -12, 1, -22)
-				entry.Title.Position, entry.Title.Size = UDim2.new(0.38, 0, 0, 10), UDim2.new(0.62, -8, 0, titleHeight)
-				entry.Line.Position, entry.Line.Size = UDim2.new(0.38, 0, 0, 10 + titleHeight), UDim2.new(0.62, -8, 0, lineHeight)
+				entry.Title.Position, entry.Title.Size = UDim2.new(0.38, 0, 0, 5), UDim2.new(0.62, -8, 0, titleHeight)
+				entry.Line.Position, entry.Line.Size = UDim2.new(0.38, 0, 0, 5 + titleHeight), UDim2.new(0.62, -8, 0, lineHeight)
 			else
 				local words = titleHeight + lineHeight + buttonHeight + 20
 				entry.View.Position, entry.View.Size = UDim2.fromOffset(16, 12), UDim2.new(1, -32, 1, -words - 12)
@@ -156,9 +156,9 @@ function VaultPage.New(parent)
 				entry.Glow.Position = entry.View.Position + UDim2.new(entry.View.Size.X.Scale / 2, entry.View.Size.X.Offset / 2, entry.View.Size.Y.Scale / 2, entry.View.Size.Y.Offset / 2)
 				entry.Glow.Size = entry.View.Size
 			end
-			entry.Button.Position, entry.Button.Size = UDim2.new(x, 0, 1, if small then -9 else -13), width
+			entry.Button.Position, entry.Button.Size = UDim2.new(x, 0, 1, if small then -5 else -13), width
 			entry.Price.Position, entry.Price.Size = entry.Button.Position, width
-			entry.Lock.Position = UDim2.new(x, if small then -26 else -36, 1, (if small then -9 else -13) - buttonHeight / 2)
+			entry.Lock.Position = UDim2.new(x, if small then -26 else -36, 1, (if small then -5 else -13) - buttonHeight / 2)
 			entry.Number.Position, entry.Number.Size = UDim2.fromOffset(if small then 11 else 16, if small then 7 else 9), UDim2.fromOffset(24, 24)
 			entry.Number.TextSize = if small then 14 else 24
 			entry.Title.TextSize, entry.Line.TextSize = if small then 15 else 27, if small then 10 else 15

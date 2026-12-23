@@ -56,7 +56,7 @@ function PassPage.New(parent, board)
 			local words = titleHeight + lineHeight + buyHeight + (if small then 16 else 26)
 			card.Picture.Position, card.Picture.Size = UDim2.fromOffset(6, 6), UDim2.new(1, -12, 1, -words - 6)
 			card.Title.Position, card.Title.Size, card.Title.TextSize = UDim2.new(0, 0, 1, -words), UDim2.new(1, 0, 0, titleHeight), if small then 23 else 40
-			card.Line.Position, card.Line.Size, card.Line.TextSize = UDim2.new(0, 8, 1, titleHeight - words), UDim2.new(1, -16, 0, lineHeight), if small then 12 else 17
+			card.Line.Position, card.Line.Size, card.Line.TextSize = UDim2.new(0, 8, 1, titleHeight - words), UDim2.new(1, -16, 0, lineHeight), if small then 11 else 17
 			card.Buy.Size, card.Buy.TextSize = UDim2.new(1, -20, 0, buyHeight), if small then 21 else 32
 		end
 	end

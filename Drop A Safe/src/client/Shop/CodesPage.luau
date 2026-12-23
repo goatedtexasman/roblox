@@ -89,14 +89,14 @@ function CodesPage.New(parent)
 		local bulb, left = if small then 11 else 20, friends.Title.Position.X.Offset + friends.Title.TextBounds.X
 		for i, light in lights do
 			light.Size = UDim2.fromOffset(bulb, bulb)
-			light.Position = UDim2.fromOffset(left + (if small then 9 else 16) + (i - 1) * (bulb + (if small then 5 else 9)), if small then 11 else 20)
+			light.Position = UDim2.fromOffset(left + (if small then 9 else 16) + (i - 1) * (bulb + (if small then 5 else 9)), if small then 8 else 20)
 		end
 	end
 	friends.Title:GetPropertyChangedSignal("TextBounds"):Connect(placeLights)
 
 	-- Heights: the safe gets whatever the strips leave
 	local function place()
-		local tall = if small then 58 else 104
+		local tall = if small then 50 else 104
 		local used = 0
 		for _, row in { friends, updates } do
 			if row.Frame.Visible then
@@ -105,19 +105,19 @@ function CodesPage.New(parent)
 			local wide = if small then 96 else 170
 			row.Frame.Size = UDim2.new(1, -2, 0, tall)
 			row.Button.Size, row.Button.Position, row.Button.TextSize = UDim2.fromOffset(wide, if small then 36 else 56), UDim2.new(1, -10, 0.5, 0), if small then 19 else 32
-			row.Title.Position, row.Title.Size, row.Title.TextSize = UDim2.fromOffset(12, if small then 5 else 10), UDim2.new(1, -wide - 34, 0, if small then 24 else 40), if small then 21 else 36
-			row.Line.Position, row.Line.Size, row.Line.TextSize = UDim2.fromOffset(12, if small then 30 else 54), UDim2.new(1, -wide - 34, 0, if small then 26 else 44), if small then 11 else 18
+			row.Title.Position, row.Title.Size, row.Title.TextSize = UDim2.fromOffset(12, if small then 2 else 10), UDim2.new(1, -wide - 34, 0, if small then 24 else 40), if small then 21 else 36
+			row.Line.Position, row.Line.Size, row.Line.TextSize = UDim2.fromOffset(12, if small then 25 else 54), UDim2.new(1, -wide - 34, 0, if small then 24 else 44), if small then 11 else 18
 		end
 		placeLights()
 		safe.Size = UDim2.new(1, -2, 1, -used)
-		local side, left = if small then 64 else 150, if small then 92 else 206
+		local side, left = if small then 54 else 150, if small then 92 else 206
 		dial.Position, dial.Size = UDim2.new(0, if small then 16 else 30, 0.5, 0), UDim2.fromOffset(side, side)
 		local button = if small then 84 else 150
 		local height = if small then 38 else 68
 		-- Box and answer sit around the middle, side by side with the dial
-		box.Position, box.Size, box.TextSize = UDim2.new(0, left, 0.5, if small then 14 else 20), UDim2.new(1, -left - button - (if small then 24 else 42), 0, height), if small then 20 else 36
-		enter.Position, enter.Size, enter.TextSize = UDim2.new(1, if small then -14 else -28, 0.5, if small then 14 else 20), UDim2.fromOffset(button, height), if small then 22 else 38
-		answer.Position, answer.Size, answer.TextSize = UDim2.new(0, left, 0.5, if small then 18 else 30), UDim2.new(1, -left - 20, 0, if small then 18 else 30), if small then 14 else 24
+		box.Position, box.Size, box.TextSize = UDim2.new(0, left, 0.5, if small then 9 else 20), UDim2.new(1, -left - button - (if small then 24 else 42), 0, height), if small then 20 else 36
+		enter.Position, enter.Size, enter.TextSize = UDim2.new(1, if small then -14 else -28, 0.5, if small then 9 else 20), UDim2.fromOffset(button, height), if small then 22 else 38
+		answer.Position, answer.Size, answer.TextSize = UDim2.new(0, left, 0.5, if small then 11 else 30), UDim2.new(1, -left - 20, 0, if small then 18 else 30), if small then 14 else 24
 	end
 
 	function page.Layout(isSmall)

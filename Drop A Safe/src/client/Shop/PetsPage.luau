@@ -37,7 +37,7 @@ function PetsPage.New(parent)
 		local title = Theme.Text({ Name = "Title", Parent = words, LayoutOrder = 1, FontFace = Theme.Font, Text = string.upper(pet.Name), TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromScale(1, 0) })
 		local big = Theme.Text({ Name = "Big", Parent = words, LayoutOrder = 2, FontFace = Theme.Font, Text = pet.Big, TextColor3 = Theme.Gold, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromScale(1, 0) })
 		local line = Theme.Text({ Name = "Line", Parent = words, LayoutOrder = 3, Text = pet.Line, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromScale(1, 0) })
-		local buy = Theme.Button({ Name = "Buy", Parent = card, Text = "BUY", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8) })
+		local buy = Theme.Button({ Name = "Buy", Parent = card, Text = "BUY" })
 		buy.Activated:Connect(function()
 			if state(id) == "ForSale" then
 				Remotes.BuyPet:FireServer(id)
@@ -69,10 +69,18 @@ function PetsPage.New(parent)
 		rule.Size, rule.TextSize = UDim2.new(1, 0, 0, ruleHeight), if small then 13 else 20
 		local buyHeight = if small then 30 else 50
 		for _, card in cards do
-			card.Picture.Position, card.Picture.Size = UDim2.fromOffset(4, 4), UDim2.new(0.5, 0, 1, -8)
-			card.Words.Position, card.Words.Size = UDim2.new(0.5, 8, 0, if small then 4 else 14), UDim2.new(0.5, -14, 1, -buyHeight - 14)
-			card.Title.TextSize, card.Big.TextSize, card.Line.TextSize = if small then 18 else 32, if small then 18 else 32, if small then 12 else 18
-			card.Buy.Size, card.Buy.TextSize = UDim2.new(0.5, -16, 0, buyHeight), if small then 18 else 30
+			card.Title.TextSize, card.Big.TextSize, card.Line.TextSize = if small then 17 else 32, if small then 17 else 32, if small then 11 else 18
+			card.Buy.TextSize = if small then 16 else 30
+			if small then
+				-- The button goes under the pet, so the words keep the whole height
+				card.Picture.Position, card.Picture.Size = UDim2.fromOffset(4, 2), UDim2.new(0, 80, 1, -buyHeight - 6)
+				card.Buy.AnchorPoint, card.Buy.Position, card.Buy.Size = Vector2.new(0, 1), UDim2.new(0, 4, 1, -4), UDim2.fromOffset(80, buyHeight)
+				card.Words.Position, card.Words.Size = UDim2.fromOffset(92, 4), UDim2.new(1, -96, 1, -8)
+			else
+				card.Picture.Position, card.Picture.Size = UDim2.fromOffset(4, 4), UDim2.new(0.5, 0, 1, -8)
+				card.Buy.AnchorPoint, card.Buy.Position, card.Buy.Size = Vector2.new(1, 1), UDim2.new(1, -8, 1, -8), UDim2.new(0.5, -16, 0, buyHeight)
+				card.Words.Position, card.Words.Size = UDim2.new(0.5, 8, 0, 14), UDim2.new(0.5, -14, 1, -buyHeight - 14)
+			end
 		end
 	end
 
