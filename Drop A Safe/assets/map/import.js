@@ -33,6 +33,8 @@ async function call(name, args = {}) {
   return text;
 }
 const luau = (code) => call("execute_luau", { datamodel_type: "Edit", code });
+// Set MODELS to upload from another copy of the folder, such as the one Studio is allowed to read
+const MODELS = process.env.MODELS || path.join(__dirname, "models");
 const RECORD = path.join(__dirname, "roblox.json");
 
 async function upload() {
@@ -43,7 +45,7 @@ async function upload() {
   const made = await call("open_cloud_invoke", {
     method: "POST", endpoint: "/assets/v1/assets", scopes,
     body: JSON.stringify({ request: { assetType: "Model", displayName: "Drop A Safe map", description: "Models for Drop A Safe", creationContext: { creator: { userId: user[1] } } } }),
-    files: [{ name: "fileContent", path: path.join(__dirname, "models", "AllMap.glb") }],
+    files: [{ name: "fileContent", path: path.join(MODELS, "AllMap.glb") }],
   });
   console.log(made);
   const op = made.match(/operations\/([\w-]+)/);
