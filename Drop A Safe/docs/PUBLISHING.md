@@ -1,0 +1,72 @@
+# Publishing Drop A Safe
+
+Checked against Roblox's own pages on 2026-12-22. The rules changed several times in 2026, so if Creator Hub shows a different number, trust Creator Hub. Account checks, payments, the questionnaire and pressing Publish are the owner's to do.
+
+## The short version
+
+Going public is two steps. **16+ is free** and quick. **All ages** also needs ID or a face check, 2-step verification, a subscription or a 1,000 Robux refundable fee, and 100 plays by "highly engaged" 16+ players within 60 days. Source: [Kids and Select](https://create.roblox.com/docs/production/publishing/kids-and-select).
+
+## Checklist
+
+Everything starts at [Creator Hub > Creations](https://create.roblox.com/dashboard/creations): click the game.
+
+**Before going public**
+1. Test with 2 or more players, and check that saving works in the published place. Neither has been done yet (see [DESIGN.md](DESIGN.md)).
+2. Set max players to 6: Configurations > Places > start place. The map has 6 player bases.
+3. Upload the icon and thumbnails: Configurations > Places > start place > Icon, then Thumbnails. The files are in `assets/store/final`: `icon_b.png` is the icon (`icon_c.png` is a spare), then the four thumbnails in number order.
+4. Paste the description below into Publish settings > Game details, and pick the genre there. Genre can only change every 30 days.
+
+**Public for 16+** (free)
+
+5. Do the [age check](https://about.roblox.com/age-estimation). The account must be at least 2 days old.
+6. In Studio, File > Publish. Answer the one question about age-restricted content.
+
+**All ages**
+
+7. Verify: ID if you are 18 or older, face check if you are younger. See what is missing on [publishing permissions](https://create.roblox.com/settings/eligibility/publishing-permissions).
+8. Turn on [2-step verification](https://en.help.roblox.com/hc/en-us/articles/212459863).
+9. Fill in the whole questionnaire: Publish settings > Content ratings. Minimal or Mild reaches ages 5 and up, Moderate reaches 9 and up.
+10. Either have Roblox Plus or Premium for 2 months in a row, or pay the [1,000 Robux fee](https://create.roblox.com/docs/production/publishing/publish-games-and-places#optional-fees) under Audience > Reach. Roblox's pages disagree on how the refund works (after 90 days, or after keeping 25 engaged players for 60 days). It is lost if the game is taken down for breaking the rules.
+11. Get 100 plays by highly engaged 16+ players within 60 days. They must be age-checked, spend time in this game and have bought something on Roblox lately, so quick visits and new accounts don't count. Progress is under Publish settings > Manage Audience. (There is a 50,000 Robux way to skip the wait. Not worth it for a new game.)
+
+## Facts for the questionnaire
+
+These describe the game as it is now. The owner picks the answers; retake it if a change alters one.
+
+- Violence: a Frying Pan knocks players over for 2 seconds, and a falling safe flattens whoever is under it for a moment. Cartoon style, against other players, happens often. No blood, injuries, death or real weapons. Roblox counts slapping as direct violence.
+- Stealing: players take silly loot from each other's bases. Cartoonish, no real crime shown.
+- Random loot: each smashed safe rolls an item. Safes cost cash earned in the game.
+- Gambling: no slots, cards, dice or betting.
+- Spending: nothing costs Robux. Selling cash, luck or rerolls for Robux later means showing the odds ([paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items)) and retaking the questionnaire.
+- Chat: only Roblox's own chat.
+- One item is a toilet and another is Grandpa's false teeth, in case it asks about crude humor.
+
+## Name
+
+"Drop A Safe". A Roblox search on 2026-12-22 found no game with exactly this name in the first 40 results. Close ones: Pull a Safe, Smash Safes For Treasure, Crack A Safe!, Steal A Safe. The closest game loop was Drop An Egg To The Core.
+
+## Description
+
+Under Roblox's 1,000 characters. The first line matters most, since it is what people see before opening the rest.
+
+> Haul a safe up the tower, shove it off the edge, and grab whatever falls out before somebody else does.
+>
+> Higher drops are luckier. You might get a lost sock. You might get a solid gold toilet.
+>
+> - Drop safes from 7 floors, up to 600 studs
+> - Find 30 kinds of loot, from Common to Secret
+> - Put it on show in your base and earn cash every second, even while you're away
+> - Rob your neighbours, then lock your own base
+> - Buy better safes: Steel, Gold, Diamond, Lava, Void
+> - Look out below. Seriously.
+>
+> Plays on computer, phone, tablet and controller. Your progress saves.
+
+Test real phones before keeping the last line. Don't add other games' names or lists of keywords: Roblox forbids it.
+
+## Pictures: the rules
+
+- Icon: square, 512 x 512 or larger, checked at 150 x 150 ([source](https://create.roblox.com/docs/production/publishing/experience-icons)).
+- Thumbnails: 1920 x 1080, under 3 MB, up to 10. With 2 to 5 active, Roblox shows each player the one most likely to interest them ([source](https://create.roblox.com/docs/production/publishing/thumbnails)). At least one is needed to be recommended on the home page.
+- Not allowed: violent contact, gambling, anything that is not in the game. Keep important things off the bottom edge.
+- Roblox reviews every picture before it shows. No official rule about AI-made pictures was found.
