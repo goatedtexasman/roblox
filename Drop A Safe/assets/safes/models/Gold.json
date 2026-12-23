@@ -1,0 +1,18 @@
+{
+ "id": "Gold",
+ "size": [
+  5.6,
+  6.27,
+  6.19
+ ],
+ "meshes": [
+  {
+   "name": "Gold",
+   "kind": "body",
+   "color": null,
+   "triangles": 2989
+  }
+ ],
+ "triangles": 2989,
+ "problems": []
+}

@@ -1,0 +1,30 @@
+{
+ "id": "Void",
+ "size": [
+  5.7,
+  6.17,
+  6.36
+ ],
+ "meshes": [
+  {
+   "name": "Void",
+   "kind": "body",
+   "color": null,
+   "triangles": 1872
+  },
+  {
+   "name": "Void_glow_cyan",
+   "kind": "glow",
+   "color": "43DDF5",
+   "triangles": 452
+  },
+  {
+   "name": "Void_glow_magenta",
+   "kind": "glow",
+   "color": "F03CC8",
+   "triangles": 624
+  }
+ ],
+ "triangles": 2948,
+ "problems": []
+}

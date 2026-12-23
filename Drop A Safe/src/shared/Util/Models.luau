@@ -39,6 +39,27 @@ function Models.Safe(tier)
 	body.Name = "Root"
 	body.Parent = model
 	model.PrimaryPart = body
+	-- Blender model if it has been imported: ReplicatedStorage.SafeModels.<Id>, a Model of
+	-- MeshParts whose pivot is the middle of body, which stays as the invisible collision box
+	local imported = game:GetService("ReplicatedStorage"):FindFirstChild("SafeModels")
+	local template = imported and imported:FindFirstChild(tier.Id)
+	if template and template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart", true) then
+		body.Transparency = 1
+		local origin = template:GetPivot()
+		for _, source in template:GetDescendants() do
+			if source:IsA("BasePart") then
+				local p = source:Clone()
+				p.Anchored, p.Massless = false, true
+				p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+				p.CFrame = body.CFrame * origin:ToObjectSpace(source.CFrame)
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1 = body, p
+				weld.Parent = p
+				p.Parent = model
+			end
+		end
+		return model
+	end
 	attach(model, body, part("Block", Vector3.new(4, 4, 0.4), tier.Trim, Enum.Material.Metal), Vector3.new(0, 0, -2.6))
 	attach(model, body, part("Ball", Vector3.new(1.4, 1.4, 1.4), Color3.fromRGB(240, 240, 240), Enum.Material.Metal), Vector3.new(0.6, 0, -2.8))
 	attach(model, body, part("Block", Vector3.new(0.4, 2, 0.5), Color3.fromRGB(240, 240, 240), Enum.Material.Metal), Vector3.new(-1.2, 0, -3))
