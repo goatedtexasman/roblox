@@ -45,8 +45,8 @@ Sounds.List = {
 
 	-- Opening a safe: one tick per rarity passed, then the sound of the real one
 	Tick = { Id = "rbxasset://sounds/volume_slider.ogg", Volume = 0.12 },
-	Dial = { Id = "rbxasset://sounds/volume_slider.ogg", Volume = 0.5 }, -- one notch of the safe's dial
-	DialStop = { Id = "rbxasset://sounds/volume_slider.ogg", Volume = 0.8, Speed = 0.55 }, -- the dial catching
+	Dial = { Id = 9119730203, Volume = 0.3, Start = 0.12, Length = 0.1 }, -- one notch of the safe's dial
+	DialStop = { Id = 9114881547, Volume = 0.45, Start = 0.33, Length = 0.3 }, -- the dial catching
 	Common = { Id = 9117848338, Volume = 0.1 },
 	Uncommon = { Id = 9126073318, Volume = 0.45 },
 	Rare = { Id = 9116395085, Volume = 2.5, Start = 0.15, Length = 1.8 },
