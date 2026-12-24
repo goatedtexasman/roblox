@@ -26,7 +26,7 @@ local panel
 
 -- In order: name, file, and the button that shows it. A tab whose file does not exist is left out.
 local TABS = {
-	{ "UPGRADES", "UpgradesPage", "Upgrades" },
+	{ "UPGRADES", "UpgradesPage", "Upgrades" }, { "REBIRTH", "PerksPage", "Upgrades" },
 	{ "PASSES", "PassPage", "Shop" }, { "VAULT", "VaultPage", "Shop" }, { "PETS", "PetsPage", "Shop" }, { "CODES", "CodesPage", "Shop" },
 }
 

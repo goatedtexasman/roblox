@@ -178,7 +178,7 @@ function OddsPage.New(parent, onBack)
 		local cash = player:GetAttribute("Cash") or 0
 		safe = 1
 		for i, tier in Safes do
-			if cash >= tier.Cost or tier.Id == player:GetAttribute("CarryId") then
+			if (cash >= tier.Cost and (player:GetAttribute("Rebirths") or 0) >= (tier.Rebirths or 0)) or tier.Id == player:GetAttribute("CarryId") then
 				safe = i
 			end
 		end

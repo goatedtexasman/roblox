@@ -7,6 +7,7 @@ local Config = script.Parent.Parent.Config
 local Game = require(Config.Game)
 local Upgrades = require(Config.Upgrades)
 local Passes = require(script.Parent.Passes)
+local Perks = require(script.Parent.Perks)
 local Pets = require(script.Parent.Pets)
 local Plus = require(script.Parent.Plus)
 
@@ -18,7 +19,7 @@ end
 
 function Stats.IncomeMultiplier(player)
 	local rebirths = 1 + (player:GetAttribute("Rebirths") or 0) * Upgrades.Rebirth.IncomeBonus
-	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each) * Passes.Multiplier(player, "Cash") * Plus.IncomeMultiplier(player)
+	return rebirths * (1 + level(player, "Payday") * Upgrades.Payday.Each) * (1 + Perks.Bonus(player, "PerkMoney")) * Passes.Multiplier(player, "Cash") * Plus.IncomeMultiplier(player)
 end
 
 -- Cash per second from loot that earns this much before any boost. A pet adds its share last
@@ -31,7 +32,7 @@ end
 -- options.NoPass leaves out the 2x Luck pass, for the page that compares the odds with and without.
 function Stats.SafeLuck(player, luck, options)
 	local pass = if options and options.NoPass then 1 else Passes.Multiplier(player, "Luck")
-	return luck * (1 + level(player, "Luck") * Upgrades.Luck.Each) * pass
+	return luck * (1 + level(player, "Luck") * Upgrades.Luck.Each) * (1 + Perks.Bonus(player, "PerkLuck")) * pass
 end
 
 -- 0 to 1: how far hauling speed is from SafeSpeedMin to SafeSpeedMax
@@ -64,7 +65,8 @@ function Stats.Speed(player)
 	if player:GetAttribute("Sprinting") then
 		factor *= Game.SprintSpeed
 	end
-	return math.min(Game.WalkSpeed * factor * (1 + level(player, "Shoes") * Upgrades.Shoes.Each), Game.TopSpeed)
+	factor *= (1 + level(player, "Shoes") * Upgrades.Shoes.Each) * (1 + Perks.Bonus(player, "PerkSpeed"))
+	return math.min(Game.WalkSpeed * factor, Game.TopSpeed)
 end
 
 --[[

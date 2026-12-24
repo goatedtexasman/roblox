@@ -35,7 +35,7 @@ function RebirthSign.New(parent, board)
 		button.Text = if confirming then "YES, REBIRTH" else "REBIRTH " .. Format.Cash(price())
 		button.BackgroundColor3 = if not can then Theme.Off elseif confirming then Theme.Red else Theme.Gold
 		button.TextColor3 = if can then Theme.Ink else Theme.Muted
-		line.Text = if confirming then "You lose everything but abilities. Sure?" else string.format("+%d%% income forever\nYou keep abilities", BONUS)
+		line.Text = if confirming then "You lose everything but abilities. Sure?" else string.format("+%d%% income forever\n+1 rebirth point", BONUS)
 		line.TextColor3 = if confirming then Theme.Red else Theme.Muted
 	end
 

@@ -12,7 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "DropSafe", "BuyUpgrade", "Rebirth", "BuyPass", "OpenVault", "ChoosePan", "GetPlus", "ClaimPlus", "Sprint", "UseAbility", "BuyPet", "ChoosePet", "RedeemCode", "Toast", "Smashed", "Bonked", "Sound" }
+local NAMES = { "DropSafe", "BuyUpgrade", "BuyPerk", "Rebirth", "BuyPass", "OpenVault", "ChoosePan", "GetPlus", "ClaimPlus", "Sprint", "UseAbility", "BuyPet", "ChoosePet", "RedeemCode", "Toast", "Smashed", "Bonked", "Sound" }
 local Remotes = {}
 
 local folder
