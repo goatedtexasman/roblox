@@ -555,7 +555,9 @@ class TestCycleStates(ControlBase):
     def test_states_in_order(self):
         m, seen = self.make_recording(bite=True)
         m.cycle()
-        self.assertEqual(seen, ["casting", "shaking", "reeling", "sleep:cooldown"])
+        # The cooldown is many short sleeps: it watches for a reel that is still there.
+        self.assertEqual(list(dict.fromkeys(seen)),
+                         ["casting", "shaking", "reeling", "sleep:cooldown"])
 
     def test_no_bite_never_reels(self):
         m, seen = self.make_recording(bite=False)
@@ -838,6 +840,69 @@ def autodetect_usual_geometry():
     import autodetect
     return autodetect.ReelGeometry([10, 20, 300, 6], [241, 241, 241], [67, 75, 91], (9, 310),
                                    (15, 30), True, [], [5, 8, 311, 314, 18, 28])
+
+
+class TestReelAfterTheReel(ControlBase):
+    """2026-12-24: a "FROZEN!" effect ended the reel for the macro while it went on, and a catch
+    started a second reel by itself; both were cast over and lost."""
+
+    def run_cycle(self, shows_after, delay=1.2):
+        """shows_after: per reel, seconds after it until a reel is on screen again (None: never)."""
+        m = self.make(auto_detect=True, post_catch_delay_s=delay)
+        m.check = lambda: None
+        self.reels, self.casts, ended = 0, 0, [0.0]
+
+        def reel():
+            m.stats["reels"] += 1
+            self.reels += 1
+            ended[0] = time.perf_counter()
+
+        def known():
+            after = shows_after[self.reels - 1] if self.reels <= len(shows_after) else None
+            return after is not None and time.perf_counter() - ended[0] >= after
+
+        def cast():
+            self.casts += 1
+        m.reel, m.reel_at_known_place, m.cast = reel, known, cast
+        m.already_shaking, m.shake = (lambda: False), (lambda: True)
+        m.cycle()
+        return m
+
+    def test_usual_catch_casts_once_and_reels_once(self):
+        m = self.run_cycle([None], delay=0.3)
+        self.assertEqual((self.casts, self.reels, m.stats["reels"]), (1, 1, 1))
+
+    def test_hidden_for_a_moment_is_the_same_reel(self):
+        m = self.run_cycle([0.1])
+        self.assertEqual((self.casts, self.reels, m.stats["reels"]), (1, 2, 1))
+
+    def test_second_reel_by_itself_is_reeled_without_casting(self):
+        m = self.run_cycle([0.8])
+        self.assertEqual((self.casts, self.reels, m.stats["reels"]), (1, 2, 2))
+
+    def test_one_look_is_not_enough(self):
+        m = self.make(auto_detect=True, post_catch_delay_s=0.4)
+        m.check = lambda: None
+        looks = iter([True, True, False] * 100)
+        m.reel_at_known_place = lambda: next(looks)
+        self.assertIsNone(m.cooldown())
+
+    def test_known_place_on_real_screens(self):
+        import cv2
+        # One macro throughout: it learns the markers while they are brown (the first screen)
+        # and then knows them after the rod has turned them green (the second).
+        m = self.make(auto_detect=True, reel_region=[1010, 1201, 1420, 14],
+                      reel_markers=[984, 1009, 2430, 2455, 1217, 1242])
+        m.client = (0, 0, 3440, 1440)
+        for name, want in (("second_reel", True), ("reel_dim_after_freeze", True),
+                           ("after_catch", False)):
+            data = np.fromfile(os.path.join(os.path.dirname(__file__), "data", name + ".png"),
+                               np.uint8)
+            crop = cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+            full = np.zeros((1440, 3440, 3), np.uint8)
+            full[1160:1300, 940:2500] = cv2.resize(crop, (1560, 140))
+            m.grabber.grab = lambda r: full[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]
+            self.assertEqual(m.reel_at_known_place(), want, name)
 
 
 class TestReelLostWithMarkers(ControlBase):

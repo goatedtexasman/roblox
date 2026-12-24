@@ -219,6 +219,41 @@ def bar_mask(img: np.ndarray, cfg: Config, img16: np.ndarray | None = None,
     return mask
 
 
+# While the fish is outside it the bar turns into a dim see-through block whose colour depends on
+# the rod and changes during the reel (Luminescent Oath, measured: 77,50,45 -> 76,39,38; olive
+# too), over a nearly black track (~10).
+DIM_BAR_CONTRAST = 25        # brightest channel, above the empty track's
+DIM_BAR_SAME = 14            # columns this close to the block's own colour belong to it
+DIM_BAR_MIN_FRAC = 0.03
+
+
+def _find_dim_bar(img: np.ndarray, cfg: Config, fish_run: tuple[int, int] | None
+                  ) -> tuple[float | None, float | None]:
+    """The dimmed bar, whatever its colour: the widest flat block clearly lighter than the track.
+    Only for a strip whose end markers are on screen: without the UI, ground looks like this."""
+    w = img.shape[1]
+    col = np.median(img, axis=0)                     # typical colour of each column
+    top = col.max(axis=1)
+    base = float(np.percentile(top, 20))             # the empty track
+    if base > 60:
+        return None, None                            # no dark track to stand out from
+    edge = max(2, int(round(FISH_END_ZONE_FRAC * w)))
+    lit = (top >= base + DIM_BAR_CONTRAST) & (top < int(cfg.bar_min_bright))
+    lit[:edge] = lit[w - edge:] = False              # the world shows through at the ends
+    if fish_run is not None:
+        lit[max(0, fish_run[0] - 2):fish_run[1] + 3] = False
+    if np.count_nonzero(lit) < DIM_BAR_MIN_FRAC * w:
+        return None, None
+    main = np.median(col[lit], axis=0)
+    same = lit & (np.abs(col - main).max(axis=1) <= DIM_BAR_SAME)
+    left, right = _find_bar(same, w, fish_run)
+    if left is None or right - left + 1 < DIM_BAR_MIN_FRAC * w:
+        return None, None
+    if same[int(left):int(right) + 1].mean() < 0.7:
+        return None, None
+    return left, right
+
+
 def analyze_reel(img: np.ndarray, cfg: Config,
                  ui_present: bool | None = None) -> ReelState | None:
     """Detect fish and player bar in a reel_region capture. None if neither is visible.
@@ -257,6 +292,13 @@ def analyze_reel(img: np.ndarray, cfg: Config,
         filled = bar_cols[span] | fish_cols[span]
         if filled.mean() < MIN_BAR_FILL:
             bar_left = bar_right = None          # scattered bright bits (text), not a bar
+    if ui_present and (bar_left is None or bar_right - bar_left + 1 < 0.1 * w):
+        # No bar, or only something small: a rod's bright slash beside the fish line passes for
+        # a tiny bar just when the real one is dimmed.
+        dim_left, dim_right = _find_dim_bar(img, cfg, fish_run)
+        if dim_left is not None and (bar_left is None
+                                     or dim_right - dim_left > 2 * (bar_right - bar_left)):
+            bar_left, bar_right = dim_left, dim_right
     if fish_x is None and bar_left is None:
         return None
     if getattr(cfg, "bar_mode", "bright") != "color":
