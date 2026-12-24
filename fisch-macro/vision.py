@@ -488,3 +488,78 @@ class MarkerWatch:
         if ok:
             self._age = 0                            # keep the shapes; look again later
         return ok
+
+
+# --------------------------------------------------------------------------- Pinion's Aria UI
+# Pinion's Aria draws its own reel: a light, see-through track (grey-green at the left fading to
+# lavender, ~(168,165,200)), a glowing bar (cyan at its ends, pink in the middle, always blue
+# >= 245) that stands a little taller than the track, and the fish as a stick (cyan at the top,
+# lavender lower down) with a feather icon above it. There are no brown end markers, and the
+# track is as bright as a normal bar, so the usual reading takes the whole track for the bar.
+# Its strip (autodetect.detect_aria_ui) starts one cap (ARIA_CAP_FRAC of the track's width, 7 of
+# 690 px) above the bar's top and runs 4 caps down:
+#   rows [0, c): above the bar, where only the stick's cyan top shows: the fish;
+#   rows [c+1, 2c): the bar's part above the track, over the dark game world. The bar is plain
+#     there even while it fades (fish outside it: blue ~210 against the track's 200 inside the
+#     track, but 140-250 against ~100 here);
+#   rows [2c+2, 4c): inside the track, to tell when the reel has gone.
+ARIA_CAP_FRAC = 0.0095          # cap zone height as a fraction of the track width (7 of 690 px)
+
+
+def aria_track_mask(img: np.ndarray) -> np.ndarray:
+    """The empty Pinion's Aria track (grey-green to lavender)."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return ((b >= 170) & (b <= 220) & (r >= 125) & (r <= 195) & (g >= 125) & (g <= 205)
+            & (b >= r - 5))
+
+
+def aria_bar_mask(img: np.ndarray) -> np.ndarray:
+    """The Pinion's Aria bar: strongly blue, not white (text, the progress bar)."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return (b >= 235) & (r >= 140) & (r <= 225) & (g >= 140) & (g <= 235)
+
+
+def aria_fish_mask(img: np.ndarray) -> np.ndarray:
+    """The cyan top of the Pinion's Aria fish stick."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return (g >= 190) & (b >= 215) & (r <= 185) & (g - r >= 30)
+
+
+def analyze_aria(img: np.ndarray) -> ReelState | None:
+    """Fish and bar in a Pinion's Aria strip (see above). None once the track is gone."""
+    h, w = img.shape[:2]
+    c = h // 4
+    if c < 2 or w < 50:
+        return None
+    body = img[2 * c + 2:]
+    if body.shape[0] < 2:
+        return None
+    # The track (or the bar on it) is light all along: the game world behind it is not.
+    light = np.median(body.min(axis=2), axis=0) >= 110
+    if light.mean() < 0.6:
+        return None                                  # no track here: the reel has gone
+    band = np.median(img[c + 1:2 * c].max(axis=2), axis=0)
+    lim = max(130.0, float(np.median(band)) + 35.0)  # most of the band is the dark world
+    bar_cols = band >= lim
+    fish_x = None
+    fish_cols = np.count_nonzero(aria_fish_mask(img[:c]), axis=0) >= 1
+    runs = _runs(fish_cols)
+    if len(runs):
+        lens = runs[:, 1] - runs[:, 0] + 1
+        ok = lens <= max(4, 0.03 * w)                # the stick is ~6 of 690 px
+        if ok.any():
+            s, e = runs[ok][int(np.argmax(lens[ok]))]
+            fish_x = (s + e) / 2.0
+            # The stick shows in the band too: away from the bar it is not bar (inside the bar
+            # it is, with bar on both sides).
+            pad = max(3, int(0.006 * w))
+            a, b = max(0, int(s) - pad), min(w - 1, int(e) + pad)
+            inside = (a > 0 and bar_cols[a - 1]) and (b < w - 1 and bar_cols[b + 1])
+            bar_cols[a:b + 1] = bool(inside)
+    bar_left, bar_right = _find_bar(bar_cols, w, None)
+    if bar_left is None:
+        return None
+    return ReelState(width=w, fish_x=fish_x, bar_left=bar_left, bar_right=bar_right)

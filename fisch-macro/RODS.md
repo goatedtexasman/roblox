@@ -33,7 +33,8 @@ Which Fisch rods the macro can fish with, and which "Reel bar" setting to use.
     Luminescent Oath recording, not yet with a real very wide or very narrow rod.
 - **Custom UI**: the wiki marks 80 rods as having their own reel UI. The macro finds the reel by
   the two small brown markers at the ends of the track, a dark track and a bright bar. A custom UI
-  might change any of these. The Luminescent Oath's custom UI works.
+  might change any of these. The Luminescent Oath's custom UI works. **Pinion's Aria** draws a
+  completely different reel and has its own reader (below).
 - **Slashes** are short streaks across the fish. Most are thin and quick, and the macro reuses
   the last fish position while one hides the fish line. Coloured slashes don't count as bar in
   "White only".
@@ -101,6 +102,21 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
 - **NilCaster**, **Random Rod**: random Control each cast (any size is now handled) and a
   custom UI. **Krampus-Kutter** (random Control, no custom UI) is "likely".
 - Every other rod with a custom UI is marked **untested** below.
+
+### Rods with their own reader
+
+- **Pinion's Aria** (since 1.0.11). Its reel has no brown end markers, a light track (grey-green
+  fading to lavender) instead of a dark one, a glowing bar that stands a little taller than the
+  track, and the fish as a stick (cyan at the top) with a feather above it. The usual reading
+  took the whole track for the bar. The macro now recognises this UI by itself and reads it its
+  own way, whatever the "Reel bar" setting:
+  - the fish: the stick's cyan top, just above the bar;
+  - the bar: the part of it that stands above the track, over the dark game world. Inside the
+    track the bar fades almost to the track's colour while the fish is outside it (blue ~210
+    against 200), but above the track it stays plain, and also when it flashes white.
+  - Checked frame by frame on one recording (a 1712x1408 window, 2026-12-24): the fish and bar
+    were read right through the whole reel. Not yet run live. The falling notes and the faster
+    bar were not seen in that recording, so they are untested; missed notes only lower Control.
 
 ### Needs "Any colour"
 
@@ -314,7 +330,7 @@ Bold rows need attention. Counts: 291 rods; **yes** 177 (1 of them tested), **li
 | Pen Rod | Slashes hit the fish now and then (brief effect). | Either | yes |
 | Peppermint Rod | Stats/progress bonuses only. | Either | yes |
 | Phoenix Rod | Stats/progress bonuses only. | Either | yes |
-| **Pinion's Aria** | Notes fall across the bar (catch them); misses and slashes lower Control; bar moves 2x faster. Custom UI. | Any colour | untested |
+| **Pinion's Aria** | Its own reel UI: light track, glowing bar that fades while the fish is outside it, fish stick with a feather. Notes fall across the bar (catch them); misses and slashes lower Control; bar moves 2x faster. Read by its own reader since 1.0.11 (see below). | Either (not used) | likely (checked on a recording) |
 | Plaguereaver | Slashes hit the fish now and then (brief effect). Wide bar (Control 0.4). | Either | yes |
 | Plastic Rod | Stats only. | Either | yes |
 | **Polaris Serenade** | Custom reel UI; ability is stats or bonuses only. | Any colour | untested |

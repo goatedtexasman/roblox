@@ -413,5 +413,73 @@ class TestKnownPlace(unittest.TestCase):
             self.assertIsNone(autodetect.detect_reel_at(img, m))
 
 
+# tests/data/aria_*.png: client x 400.., y 1140.. of a 1712x1408 client fishing with Pinion's Aria,
+# which draws its own reel UI (light track, glowing bar, fish stick with a feather).
+ARIA_STRIP = [510 - 400, 1187 - 1140, 691, 28]
+
+
+class TestPinionsAria(unittest.TestCase):
+    def strip(self, name):
+        x, y, w, h = ARIA_STRIP
+        return _load_rgb("aria_%s.png" % name)[y:y + h, x:x + w]
+
+    def test_found(self):
+        geom = autodetect.detect_aria_ui(_load_rgb("aria_in_bar.png"))
+        self.assertIsNotNone(geom)
+        self.assertEqual(geom.style, "aria")
+        self.assertEqual(geom.markers, [])
+        x, y, w, h = geom.region
+        self.assertLessEqual(abs(x - ARIA_STRIP[0]), 2)
+        self.assertLessEqual(abs(w - ARIA_STRIP[2]), 3)
+        self.assertLessEqual(abs(y - ARIA_STRIP[1]), 2)
+        self.assertLessEqual(abs(h - ARIA_STRIP[3]), 2)
+
+    def test_usual_detector_does_not_see_it(self):
+        self.assertIsNone(autodetect.detect_reel_ui(_load_rgb("aria_in_bar.png"), y0=0))
+
+    def test_not_found_on_other_screens(self):
+        self.assertIsNone(autodetect.detect_aria_ui(_load_rgb("aria_gone.png")))
+        for name in ("red_ground_reel.png", "red_ground_no_reel.png", "caught_fish_over_reel_1.png"):
+            self.assertIsNone(autodetect.detect_aria_ui(_load_rgb(name)), name)
+        img, _ = make_frame()
+        self.assertIsNone(autodetect.detect_aria_ui(img))
+
+    def test_fish_in_the_bar(self):
+        st = vision.analyze_aria(self.strip("in_bar"))
+        self.assertIsNotNone(st)
+        self.assertAlmostEqual(st.fish_x, 346, delta=3)
+        self.assertAlmostEqual(st.bar_left, 242, delta=4)
+        self.assertAlmostEqual(st.bar_right, 449, delta=4)
+
+    def test_faded_bar_with_the_fish_outside(self):
+        # The bar fades (blue ~210 against the track's 200) while the fish is outside it.
+        st = vision.analyze_aria(self.strip("faded"))
+        self.assertIsNotNone(st)
+        self.assertAlmostEqual(st.fish_x, 432, delta=3)
+        self.assertAlmostEqual(st.bar_left, 172, delta=10)
+        self.assertAlmostEqual(st.bar_right, 414, delta=10)
+        self.assertGreater(st.fish_x, st.bar_right)
+
+    def test_glowing_bar(self):
+        st = vision.analyze_aria(self.strip("glow"))
+        self.assertIsNotNone(st)
+        self.assertAlmostEqual(st.fish_x, 424, delta=3)
+        self.assertLess(st.bar_left, 120)              # the bar is ~106..316, its glow wider
+        self.assertGreater(st.bar_right, 300)
+        self.assertGreater(st.fish_x, st.bar_right)
+
+    def test_gone_after_the_catch(self):
+        self.assertIsNone(vision.analyze_aria(self.strip("gone")))
+
+    def test_apply_keeps_the_usual_colours(self):
+        cfg = Config()
+        fish, bar = list(cfg.fish_color), list(cfg.bar_color)
+        geom = autodetect.detect_aria_ui(_load_rgb("aria_in_bar.png"))
+        self.assertTrue(autodetect.apply(cfg, geom))
+        self.assertEqual(cfg.reel_style, "aria")
+        self.assertIsNone(cfg.reel_markers)
+        self.assertEqual((cfg.fish_color, cfg.bar_color), (fish, bar))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -793,6 +793,53 @@ class TestAutoFindKnownPlace(ControlBase):
         self.assertFalse(any(found))
 
 
+class TestAutoFindAria(ControlBase):
+    """Pinion's Aria draws its own reel UI: found, saved as style "aria" and read by its reader."""
+
+    def frame(self, name):
+        import cv2
+        data = np.fromfile(os.path.join(os.path.dirname(__file__), "data", name), np.uint8)
+        crop = cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+        img = np.full((1408, 1712, 3), (60, 50, 45), np.uint8)
+        img[1140:1140 + crop.shape[0], 400:400 + crop.shape[1]] = crop
+        return img
+
+    def test_found_and_read(self):
+        m = self.make(auto_detect=True)
+        m.client = (0, 0, 1712, 1408)
+        frame = self.frame("aria_in_bar.png")
+        found = [m.auto_find_reel(frame) for _ in range(3)]
+        self.assertTrue(found[-1])
+        self.assertEqual(m.cfg.reel_style, "aria")
+        x, y, w, h = m.cfg.reel_region
+        self.assertLessEqual(abs(y - 1187), 2)
+        m.grabber.grab = lambda rect: frame[rect[1]:rect[1] + rect[3], rect[0]:rect[0] + rect[2]]
+        st = m.read_reel()
+        self.assertIsNotNone(st)
+        self.assertTrue(st.bar_left <= st.fish_x <= st.bar_right)
+        gone = self.frame("aria_gone.png")
+        m.grabber.grab = lambda rect: gone[rect[1]:rect[1] + rect[3], rect[0]:rect[0] + rect[2]]
+        self.assertIsNone(m.read_reel())
+
+    def test_back_to_a_usual_rod(self):
+        m = self.make(auto_detect=True)
+        m.client = (0, 0, 1712, 1408)
+        frame = self.frame("aria_in_bar.png")
+        for _ in range(3):
+            m.auto_find_reel(frame)
+        self.assertEqual(m.cfg.reel_style, "aria")
+        geom = autodetect_usual_geometry()
+        import autodetect
+        autodetect.apply(m.cfg, geom)
+        self.assertEqual(m.cfg.reel_style, "")
+
+
+def autodetect_usual_geometry():
+    import autodetect
+    return autodetect.ReelGeometry([10, 20, 300, 6], [241, 241, 241], [67, 75, 91], (9, 310),
+                                   (15, 30), True, [], [5, 8, 311, 314, 18, 28])
+
+
 class TestReelLostWithMarkers(ControlBase):
     """No bar for a moment while the track's end markers are on screen must not end the reel
     (the macro would cast again in the middle of it)."""
