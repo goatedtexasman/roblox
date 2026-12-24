@@ -119,7 +119,7 @@ function CarryService.PlayerAdded(player)
 	player.CharacterRemoving:Connect(function()
 		CarryService.Drop(player)
 	end)
-	for _, id in { "Strength", "Shoes" } do
+	for _, id in { "Strength", "Shoes", "PerkSpeed" } do
 		player:GetAttributeChangedSignal(id):Connect(function()
 			CarryService.UpdateSpeed(player)
 		end)

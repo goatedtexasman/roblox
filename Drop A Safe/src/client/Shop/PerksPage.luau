@@ -66,8 +66,13 @@ function PerksPage.New(parent)
 	end
 	player:GetAttributeChangedSignal("Rebirths"):Connect(changed)
 	for _, id in Config.Order do
+		local had = player:GetAttribute(id) -- nil until the save has loaded, which is not a purchase
 		player:GetAttributeChangedSignal(id):Connect(function()
-			Sounds.Cue("Upgrade")
+			local now = player:GetAttribute(id)
+			if had and now > had then
+				Sounds.Cue("Upgrade")
+			end
+			had = now
 			changed()
 		end)
 	end

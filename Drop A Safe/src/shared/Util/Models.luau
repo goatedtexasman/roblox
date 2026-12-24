@@ -74,8 +74,12 @@ function Models.Safe(tier, shiny)
 			if source:IsA("BasePart") then
 				local p = source:Clone()
 				p.Anchored, p.Massless = false, true
-				if tier.Model then -- borrowed: its own colour
-					p.Color = p.Color:Lerp(tier.Color, 0.7)
+				if tier.Model then -- borrowed: its own colours. Color does not tint a texture, so the body goes plain
+					local body = p:IsA("MeshPart") and p.TextureID ~= ""
+					if body then
+						p.TextureID, p.Material = "", Enum.Material.Metal
+					end
+					p.Color = if body then tier.Color else tier.Trim
 				end
 				p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 				p.CFrame = body.CFrame * origin:ToObjectSpace(source.CFrame)

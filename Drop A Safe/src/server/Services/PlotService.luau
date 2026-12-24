@@ -407,9 +407,11 @@ function PlotService.PlayerAdded(player)
 	player:GetAttributeChangedSignal("Slots"):Connect(function()
 		updatePedestals(plot)
 	end)
-	player:GetAttributeChangedSignal("Payday"):Connect(function()
-		PlotService.RefreshIncome(player)
-	end)
+	for _, attribute in { "Payday", "PerkMoney" } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
+			PlotService.RefreshIncome(player)
+		end)
+	end
 	for _, attribute in { Passes.Attribute("Cash"), Passes.Attribute("Vip"), "Plus" } do
 		player:GetAttributeChangedSignal(attribute):Connect(function()
 			if plot.Owner == player then
