@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from vision import color_mask
+from vision import ARIA_CAP_FRAC, aria_bar_mask, aria_track_mask, color_mask
 
 MARKER_COLOR = (97, 59, 51)       # the brown end markers of the reel track
 MARKER_TOL = 12
@@ -41,6 +41,7 @@ class ReelGeometry:
     # [lx0, lx1, rx0, rx1, y0, y1]: inclusive boxes of the left and right end markers (image
     # coords; columns are per marker, rows are shared). Empty if unknown. Rows are at index 4, 5.
     markers: list[int] = field(default_factory=list)
+    style: str = ""               # "" for the usual reel UI, "aria" for Pinion's Aria's own UI
 
 
 def _pack(px: np.ndarray) -> np.ndarray:
@@ -357,10 +358,102 @@ class StableFinder:
         return geom if self.count >= self.need else None
 
 
+def detect_aria_ui(img: np.ndarray) -> ReelGeometry | None:
+    """Pinion's Aria's own reel UI (see vision.analyze_aria) in img, or None. The track is a long
+    light band (grey-green to lavender) with the bar, strongly blue, somewhere on it."""
+    H, W = img.shape[:2]
+    if H < 20 or W < 200:
+        return None
+    # Cheap look first (this runs on every check while shaking, whatever the rod): a quarter-size
+    # copy must have a row that is mostly track.
+    small = img[::4, ::4]
+    if not ((aria_track_mask(small) | aria_bar_mask(small)).sum(axis=1)
+            >= 0.2 * small.shape[1]).any():
+        return None
+    track = aria_track_mask(img)
+    bar = aria_bar_mask(img)
+    either = track | bar
+    min_run = 0.2 * W
+    rows = []                                     # (y, x0, x1) of rows that are mostly track
+    for y in np.nonzero(either.sum(axis=1) >= min_run)[0].tolist():
+        cols = np.nonzero(either[y])[0]
+        if cols.size < min_run:
+            continue
+        best = None
+        for s, e in _runs(cols, gap=4):
+            if e - s + 1 >= min_run and (best is None or e - s > best[1] - best[0]):
+                best = (s, e)
+        if best is None:
+            continue
+        s, e = best
+        if track[y, s:e + 1].mean() < 0.4:
+            continue                              # not the light track (a bright wall, sky)
+        rows.append((y, s, e))
+    if not rows:
+        return None
+    # The biggest block of consecutive rows.
+    blocks, cur = [], [rows[0]]
+    for r in rows[1:]:
+        if r[0] == cur[-1][0] + 1:
+            cur.append(r)
+        else:
+            blocks.append(cur)
+            cur = [r]
+    blocks.append(cur)
+    blk = max(blocks, key=len)
+    x0 = int(np.median([r[1] for r in blk]))
+    x1 = int(np.median([r[2] for r in blk]))
+    tw = x1 - x0 + 1
+    ty0, ty1 = blk[0][0], blk[-1][0]
+    if not (0.015 * tw <= ty1 - ty0 + 1 <= 0.12 * tw):
+        return None                               # not a track's proportions (~4% of its width)
+    if x0 < 0.01 * W or x1 > 0.99 * W:
+        return None                               # runs off the screen: lavender ground, not a track
+    # The track floats over the game world: just above and below it, it is mostly dark
+    # (~55-110 brightest channel; a lavender world after a catch is ~200).
+    gap = max(3, int(0.02 * tw))
+    for y in (ty0 - gap, ty1 + gap):
+        if y < 0 or y >= H:
+            return None
+        if np.median(img[y, x0:x1 + 1].max(axis=1)) >= 140:
+            return None
+    yc = (ty0 + ty1) // 2
+    # The bar: strongly blue columns across the track's middle rows.
+    mid = bar[yc - (ty1 - ty0) // 4:yc + (ty1 - ty0) // 4 + 1, x0:x1 + 1]
+    bar_cols = mid.mean(axis=0) >= 0.5
+    runs = [r for r in _runs(np.nonzero(bar_cols)[0], gap=max(3, int(0.02 * tw)))]
+    if not runs:
+        return None
+    s, e = max(runs, key=lambda r: r[1] - r[0])
+    if e - s + 1 < 0.02 * tw or e - s + 1 >= 0.98 * tw:
+        return None
+    # Its top: it stands a little taller than the track.
+    cols = slice(x0 + s, x0 + e + 1)
+    top = ty0
+    while top > 0 and bar[top - 1, cols].mean() >= 0.5:
+        top -= 1
+    if top > ty0 - max(3, int(0.008 * tw)):
+        return None             # the bar stands ~8 of 690 px above the track; not while fading in
+    cap = max(3, int(round(ARIA_CAP_FRAC * tw)))
+    y = top - cap
+    if y < 0:
+        return None
+    h = 4 * cap
+    if y + h > ty1 + 1:
+        h = ty1 + 1 - y
+    region = [int(x0), int(y), int(tw), int(h)]
+    barc = [int(v) for v in np.median(img[yc, x0 + s:x0 + e + 1], axis=0)]
+    return ReelGeometry(region, barc, [150, 222, 252], (int(x0), int(x1)), (int(top), int(ty1)),
+                        True, ["Pinion's Aria reel UI"], [], style="aria")
+
+
 def apply(cfg, geom: ReelGeometry) -> bool:
     """Copy detected values onto cfg. Returns True if anything changed."""
-    new = dict(reel_region=geom.region, bar_color=geom.bar_color, fish_color=geom.fish_color,
+    new = dict(reel_region=geom.region, reel_style=geom.style,
                reel_markers=list(geom.markers) if geom.markers else None)
+    if not geom.style:
+        # Pinion's Aria's reader has its own colours: keep the usual ones for the next rod.
+        new.update(bar_color=geom.bar_color, fish_color=geom.fish_color)
     changed = any(getattr(cfg, k, None) != v for k, v in new.items())
     for k, v in new.items():
         setattr(cfg, k, v)

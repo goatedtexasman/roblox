@@ -147,6 +147,11 @@ class Macro:
         cfg = self.cfg
         self.reel_clear = False
         # Marker boxes come from auto-detect; after a manual calibration they may be stale.
+        if cfg.auto_detect and getattr(cfg, "reel_style", "") == "aria":
+            self.ui_present = None
+            img = self.grabber.grab(self.abs_rect(cfg.reel_region))
+            self.last_capture = img
+            return vision.analyze_aria(img)
         markers = getattr(cfg, "reel_markers", None) if cfg.auto_detect else None
         if not markers:
             self.ui_present = None
@@ -212,6 +217,8 @@ class Macro:
             found = autodetect.detect_reel_at(img, known, fish_hint=cfg.fish_color,
                                               fish_tol=cfg.fish_tol,
                                               bright_min=cfg.bar_min_bright, region=region)
+        if found is None:
+            found = autodetect.detect_aria_ui(img)      # the Pinion's Aria rod's own reel UI
         geom = self.finder.update(found)
         if geom is None:
             return False
