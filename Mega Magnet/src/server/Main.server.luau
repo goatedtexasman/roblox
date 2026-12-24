@@ -94,13 +94,33 @@ local function join(player)
 	send(player)
 end
 
+-- Moves a point out of any building, where nothing could ever pick it up again
+local function outside(x, z, item)
+	local margin = math.max(item.x, item.z) / 2 + 2
+	for _, building in map.Buildings:GetChildren() do
+		local at = building.Position
+		local dx, dz = x - at.X, z - at.Z
+		local halfX, halfZ = building.Size.X / 2 + margin, building.Size.Z / 2 + margin
+		if math.abs(dx) < halfX and math.abs(dz) < halfZ then
+			-- Out through the nearest wall
+			if halfX - math.abs(dx) < halfZ - math.abs(dz) then
+				x = at.X + (dx < 0 and -halfX or halfX)
+			else
+				z = at.Z + (dz < 0 and -halfZ or halfZ)
+			end
+		end
+	end
+	return x, z
+end
+
 -- Throws pieces onto the ground around a point. They stay the player's for a while.
 local function scatter(player, pieces, around)
 	for i, id in pieces do
 		local x, _, z = Haul.direction(i)
 		local far = 6 + i % 3 * 4
 		local limit = Config.HalfSize
-		local part = spawnItem(id, math.clamp(around.X + x * far, -limit, limit), math.clamp(around.Z + z * far, -limit, limit), player.UserId)
+		local px, pz = outside(math.clamp(around.X + x * far, -limit, limit), math.clamp(around.Z + z * far, -limit, limit), Items[id])
+		local part = spawnItem(id, px, pz, player.UserId)
 		task.delay(Config.LooseSeconds, part.Destroy, part)
 	end
 end
@@ -157,7 +177,7 @@ Remotes.Release.OnServerEvent:Connect(function(player)
 	if flat(data.magnet, home) <= Config.YardRadius then
 		local pay = Haul.value(Items, haul, Config.BonusPerItem)
 		player.leaderstats.Cash.Value += pay
-		Remotes.Note:FireClient(player, `+${pay}  ({#haul} things)`)
+		Remotes.Note:FireClient(player, `+${pay}  ({#haul} {#haul == 1 and "thing" or "things"})`)
 	else
 		scatter(player, haul, data.magnet)
 		Remotes.Note:FireClient(player, "Dropped! Drop it in your yard to get paid")

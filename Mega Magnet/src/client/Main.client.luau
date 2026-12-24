@@ -197,8 +197,9 @@ RunService.RenderStepped:Connect(function(dt)
 	camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 90, 85) + jitter, focus + jitter)
 
 	Hud.haul.Text = #haul == 0 and "Grab something!"
-		or `{#haul} things  x{string.format("%.2f", Haul.multiplier(haul, Config.BonusPerItem))}  =  ${Haul.value(Items, haul, Config.BonusPerItem)}`
-	local away = Vector2.new(home.X - state.x, home.Z - state.z)
+		or `{#haul} {#haul == 1 and "thing" or "things"}  x{string.format("%.2f", Haul.multiplier(haul, Config.BonusPerItem))}  =  ${Haul.value(Items, haul, Config.BonusPerItem)}`
+	-- Measured from the magnet, as the server does: it can swing well clear of the helicopter
+	local away = Vector2.new(home.X - magnet.X, home.Z - magnet.Z)
 	if away.Magnitude < Config.YardRadius then
 		Hud.home.Text = #haul > 0 and "HOME! DROP IT" or "Your yard"
 	else
