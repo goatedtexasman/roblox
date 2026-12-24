@@ -25,7 +25,7 @@ local Upgrades = {
 	Strength = {
 		Name = "Strength", Color = Color3.fromRGB(245, 95, 80),
 		Start = 0, Max = 15,
-		Cost = function(level) return math.floor(200 * 1.4 ^ level) end,
+		Cost = function(level) return math.floor(25 * 1.7 ^ level) end,
 	},
 	Slots = {
 		Name = "Pedestals", Color = Color3.fromRGB(190, 130, 255),
@@ -42,13 +42,13 @@ local Upgrades = {
 		Name = "Luck", Color = Color3.fromRGB(255, 205, 60),
 		Start = 0, Max = 8,
 		Each = 0.1, -- +10% luck on every safe
-		Cost = function(level) return math.floor(900 * 2.4 ^ level) end,
+		Cost = function(level) return math.floor(100 * 3.3 ^ level) end,
 	},
 	Shoes = {
 		Name = "Speed", Color = Color3.fromRGB(255, 150, 50),
 		Start = 0, Max = 6,
 		Each = 0.04, -- +4% speed, walking, sprinting and hauling
-		Cost = function(level) return math.floor(500 * 2.4 ^ level) end,
+		Cost = function(level) return math.floor(50 * 3.7 ^ level) end,
 	},
 	Stamina = {
 		Name = "Stamina", Color = Color3.fromRGB(255, 150, 50),
