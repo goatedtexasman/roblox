@@ -49,6 +49,9 @@ end
 Hud.grab = button("GRAB", UDim2.new(1, -24, 1, -24), Color3.fromRGB(50, 130, 230))
 Hud.drop = button("DROP", UDim2.new(1, -128, 1, -60), Color3.fromRGB(220, 70, 60))
 
+Hud.land = button("LAND", UDim2.new(1, -24, 1, -128), Color3.fromRGB(60, 170, 80))
+Hud.land.Visible = false
+
 Hud.grab.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		Hud.holding = true
@@ -60,12 +63,31 @@ Hud.grab.InputBegan:Connect(function(input)
 	end
 end)
 
+local stickBase
+
+-- Flight controls go away while you walk
+function Hud.flying(on)
+	Hud.grab.Visible = on
+	Hud.drop.Visible = on
+	Hud.haul.Visible = on
+	Hud.home.Visible = on
+	if stickBase then
+		stickBase.Visible = on
+	end
+	if not on then
+		Hud.holding = false
+		Hud.stick = Vector2.zero
+		Hud.land.Visible = false
+	end
+end
+
 -- A thumb stick for touch screens
 if UserInputService.TouchEnabled then
 	local base = make("Frame", {
 		Position = UDim2.new(0, 36, 1, -36), Size = UDim2.fromOffset(120, 120), AnchorPoint = Vector2.new(0, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, Active = true,
 	})
+	stickBase = base
 	round(base, 0.5)
 	local knob = make("Frame", {
 		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(50, 50), AnchorPoint = Vector2.new(0.5, 0.5),

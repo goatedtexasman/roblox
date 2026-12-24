@@ -12,39 +12,67 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Rig = require(script.Parent.Rig)
 local Hud = require(script.Parent.Hud)
-local Shop = require(script.Parent.Shop)
+local Talk = require(script.Parent.Talk)
 
 local me = Players.LocalPlayer
 local map = workspace:WaitForChild("Map")
 local items = map:WaitForChild("Items")
 local buildings = map:WaitForChild("Buildings")
 
-local rig = Rig.new(true)
+local rig = Rig.new()
+local walking = true
 local haul = {}
 local radius = Haul.radius(Items, haul)
 local state, home
 local others = {} -- [userId] = { rig, heli, magnet, toHeli, toMagnet }
 
+-- Where a helicopter sits while its pilot is on foot
+local function parked(yard)
+	local heli = Vector3.new(Config.Yards[yard], 3.3, Config.YardZ)
+	return heli, heli + Vector3.new(9, -1.5, -6)
+end
+
 local function other(userId)
 	if not others[userId] then
 		local start = Vector3.new(0, -100, 0)
-		others[userId] = { rig = Rig.new(false), heli = start, magnet = start, toHeli = start, toMagnet = start }
+		others[userId] = { rig = Rig.new(), heli = start, magnet = start, toHeli = start, toMagnet = start }
 	end
 	return others[userId]
 end
 
-Remotes.State.OnClientEvent:Connect(function(userId, list, yard)
+Remotes.State.OnClientEvent:Connect(function(userId, list, yard, onFoot, look)
 	if userId == me.UserId then
 		haul = list
 		radius = Haul.radius(Items, haul)
 		rig:setHaul(haul)
-		if not state then
+		rig:setLook(look)
+		if not home then
 			home = Vector3.new(Config.Yards[yard], 0, Config.YardZ)
+			-- Only your own helicopter has a way in
+			for _, door in map:WaitForChild("Yards"):GetChildren() do
+				local prompt = door:FindFirstChild("Fly")
+				if prompt then
+					prompt.Enabled = door:GetAttribute("Yard") == yard
+				end
+			end
+		end
+		if onFoot ~= walking or not state then
+			walking = onFoot
 			state = Swing.new(home.X, home.Z)
-			Hud.say("Hold GRAB (Space) over stuff. Bring it home, then DROP (E)", 8)
+			Hud.flying(not walking)
+			if not walking then
+				Talk.close()
+				Hud.say("Hold GRAB (Space) over junk. DROP (E) on your pad, then LAND (F)", 7)
+			end
 		end
 	elseif yard then
-		other(userId).rig:setHaul(list)
+		local o = other(userId)
+		o.rig:setHaul(list)
+		o.rig:setLook(look)
+		if onFoot then
+			local heli, magnet = parked(yard)
+			o.heli, o.magnet, o.toHeli, o.toMagnet = heli, magnet, heli, magnet
+		end
 	elseif others[userId] then
 		others[userId].rig:destroy()
 		others[userId] = nil
@@ -65,9 +93,18 @@ local function release()
 	Remotes.Release:FireServer()
 end
 Hud.drop.Activated:Connect(release)
+local function land()
+	Remotes.Land:FireServer()
+end
+Hud.land.Activated:Connect(land)
 UserInputService.InputBegan:Connect(function(input, typing)
-	if not typing and (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX) then
+	if typing or walking then
+		return -- on foot, E talks to people
+	end
+	if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
 		release()
+	elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY then
+		land()
 	end
 end)
 
@@ -148,7 +185,7 @@ local function touch(magnet)
 			if owner and owner ~= me.UserId and workspace:GetServerTimeNow() < part:GetAttribute("OwnerUntil") then
 				continue
 			end
-			local blocked = Stats.blocked(Items[id], #haul, Shop.levels)
+			local blocked = Stats.blocked(Items[id], #haul, Talk.levels)
 			if blocked then
 				Hud.say(`{Items[id].name} {blocked}`, 1.5)
 			else
@@ -173,9 +210,19 @@ RunService.RenderStepped:Connect(function(dt)
 	if not state then
 		return
 	end
+	if walking then
+		local heli, magnet = parked(table.find(Config.Yards, home.X))
+		rig:update(0, heli, magnet)
+		camera.CameraType = Enum.CameraType.Custom
+		local humanoid = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+		return
+	end
 
 	local x, z, lower = steer()
-	Swing.step(state, dt, x, z, lower, Haul.mass(Items, haul), Stats.config(Config, Shop.levels))
+	Swing.step(state, dt, x, z, lower, Haul.mass(Items, haul), Stats.config(Config, Talk.levels))
 	local before = lastCrash
 	collide(Vector3.new(Swing.magnet(state, Config.Cruise, radius)))
 	if lastCrash ~= before then
@@ -199,9 +246,10 @@ RunService.RenderStepped:Connect(function(dt)
 	camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 90, 85) + jitter, focus + jitter)
 
 	Hud.haul.Text = #haul == 0 and "Grab something!"
-		or `{#haul} {#haul == 1 and "thing" or "things"}  x{string.format("%.2f", Haul.multiplier(haul, Config.BonusPerItem))}  =  ${Stats.pay(Haul.value(Items, haul, Config.BonusPerItem), Shop.levels)}`
+		or `{#haul} {#haul == 1 and "thing" or "things"}  x{string.format("%.2f", Haul.multiplier(haul, Config.BonusPerItem))}  =  ${Stats.pay(Haul.value(Items, haul, Config.BonusPerItem), Talk.levels)}`
 	-- Measured from the magnet, as the server does: it can swing well clear of the helicopter
 	local away = Vector2.new(home.X - magnet.X, home.Z - magnet.Z)
+	Hud.land.Visible = #haul == 0 and away.Magnitude < Config.YardRadius
 	if away.Magnitude < Config.YardRadius then
 		Hud.home.Text = #haul > 0 and "HOME! DROP IT" or "Your yard"
 	else

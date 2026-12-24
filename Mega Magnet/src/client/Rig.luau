@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Haul = require(ReplicatedStorage.Shared.Haul)
+local Looks = require(ReplicatedStorage.Shared.Looks)
 
 local Rig = {}
 Rig.__index = Rig
@@ -18,11 +19,11 @@ local function part(parent, size, color)
 	return made
 end
 
-function Rig.new(mine)
+function Rig.new()
 	local folder = Instance.new("Folder")
 	folder.Name = "Rig"
 	folder.Parent = workspace
-	local body = mine and Color3.fromRGB(245, 205, 60) or Color3.fromRGB(90, 90, 100)
+	local body = Color3.fromRGB(140, 95, 70)
 	return setmetatable({
 		folder = folder,
 		body = part(folder, Vector3.new(7, 5, 10), body),
@@ -30,9 +31,26 @@ function Rig.new(mine)
 		rotor = part(folder, Vector3.new(20, 0.3, 1.5), Color3.fromRGB(40, 40, 40)),
 		rope = part(folder, Vector3.new(0.4, 0.4, 1), Color3.fromRGB(30, 30, 30)),
 		magnet = part(folder, Vector3.new(6, 3, 6), Color3.fromRGB(200, 50, 50)),
+		-- A scrappy starter: bare skids and a patch over a hole
+		patch = part(folder, Vector3.new(7.2, 2, 3), Color3.fromRGB(110, 110, 105)),
+		left = part(folder, Vector3.new(0.5, 0.5, 11), Color3.fromRGB(50, 50, 50)),
+		right = part(folder, Vector3.new(0.5, 0.5, 11), Color3.fromRGB(50, 50, 50)),
 		pieces = {},
 		spin = 0,
 	}, Rig)
+end
+
+function Rig:setLook(look)
+	local magnet = Looks.magnets[look.magnet + 1] or Looks.magnets[#Looks.magnets]
+	self.magnet.Color = Color3.fromRGB(table.unpack(magnet[2]))
+	for _, paint in Looks.paints do
+		if paint.id == look.paint then
+			self.body.Color = Color3.fromRGB(table.unpack(paint.color))
+			self.tail.Color = self.body.Color
+		end
+	end
+	-- The patch comes off with the old rust
+	self.patch.Transparency = look.paint == "rust" and 0 or 1
 end
 
 function Rig:setHaul(haul)
@@ -51,6 +69,9 @@ function Rig:update(dt, heli, magnet)
 	self.spin += dt * 25
 	self.body.CFrame = CFrame.new(heli)
 	self.tail.CFrame = CFrame.new(heli + Vector3.new(0, 1, 9))
+	self.patch.CFrame = CFrame.new(heli + Vector3.new(0, -0.5, 1))
+	self.left.CFrame = CFrame.new(heli + Vector3.new(-3, -3, 0))
+	self.right.CFrame = CFrame.new(heli + Vector3.new(3, -3, 0))
 	self.rotor.CFrame = CFrame.new(heli + Vector3.new(0, 3, 0)) * CFrame.Angles(0, self.spin, 0)
 	local length = (heli - magnet).Magnitude
 	self.rope.Size = Vector3.new(0.4, 0.4, math.max(0.1, length))

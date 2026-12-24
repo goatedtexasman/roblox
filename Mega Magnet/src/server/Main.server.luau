@@ -9,6 +9,7 @@ local Haul = require(ReplicatedStorage.Shared.Haul)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Looks = require(ReplicatedStorage.Shared.Looks)
 
 Players.CharacterAutoLoads = false -- you are the helicopter
 
@@ -100,14 +101,45 @@ local function save(player)
 	if not data or not data.save then
 		return
 	end
-	local ok, err = pcall(store.SetAsync, store, tostring(player.UserId), { cash = player.leaderstats.Cash.Value, levels = data.levels })
+	local ok, err = pcall(store.SetAsync, store, tostring(player.UserId), { cash = player.leaderstats.Cash.Value, levels = data.levels, paint = data.paint, owned = data.owned, met = data.met })
 	if not ok then
 		warn("[Save] failed:", err)
 	end
 end
 
+local function state(data)
+	return data.haul, data.yard, data.walking, { paint = data.paint, magnet = data.levels.strength or 0 }
+end
+
 local function send(player)
-	Remotes.State:FireAllClients(player.UserId, players[player].haul, players[player].yard)
+	Remotes.State:FireAllClients(player.UserId, state(players[player]))
+end
+
+local function profile(player)
+	local data = players[player]
+	Remotes.Profile:FireClient(player, { levels = data.levels, paint = data.paint, owned = data.owned, met = data.met })
+end
+
+-- Puts a character on the airfield
+local function walk(player, x, z)
+	local data = players[player]
+	data.walking = true
+	send(player)
+	player:LoadCharacter()
+	local character = player.Character
+	if not character or not data.walking then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	humanoid.WalkSpeed = Config.WalkSpeed
+	humanoid.Died:Connect(function()
+		task.delay(3, function()
+			if players[player] == data and data.walking and player.Character == character then
+				walk(player, Config.Yards[data.yard], Config.YardZ + 30)
+			end
+		end)
+	end)
+	character:PivotTo(CFrame.new(x, 5, z))
 end
 
 local function flat(a, b)
@@ -124,7 +156,7 @@ local function join(player)
 		yard += 1
 	end
 	local start = Vector3.new(Config.Yards[yard], Config.Cruise, Config.YardZ)
-	players[player] = { yard = yard, haul = {}, heli = start, magnet = start - Vector3.yAxis * Config.RopeShort, reported = os.clock(), crashed = 0, levels = {}, save = false }
+	players[player] = { yard = yard, haul = {}, heli = start, magnet = start - Vector3.yAxis * Config.RopeShort, reported = os.clock(), crashed = 0, levels = {}, save = false, walking = true, paint = "rust", owned = { rust = true }, met = false }
 	local data = players[player]
 
 	local stats = Instance.new("Folder")
@@ -132,8 +164,6 @@ local function join(player)
 	local cash = Instance.new("IntValue")
 	cash.Name = "Cash"
 	cash.Parent = stats
-	send(player)
-
 	local ok, saved = false, nil
 	if hasStore then
 		ok, saved = pcall(store.GetAsync, store, tostring(player.UserId))
@@ -146,11 +176,20 @@ local function join(player)
 		if saved then
 			cash.Value = saved.cash or 0
 			data.levels = saved.levels or {}
+			data.paint = saved.paint or data.paint
+			data.owned = saved.owned or data.owned
+			data.met = saved.met or false
 		end
 	end
 	-- Cash appears only once loading is over, so nothing earned early is overwritten
 	stats.Parent = player
-	Remotes.Levels:FireClient(player, data.levels)
+	profile(player)
+	-- New workers start next to their uncle
+	if data.met then
+		walk(player, Config.Yards[data.yard], Config.YardZ + 30)
+	else
+		walk(player, Config.People.uncle[1], Config.People.uncle[2] - 9)
+	end
 end
 
 -- Moves a point out of any building, where nothing could ever pick it up again
@@ -190,7 +229,7 @@ end
 
 Remotes.Report.OnServerEvent:Connect(function(player, heli, magnet)
 	local data = players[player]
-	if not data or not finite(heli) or not finite(magnet) then
+	if not data or data.walking or not finite(heli) or not finite(magnet) then
 		return
 	end
 	local now = os.clock()
@@ -208,7 +247,7 @@ end)
 
 Remotes.Grab.OnServerEvent:Connect(function(player, part)
 	local data = players[player]
-	if not data or typeof(part) ~= "Instance" or part.Parent ~= loose then
+	if not data or data.walking or typeof(part) ~= "Instance" or part.Parent ~= loose then
 		return
 	end
 	local id = part:GetAttribute("Item")
@@ -259,34 +298,104 @@ Remotes.Crash.OnServerEvent:Connect(function(player)
 	send(player)
 end)
 
-Remotes.Buy.OnServerEvent:Connect(function(player, id)
+-- True when this player is on foot next to that person
+local function talking(player, id)
 	local data = players[player]
-	local cash = player:FindFirstChild("leaderstats") and player.leaderstats.Cash
-	if not data or not cash then
-		return
+	local at = Config.People[id]
+	local root = player.Character and player.Character.PrimaryPart
+	if not data or not data.walking or not at or not root or not player:FindFirstChild("leaderstats") then
+		return false
 	end
+	return flat(root.Position, Vector3.new(at[1], 0, at[2])) <= Config.TalkRange
+end
+
+Remotes.Buy.OnServerEvent:Connect(function(player, id)
 	for _, upgrade in Upgrades do
-		if upgrade.id == id then
+		if upgrade.id == id and talking(player, upgrade.vendor) then
+			local data = players[player]
+			local cash = player.leaderstats.Cash
 			local level = data.levels[id] or 0
 			local cost = Stats.cost(upgrade, level)
 			if cost and cash.Value >= cost then
 				cash.Value -= cost
 				data.levels[id] = level + 1
-				Remotes.Levels:FireClient(player, data.levels)
-				Remotes.Note:FireClient(player, `{upgrade.name} is now Lv {level + 1}!`)
+				profile(player)
+				send(player)
 			end
 		end
 	end
 end)
 
+Remotes.Paint.OnServerEvent:Connect(function(player, id)
+	for _, paint in Looks.paints do
+		if paint.id == id and talking(player, "painter") then
+			local data = players[player]
+			local cash = player.leaderstats.Cash
+			if not data.owned[id] then
+				if cash.Value < paint.price then
+					return
+				end
+				cash.Value -= paint.price
+				data.owned[id] = true
+			end
+			data.paint = id
+			profile(player)
+			send(player)
+		end
+	end
+end)
+
+Remotes.Met.OnServerEvent:Connect(function(player)
+	if talking(player, "uncle") then
+		players[player].met = true
+		profile(player)
+	end
+end)
+
+Remotes.Land.OnServerEvent:Connect(function(player)
+	local data = players[player]
+	if not data or data.walking then
+		return
+	end
+	local x = Config.Yards[data.yard]
+	if flat(data.magnet, Vector3.new(x, 0, Config.YardZ)) > Config.YardRadius then
+		return
+	end
+	if #data.haul > 0 then
+		Remotes.Note:FireClient(player, "Drop your load first")
+		return
+	end
+	walk(player, x, Config.YardZ + 18)
+end)
+
+for _, door in map.Yards:GetChildren() do
+	local prompt = door:FindFirstChild("Fly")
+	if prompt then
+		prompt.Triggered:Connect(function(player)
+			local data = players[player]
+			if not data or not data.walking or data.yard ~= door:GetAttribute("Yard") then
+				return
+			end
+			data.walking = false
+			data.heli = Vector3.new(Config.Yards[data.yard], Config.Cruise, Config.YardZ)
+			data.magnet = data.heli - Vector3.yAxis * Config.RopeShort
+			data.reported = os.clock()
+			if player.Character then
+				player.Character:Destroy()
+				player.Character = nil
+			end
+			send(player)
+		end)
+	end
+end
+
 -- A client asks once it is listening, so nothing sent while it loaded is lost
 Remotes.Ready.OnServerEvent:Connect(function(player)
 	for other, data in players do
-		Remotes.State:FireClient(player, other.UserId, data.haul, data.yard)
+		Remotes.State:FireClient(player, other.UserId, state(data))
 	end
-	local data = players[player]
-	if data and player:FindFirstChild("leaderstats") then
-		Remotes.Levels:FireClient(player, data.levels)
+	if players[player] and player:FindFirstChild("leaderstats") then
+		profile(player)
 	end
 end)
 

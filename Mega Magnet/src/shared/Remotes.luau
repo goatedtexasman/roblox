@@ -7,10 +7,13 @@ local EVENTS = {
 	Grab = "RemoteEvent", -- client: item part
 	Release = "RemoteEvent", -- client
 	Crash = "RemoteEvent", -- client
-	State = "RemoteEvent", -- server: userId, haul, yard (yard nil = player left)
+	State = "RemoteEvent", -- server: userId, haul, yard (nil = player left), walking, look
 	Note = "RemoteEvent", -- server: text for this player
 	Buy = "RemoteEvent", -- client: upgrade id
-	Levels = "RemoteEvent", -- server: this player's upgrade levels
+	Paint = "RemoteEvent", -- client: paint id to buy or put on
+	Met = "RemoteEvent", -- client: heard the uncle's story
+	Land = "RemoteEvent", -- client: get out at my pad
+	Profile = "RemoteEvent", -- server: this player's levels, paint, owned paints, met
 	Ready = "RemoteEvent", -- client: listening, send me everyone's state
 }
 
