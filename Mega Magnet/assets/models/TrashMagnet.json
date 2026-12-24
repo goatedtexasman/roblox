@@ -1,0 +1,22 @@
+{
+ "id": "TrashMagnet",
+ "meshes": [
+  {
+   "name": "TrashMagnet",
+   "group": "body",
+   "size": [
+    6.755,
+    6.216,
+    6.314
+   ],
+   "offset": [
+    -0.139,
+    1.478,
+    0.022
+   ],
+   "triangles": 4248
+  }
+ ],
+ "triangles": 4248,
+ "problems": []
+}

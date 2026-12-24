@@ -1,0 +1,92 @@
+{
+ "id": "OldBucket",
+ "meshes": [
+  {
+   "name": "OldBucket_paint",
+   "group": "paint",
+   "size": [
+    6.615,
+    5.486,
+    18.704
+   ],
+   "offset": [
+    -0.0,
+    0.74,
+    3.972
+   ],
+   "triangles": 1536
+  },
+  {
+   "name": "OldBucket",
+   "group": "body",
+   "size": [
+    7.696,
+    7.024,
+    20.377
+   ],
+   "offset": [
+    -0.002,
+    0.588,
+    3.834
+   ],
+   "triangles": 5824
+  },
+  {
+   "name": "OldBucket_glass",
+   "group": "glass",
+   "size": [
+    4.8,
+    1.75,
+    1.38
+   ],
+   "offset": [
+    -0.0,
+    2.175,
+    -4.59
+   ],
+   "triangles": 80
+  },
+  {
+   "name": "OldBucket_rotor",
+   "group": "rotor",
+   "size": [
+    19.964,
+    0.85,
+    1.701
+   ],
+   "offset": [
+    0.032,
+    4.325,
+    0.9
+   ],
+   "triangles": 484,
+   "pivot": [
+    -0.0,
+    4.15,
+    0.9
+   ]
+  },
+  {
+   "name": "OldBucket_tailrotor",
+   "group": "tailrotor",
+   "size": [
+    0.428,
+    2.911,
+    2.784
+   ],
+   "offset": [
+    0.72,
+    1.435,
+    12.865
+   ],
+   "triangles": 212,
+   "pivot": [
+    0.72,
+    1.35,
+    12.7
+   ]
+  }
+ ],
+ "triangles": 8136,
+ "problems": []
+}
