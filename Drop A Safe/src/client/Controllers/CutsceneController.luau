@@ -156,9 +156,8 @@ local function onEvent(mine, event, rarity)
 	local rank = Reveal.Rank(rarity.Id)
 	if event == "Step" then
 		plate:Step(rarity)
-		Sounds.Cue("Tick", nil, 0.7, 0.8 + rank * 0.12)
+		Sounds.Dial(rank)
 		if rank > 1 then
-			Sounds.Cue("Metal", nil, 0.2, 0.9 + rank * 0.08)
 			CameraFx.Punch(0.3 + rank * 0.12)
 			CameraFx.Fov(-2 - rank) -- a jump closer
 		end

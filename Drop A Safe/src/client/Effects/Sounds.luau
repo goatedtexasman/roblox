@@ -45,6 +45,8 @@ Sounds.List = {
 
 	-- Opening a safe: one tick per rarity passed, then the sound of the real one
 	Tick = { Id = "rbxasset://sounds/volume_slider.ogg", Volume = 0.12 },
+	Dial = { Id = "rbxasset://sounds/volume_slider.ogg", Volume = 0.5 }, -- one notch of the safe's dial
+	DialStop = { Id = "rbxasset://sounds/volume_slider.ogg", Volume = 0.8, Speed = 0.55 }, -- the dial catching
 	Common = { Id = 9117848338, Volume = 0.1 },
 	Uncommon = { Id = 9126073318, Volume = 0.45 },
 	Rare = { Id = 9116395085, Volume = 2.5, Start = 0.15, Length = 1.8 },
@@ -113,6 +115,17 @@ function Sounds.Cue(name, position, volume, speed)
 		end)
 	end
 	Debris:AddItem(sound, 8)
+end
+
+-- The safe's dial spinning up to the next rarity, then catching. rank is 1 for Common up to 7
+-- for Secret: the higher it is, the faster and higher the notches go by.
+function Sounds.Dial(rank)
+	local gap = 0.075 - 0.0075 * (rank - 1)
+	local notches = 3 + rank
+	for i = 1, notches do
+		task.delay((i - 1) * gap, Sounds.Cue, "Dial", nil, 1, 0.9 + 0.08 * rank + 0.015 * i)
+	end
+	task.delay(notches * gap, Sounds.Cue, "DialStop", nil, 1, 0.9 + 0.07 * rank)
 end
 
 -- Loads everything up front so the first smash is not silent
