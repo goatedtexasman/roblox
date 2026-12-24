@@ -1,4 +1,4 @@
-"""python render.py out.png view [paint]   views: hero, front, back, side, top, game, magnet, under, paints"""
+"""python render.py out.png view [OldBucket]   views: hero, front, back, side, top, game, magnet, under, paints"""
 import json, math, os, sys
 import bpy, numpy as np
 from mathutils import Vector
@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import HERE, linear, rgb
 PAINTS = {"rust": (140, 95, 70), "red": (200, 55, 50), "blue": (60, 140, 220), "green": (90, 120, 70), "black": (40, 40, 45), "gold": (255, 200, 40)}
 out, view = sys.argv[1], sys.argv[2]
+ID = next((a for a in sys.argv[3:] if not a.startswith("--")), "OldBucket")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene
 
@@ -38,12 +39,14 @@ ground, W, H, lens = -2.9, 1200, 800, 50
 if view == "magnet": load("TrashMagnet"); ground = -1.5; eye, aim, W, H = (-8, -13, 8), (0, 0, 1.2), 1000, 800
 elif view == "under": load("TrashMagnet"); ground = -40; eye, aim, W, H = (7, -11, -8), (0, 0, 1), 1000, 800
 elif view == "game":
-    load("OldBucket", (0, 0, 55)); load("TrashMagnet", (6, 4, 30)); rope((0, 0, 52.7), (6, 4, 34.4)); ground = 0; eye, aim = (4, 85, 115), (4, 0, 34)
+    load(ID, (0, 0, 55)); load("TrashMagnet", (6, 4, 30)); rope((0, 0, 52.7), (6, 4, 34.4)); ground = 0; eye, aim = (4, 85, 115), (4, 0, 34)
+elif view == "pair":
+    load("OldBucket", (-12, 0, 0)); load(ID, (12, 0, 0)); eye, aim, W, H = (-14, -44, 20), (0, 1, 1), 1500, 750
 elif view == "paints":
-    for k, p in enumerate(PAINTS): load("OldBucket", ((k % 3 - 1) * 17, (k // 3) * 24, 0), p, 90)
+    for k, p in enumerate(PAINTS): load(ID, ((k % 3 - 1) * 17, (k // 3) * 24, 0), p, 90)
     eye, aim, W, H = (-26, -52, 38), (0, 9, 0), 1400, 900
 else:
-    load("OldBucket")
+    load(ID)
     eye, aim = {"hero": ((-15, -22, 9), (0, 1.8, 0.6)), "front": ((0, -30, 4), (0, 0, 0.7)), "back": ((16, 28, 12), (0, 3, 0.5)),
                 "side": ((-32, 3, 5), (0, 3, 0.6)), "top": ((-6, -10, 32), (0, 3, 0)), "near": ((-9, -14, 5), (0, -1.5, 0.6)), "right": ((14, -20, 6), (0, 2, 0.6))}[view]
 bpy.ops.mesh.primitive_plane_add(size=600, location=(0, 0, ground))

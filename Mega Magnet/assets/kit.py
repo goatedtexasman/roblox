@@ -19,7 +19,7 @@ from mathutils import Vector, Euler, Matrix, noise
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEXTURE = 1024
 PALETTE = {
-    "white": "FFFFFF",
+    "white": "FFFFFF", "orange": "EE7B2D",
     "steel": "A3ADB8", "lightsteel": "CBD2D8", "iron": "5C6068", "darkiron": "383B44", "black": "24252C",
     "rust": "B8612F", "darkrust": "6E3D27", "copper": "D9803F", "wood": "C08A50", "darkwood": "8A5A33",
     "tape": "B9BEC2", "yellow": "F7C531", "red": "D2403A", "cream": "FFEFC4", "teal": "3FA79B",
@@ -73,6 +73,26 @@ class Item:
         a, b = Vector(a), Vector(b); d = b - a
         o = self.cyl(r, d.length, (a + b) / 2, color, sides=sides, **{"bevel": 0, **kw})
         o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        return o
+
+    def dome(self, r, at, color="glass", low=-0.3, back=0.9, across=18, up=9, **kw):
+        """Open bubble: the part of an ellipsoid (radii r) above `low` and in front of `back`, both as -1..1."""
+        bm = bmesh.new(); rows = []
+        half = math.acos(-back)   # how far round from the nose
+        top = math.pi / 2 - 0.02
+        for j in range(up + 1):
+            e = math.asin(low) + (top - math.asin(low)) * j / up
+            row = []
+            for k in range(across + 1):
+                a = -half + 2 * half * k / across
+                y = min(-math.cos(a) * math.cos(e), back)
+                row.append(bm.verts.new((math.sin(a) * math.cos(e) * r[0], y * r[1], math.sin(e) * r[2])))
+            rows.append(row)
+        for a, b in zip(rows, rows[1:]):
+            for k in range(across): bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+        # normals must point out: an open surface has no inside for recalc to go by
+        o = self._mesh(bm, at, (0, 0, 0), (1, 1, 1), color=color, **{"smooth": 80, **kw})
+        if sum((p.normal.dot(p.center) for p in o.data.polygons)) < 0: o.data.flip_normals()
         return o
 
     def loft(self, rings, color="white", sides=32, power=2.6, dent=0, closed=True, **kw):
@@ -273,7 +293,8 @@ class Item:
         img.filepath_raw = os.path.join(HERE, "models", name + ".png"); img.file_format = "PNG"; img.save(); img.pack()
         return img
 
-    def finish(self, paint=(140, 95, 70)):
+    def finish(self, paint=(140, 95, 70), factory=None):
+        """factory: colour a helicopter wears before its first paint job, instead of rust over bare paint."""
         for d in ("models", "blend"): os.makedirs(os.path.join(HERE, d), exist_ok=True)
         out = self._join()
         if bpy.context.scene.world is None: bpy.context.scene.world = bpy.data.worlds.new("World")
@@ -299,7 +320,10 @@ class Item:
                 spot = (np.array(rgb("C46A35")) * (1 - core) + np.array(rgb("7A4128")) * core) * shade
                 dark = np.clip(1 - shade, 0, 1)
                 alpha = rust + (1 - rust) * dark
-                px = np.concatenate([spot * rust / np.maximum(alpha, 1e-4), alpha], -1)
+                if factory and kind == "rusty":   # opaque, so the paint's Color never shows
+                    px = np.concatenate([np.array(rgb(factory)) * shade, np.ones_like(shade)], -1)
+                    alpha = px[..., 3:]
+                else: px = np.concatenate([spot * rust / np.maximum(alpha, 1e-4), alpha], -1)
                 self._save(px, f"{self.id}_paint_{kind}")
                 if kind == "rusty":
                     flat = np.array(paint) / 255 * (1 - alpha) + px[..., :3] * alpha

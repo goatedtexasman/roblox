@@ -1,0 +1,92 @@
+{
+ "id": "CropDuster",
+ "meshes": [
+  {
+   "name": "CropDuster_paint",
+   "group": "paint",
+   "size": [
+    6.348,
+    6.251,
+    20.607
+   ],
+   "offset": [
+    -0.0,
+    0.992,
+    4.44
+   ],
+   "triangles": 1064
+  },
+  {
+   "name": "CropDuster",
+   "group": "body",
+   "size": [
+    19.628,
+    7.705,
+    21.876
+   ],
+   "offset": [
+    -0.0,
+    0.948,
+    4.771
+   ],
+   "triangles": 7630
+  },
+  {
+   "name": "CropDuster_glass",
+   "group": "glass",
+   "size": [
+    6.678,
+    4.091,
+    6.592
+   ],
+   "offset": [
+    -0.0,
+    1.804,
+    -2.748
+   ],
+   "triangles": 224
+  },
+  {
+   "name": "CropDuster_rotor",
+   "group": "rotor",
+   "size": [
+    22.0,
+    1.16,
+    6.35
+   ],
+   "offset": [
+    -0.0,
+    5.02,
+    2.0
+   ],
+   "triangles": 796,
+   "pivot": [
+    -0.0,
+    4.95,
+    2.0
+   ]
+  },
+  {
+   "name": "CropDuster_tailrotor",
+   "group": "tailrotor",
+   "size": [
+    0.38,
+    3.22,
+    0.55
+   ],
+   "offset": [
+    0.85,
+    1.5,
+    13.7
+   ],
+   "triangles": 256,
+   "pivot": [
+    0.85,
+    1.5,
+    13.7
+   ]
+  }
+ ],
+ "triangles": 9970,
+ "problems": []
+}
