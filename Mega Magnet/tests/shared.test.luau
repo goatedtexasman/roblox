@@ -45,4 +45,14 @@ for _, id in { "Cone", "Bin", "Bench", "Cow", "Car", "Car", "Car", "Car", "Truck
 	have += 1
 end
 check("every size can be reached", reachable)
+local Upgrades = require("../src/shared/Upgrades")
+local Stats = require("../src/shared/Stats")
+check("upgrades get dearer then stop", Stats.cost(Upgrades[1], 1) > Stats.cost(Upgrades[1], 0) and Stats.cost(Upgrades[1], Upgrades[1].max) == nil)
+check("a house is locked without the magnet", Stats.blocked(Items.House, 30, {}) ~= nil)
+check("the magnet unlocks a house", Stats.blocked(Items.House, 30, { strength = 2 }) == nil)
+check("the magnet lifts things sooner", Stats.need(Items.Car, { strength = 3 }) < Items.Car.need)
+local upgraded = Stats.config(Config, { engine = 6, steady = 5, grip = 5 })
+check("upgrades help flying", upgraded.TopSpeed > Config.TopSpeed and upgraded.Damping > Config.Damping)
+check("grip still loses something", upgraded.CrashLoses > 0 and upgraded.CrashLoses < Config.CrashLoses)
+check("flight settings are left alone", Config.TopSpeed == 55)
 assert(failed == 0, failed .. " failed")

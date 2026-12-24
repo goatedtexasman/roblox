@@ -1,11 +1,14 @@
 -- Items, hauls and pay. The server decides what is stuck to whom; each client flies its own helicopter.
 local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Haul = require(ReplicatedStorage.Shared.Haul)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 
 Players.CharacterAutoLoads = false -- you are the helicopter
 
@@ -28,6 +31,9 @@ local SPOTS = {
 	Car = { { -160, -45 }, { -60, -50 }, { 45, -55 }, { 155, -50 }, { 60, -10 } },
 	Truck = { { -110, -160 }, { 30, -170 }, { 150, -170 } },
 	Shed = { { -190, -200 }, { 90, -210 } },
+	House = { { -100, -232 }, { 160, -232 } },
+	Ship = { { 20, -238 } },
+	Statue = { { 232, -215 } },
 }
 
 local function spawnItem(id, x, z, ownerId)
@@ -44,6 +50,23 @@ local function spawnItem(id, x, z, ownerId)
 	if ownerId then
 		part:SetAttribute("Owner", ownerId)
 		part:SetAttribute("OwnerUntil", workspace:GetServerTimeNow() + Config.OwnerSeconds)
+	end
+	if item.level > 0 then
+		local sign = Instance.new("BillboardGui")
+		sign.Size = UDim2.fromOffset(130, 26)
+		sign.StudsOffsetWorldSpace = Vector3.new(0, item.y / 2 + 5, 0)
+		sign.AlwaysOnTop = true
+		sign.MaxDistance = 320
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0
+		label.Text = `{item.name}: Magnet {item.level}`
+		label.Parent = sign
+		sign.Parent = part
 	end
 	part.Parent = loose
 	return part
@@ -63,7 +86,25 @@ for id, list in SPOTS do
 	end
 end
 
-local players = {} -- [Player] = { yard, haul, heli, magnet, reported, crashed }
+local players = {} -- [Player] = { yard, haul, heli, magnet, reported, crashed, levels, save }
+
+-- Saving works once the place is published with API access on. Without it, progress lasts the visit.
+local hasStore, store = pcall(DataStoreService.GetDataStore, DataStoreService, "MegaMagnet1")
+if not hasStore then
+	warn("[Save] off:", store)
+end
+
+local function save(player)
+	local data = players[player]
+	-- Never write over a save that could not be read
+	if not data or not data.save then
+		return
+	end
+	local ok, err = pcall(store.SetAsync, store, tostring(player.UserId), { cash = player.leaderstats.Cash.Value, levels = data.levels })
+	if not ok then
+		warn("[Save] failed:", err)
+	end
+end
 
 local function send(player)
 	Remotes.State:FireAllClients(player.UserId, players[player].haul, players[player].yard)
@@ -83,15 +124,33 @@ local function join(player)
 		yard += 1
 	end
 	local start = Vector3.new(Config.Yards[yard], Config.Cruise, Config.YardZ)
-	players[player] = { yard = yard, haul = {}, heli = start, magnet = start - Vector3.yAxis * Config.RopeShort, reported = os.clock(), crashed = 0 }
+	players[player] = { yard = yard, haul = {}, heli = start, magnet = start - Vector3.yAxis * Config.RopeShort, reported = os.clock(), crashed = 0, levels = {}, save = false }
+	local data = players[player]
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	local cash = Instance.new("IntValue")
 	cash.Name = "Cash"
 	cash.Parent = stats
-	stats.Parent = player
 	send(player)
+
+	local ok, saved = false, nil
+	if hasStore then
+		ok, saved = pcall(store.GetAsync, store, tostring(player.UserId))
+	end
+	if not player.Parent then
+		return
+	end
+	if ok then
+		data.save = true
+		if saved then
+			cash.Value = saved.cash or 0
+			data.levels = saved.levels or {}
+		end
+	end
+	-- Cash appears only once loading is over, so nothing earned early is overwritten
+	stats.Parent = player
+	Remotes.Levels:FireClient(player, data.levels)
 end
 
 -- Moves a point out of any building, where nothing could ever pick it up again
@@ -136,7 +195,7 @@ Remotes.Report.OnServerEvent:Connect(function(player, heli, magnet)
 	end
 	local now = os.clock()
 	-- Ignore jumps no helicopter could make
-	if flat(heli, data.heli) > Config.TopSpeed * 1.5 * (now - data.reported) + 15 or flat(magnet, heli) > Config.RopeLong then
+	if flat(heli, data.heli) > Stats.config(Config, data.levels).TopSpeed * 1.5 * (now - data.reported) + 15 or flat(magnet, heli) > Config.RopeLong then
 		return
 	end
 	data.heli, data.magnet, data.reported = heli, magnet, now
@@ -158,7 +217,7 @@ Remotes.Grab.OnServerEvent:Connect(function(player, part)
 		return
 	end
 	local reach = Haul.radius(Items, data.haul) + math.max(part.Size.X, part.Size.Z) / 2 + 12
-	if #data.haul < Items[id].need or (part.Position - data.magnet).Magnitude > reach then
+	if Stats.blocked(Items[id], #data.haul, data.levels) or (part.Position - data.magnet).Magnitude > reach then
 		return
 	end
 	table.insert(data.haul, id)
@@ -168,14 +227,14 @@ end)
 
 Remotes.Release.OnServerEvent:Connect(function(player)
 	local data = players[player]
-	if not data or #data.haul == 0 then
+	if not data or #data.haul == 0 or not player:FindFirstChild("leaderstats") then
 		return
 	end
 	local haul = data.haul
 	data.haul = {}
 	local home = Vector3.new(Config.Yards[data.yard], 0, Config.YardZ)
 	if flat(data.magnet, home) <= Config.YardRadius then
-		local pay = Haul.value(Items, haul, Config.BonusPerItem)
+		local pay = Stats.pay(Haul.value(Items, haul, Config.BonusPerItem), data.levels)
 		player.leaderstats.Cash.Value += pay
 		Remotes.Note:FireClient(player, `+${pay}  ({#haul} {#haul == 1 and "thing" or "things"})`)
 	else
@@ -192,7 +251,7 @@ Remotes.Crash.OnServerEvent:Connect(function(player)
 	end
 	data.crashed = os.clock()
 	local lost = {}
-	for _ = 1, math.ceil(#data.haul * Config.CrashLoses) do
+	for _ = 1, math.ceil(#data.haul * Stats.config(Config, data.levels).CrashLoses) do
 		table.insert(lost, table.remove(data.haul))
 	end
 	scatter(player, lost, data.magnet)
@@ -200,18 +259,57 @@ Remotes.Crash.OnServerEvent:Connect(function(player)
 	send(player)
 end)
 
+Remotes.Buy.OnServerEvent:Connect(function(player, id)
+	local data = players[player]
+	local cash = player:FindFirstChild("leaderstats") and player.leaderstats.Cash
+	if not data or not cash then
+		return
+	end
+	for _, upgrade in Upgrades do
+		if upgrade.id == id then
+			local level = data.levels[id] or 0
+			local cost = Stats.cost(upgrade, level)
+			if cost and cash.Value >= cost then
+				cash.Value -= cost
+				data.levels[id] = level + 1
+				Remotes.Levels:FireClient(player, data.levels)
+				Remotes.Note:FireClient(player, `{upgrade.name} is now Lv {level + 1}!`)
+			end
+		end
+	end
+end)
+
 -- A client asks once it is listening, so nothing sent while it loaded is lost
 Remotes.Ready.OnServerEvent:Connect(function(player)
 	for other, data in players do
 		Remotes.State:FireClient(player, other.UserId, data.haul, data.yard)
 	end
+	local data = players[player]
+	if data and player:FindFirstChild("leaderstats") then
+		Remotes.Levels:FireClient(player, data.levels)
+	end
 end)
 
 Players.PlayerAdded:Connect(join)
 for _, player in Players:GetPlayers() do
-	join(player)
+	task.spawn(join, player)
 end
 Players.PlayerRemoving:Connect(function(player)
+	save(player)
 	players[player] = nil
 	Remotes.State:FireAllClients(player.UserId, {}, nil)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(90)
+		for player in players do
+			save(player)
+		end
+	end
+end)
+game:BindToClose(function()
+	for player in players do
+		save(player)
+	end
 end)

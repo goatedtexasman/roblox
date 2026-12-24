@@ -9,8 +9,10 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Haul = require(ReplicatedStorage.Shared.Haul)
 local Swing = require(ReplicatedStorage.Shared.Swing)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Rig = require(script.Parent.Rig)
 local Hud = require(script.Parent.Hud)
+local Shop = require(script.Parent.Shop)
 
 local me = Players.LocalPlayer
 local map = workspace:WaitForChild("Map")
@@ -146,9 +148,9 @@ local function touch(magnet)
 			if owner and owner ~= me.UserId and workspace:GetServerTimeNow() < part:GetAttribute("OwnerUntil") then
 				continue
 			end
-			local missing = Items[id].need - #haul
-			if missing > 0 then
-				Hud.say(`{Items[id].name} is too heavy. Stick {missing} more first`, 1.5)
+			local blocked = Stats.blocked(Items[id], #haul, Shop.levels)
+			if blocked then
+				Hud.say(`{Items[id].name} {blocked}`, 1.5)
 			else
 				Remotes.Grab:FireServer(part)
 				return -- one at a time, so the next one sees the bigger haul
@@ -173,7 +175,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	local x, z, lower = steer()
-	Swing.step(state, dt, x, z, lower, Haul.mass(Items, haul), Config)
+	Swing.step(state, dt, x, z, lower, Haul.mass(Items, haul), Stats.config(Config, Shop.levels))
 	local before = lastCrash
 	collide(Vector3.new(Swing.magnet(state, Config.Cruise, radius)))
 	if lastCrash ~= before then
@@ -197,7 +199,7 @@ RunService.RenderStepped:Connect(function(dt)
 	camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 90, 85) + jitter, focus + jitter)
 
 	Hud.haul.Text = #haul == 0 and "Grab something!"
-		or `{#haul} {#haul == 1 and "thing" or "things"}  x{string.format("%.2f", Haul.multiplier(haul, Config.BonusPerItem))}  =  ${Haul.value(Items, haul, Config.BonusPerItem)}`
+		or `{#haul} {#haul == 1 and "thing" or "things"}  x{string.format("%.2f", Haul.multiplier(haul, Config.BonusPerItem))}  =  ${Stats.pay(Haul.value(Items, haul, Config.BonusPerItem), Shop.levels)}`
 	-- Measured from the magnet, as the server does: it can swing well clear of the helicopter
 	local away = Vector2.new(home.X - magnet.X, home.Z - magnet.Z)
 	if away.Magnitude < Config.YardRadius then

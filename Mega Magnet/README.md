@@ -1,6 +1,6 @@
 # Mega Magnet (gray-block test)
 
-Fly a helicopter with a magnet under it. Everything it touches sticks, the ball grows and swings, and you only get paid if you drop it in your own yard. This version exists to answer one question: is that fun? No shop, pets, passes or art yet. The pitch is [New Roblox game: three core loops](https://claude.ai/artifact/NicevR1Hv8MZXjCdjc1Buv).
+Fly a helicopter with a magnet under it. Everything it touches sticks, the ball grows and swings, and you only get paid if you drop it in your own yard. This version exists to answer one question: is that fun? There are cash upgrades (the UPGRADES button or **G**) and bigger things that need a stronger magnet. No pets, passes or art yet. Progress saves once the place is published with API access on. The pitch is [New Roblox game: three core loops](https://claude.ai/artifact/NicevR1Hv8MZXjCdjc1Buv).
 
 ## Play it
 
@@ -13,12 +13,13 @@ Open the file in Roblox Studio and press Play. Fly with WASD or arrows, hold **S
 | File | Does |
 |---|---|
 | `src/shared/Config.luau` | Every number that changes the feel |
-| `src/shared/Items.luau` | What can be grabbed, and how big a haul it needs |
+| `src/shared/Items.luau` | What can be grabbed, how big a haul and what magnet level it needs |
+| `src/shared/Upgrades.luau`, `Stats.luau` | Upgrade prices and what each level does |
 | `src/shared/Swing.luau` | Helicopter and pendulum physics (our own, not Roblox's) |
 | `src/shared/Haul.luau` | Weight, value and ball size |
 | `src/server/Main.server.luau` | Items, hauls, yards, pay |
 | `src/server/World/MapBuilder.luau` | The block map |
-| `src/client` | `Main` flies and draws, `Rig` is one helicopter, `Hud` is the screen |
+| `src/client` | `Main` flies and draws, `Rig` is one helicopter, `Hud` is the screen, `Shop` is the upgrade board |
 
 Each client flies its own helicopter and the server checks grabs and pay. That is fine for a test, but a cheater could fake their position within speed limits.
 

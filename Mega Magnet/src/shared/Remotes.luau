@@ -9,6 +9,8 @@ local EVENTS = {
 	Crash = "RemoteEvent", -- client
 	State = "RemoteEvent", -- server: userId, haul, yard (yard nil = player left)
 	Note = "RemoteEvent", -- server: text for this player
+	Buy = "RemoteEvent", -- client: upgrade id
+	Levels = "RemoteEvent", -- server: this player's upgrade levels
 	Ready = "RemoteEvent", -- client: listening, send me everyone's state
 }
 
