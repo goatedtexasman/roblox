@@ -25,8 +25,11 @@ local function make(class, props, parent)
 end
 
 local function label(class, props, parent)
-	props.Font = props.Font or Enum.Font.GothamBold
-	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	-- A Frame has no text properties, and setting one stops the script
+	if class ~= "Frame" then
+		props.Font = props.Font or Enum.Font.GothamBold
+		props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	end
 	props.BorderSizePixel = 0
 	local made = make(class, props, parent)
 	make("UICorner", { CornerRadius = UDim.new(0, 8) }, made)
