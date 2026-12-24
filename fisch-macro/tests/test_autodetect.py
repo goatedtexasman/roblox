@@ -481,5 +481,32 @@ class TestPinionsAria(unittest.TestCase):
         self.assertEqual((cfg.fish_color, cfg.bar_color), (fish, bar))
 
 
+class TestDimmedBar(unittest.TestCase):
+    """tests/data/dim_bar_*.png: strips of a real Luminescent Oath reel with the fish outside the
+    bar, which is then a dim block in a colour of its own. In the first the rod's bright slash
+    crosses the fish line (it used to be read as a tiny bar)."""
+    CASES = {363: (478, 836, 1391), 420: (304, 482, 1036), 460: None}
+
+    def test_read_while_the_markers_show(self):
+        for n, want in self.CASES.items():
+            st = vision.analyze_reel(_load_rgb("dim_bar_%d.png" % n), Config(), ui_present=True)
+            self.assertIsNotNone(st, n)
+            self.assertAlmostEqual(st.bar_right - st.bar_left, 554, delta=6)
+            if want:
+                for got, exp in zip((st.fish_x, st.bar_left, st.bar_right), want):
+                    self.assertAlmostEqual(got, exp, delta=4)
+
+    def test_empty_track_has_no_bar(self):
+        img = np.full((14, 1420, 3), (10, 2, 2), np.uint8)
+        img[:, 700:712] = (67, 75, 91)                       # just the fish line
+        self.assertIsNone(vision.analyze_reel(img, Config(), ui_present=True))
+
+    def test_not_used_once_the_markers_are_gone(self):
+        img = np.full((14, 1420, 3), (10, 2, 2), np.uint8)
+        img[:, 300:800] = (90, 90, 40)
+        self.assertIsNotNone(vision.analyze_reel(img, Config(), ui_present=True))
+        self.assertIsNone(vision.analyze_reel(img, Config(), ui_present=False))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

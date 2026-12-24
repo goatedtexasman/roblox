@@ -56,6 +56,12 @@ def log(msg: str) -> None:
             pass
 
 
+# A reel seen again within this long of "reel done" is the same one; a new one takes ~1 s to come.
+SAME_REEL_S = 0.7
+# Looks in a row that must show a reel at the last one's place.
+REEL_BACK_LOOKS = 3
+
+
 class Macro:
     def __init__(self, cfg: Config):
         self.cfg = cfg
@@ -250,7 +256,15 @@ class Macro:
             self.state = "reeling"
             self.reel()
             self.state = "cooldown"
-            self.sleep(self.cfg.post_catch_delay_s)
+            while (waited := self.cooldown()) is not None:
+                if waited < SAME_REEL_S:
+                    log("the reel is still going, carrying on")
+                    self.stats["reels"] -= 1         # one reel, not two
+                else:
+                    log("another reel started by itself")
+                self.state = "reeling"
+                self.reel()
+                self.state = "cooldown"
         else:
             self.stats["no_bite"] += 1
             log("no reel within %.0fs, recasting" % self.cfg.shake_timeout_s)
@@ -258,6 +272,39 @@ class Macro:
             self.sleep(0.3)
             winput.click()
             self.sleep(1.0)
+
+    def cooldown(self) -> float | None:
+        """Wait post_catch_delay_s, watching the reel's place. If a reel is on screen there, return
+        how long it took to show (reel it, don't cast); None once the wait is over.
+
+        An effect over the bar and a marker ("FROZEN!") looks like the end of the reel for a
+        moment, and some catches start a second reel about a second later without a cast."""
+        start = time.perf_counter()
+        seen = 0
+        while (waited := time.perf_counter() - start) < self.cfg.post_catch_delay_s:
+            seen = seen + 1 if self.reel_at_known_place() else 0
+            if seen >= REEL_BACK_LOOKS:
+                return waited
+            self.sleep(min(0.05, max(0.0, self.cfg.post_catch_delay_s - waited)))
+        return None
+
+    def reel_at_known_place(self) -> bool:
+        """Is a reel plainly on screen where the last one was, even with its bar dimmed (which
+        auto-detect does not see)? Needs the end markers, a bar and a full-height fish line."""
+        cfg = self.cfg
+        if not (cfg.auto_detect and cfg.reel_region):
+            return False
+        if cfg.reel_style == "aria":
+            st = self.read_reel()                    # its own UI has no end markers
+            return st is not None and st.fish_x is not None
+        if not cfg.reel_markers:
+            return False
+        rect, strip, left, right = self._reel_layout(cfg.reel_region, cfg.reel_markers)
+        img = self.grabber.grab(self.abs_rect(rect))
+        if not self.marker_watch.update(img[left], img[right]):
+            return False
+        st = vision.analyze_reel(img[strip], cfg, ui_present=True)
+        return vision.reel_in_view(img[strip], st, cfg)
 
     def already_shaking(self) -> bool:
         """True if SHAKE buttons are already up, e.g. because a mouse hold at the end of the last
@@ -289,6 +336,7 @@ class Macro:
         self.finder.reset()
         clicked: list[tuple[int, int, int, float]] = []   # recent clicks: x, y, r, time
         self._shake_seen = []
+        known = 0                    # looks in a row with a reel at the last one's place
         if nav:
             winput.press_key(cfg.nav_key)
             self.sleep(0.05)
@@ -298,6 +346,9 @@ class Macro:
                 self.check()
                 frame = self.grabber.grab(self.client) if not nav else None
                 if self.reel_visible(frame):
+                    return True
+                known = known + 1 if self.reel_at_known_place() else 0
+                if known >= REEL_BACK_LOOKS:
                     return True
                 if nav:
                     winput.press_key("enter")
