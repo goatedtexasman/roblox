@@ -11,6 +11,7 @@ local LootConfig = require(Shared.Config.Loot)
 local Models = require(Shared.Util.Models)
 local Remotes = require(Shared.Remotes)
 local CarryService = require(script.Parent.CarryService)
+local CheckpointService = require(script.Parent.CheckpointService)
 local CharacterService = require(script.Parent.CharacterService)
 local map = require(script.Parent.Parent.World.Map)
 
@@ -94,12 +95,16 @@ end
 
 -- Puts fresh loot in a player's hands. Knocked loose, it lies there until they pick it up again.
 function LootService.Give(player, item)
-	return CarryService.Give(player, {
+	local given = CarryService.Give(player, {
 		Kind = "Loot", Id = item.Id, Name = item.Name, Model = Models.Loot(item), Item = item,
 		OnDrop = function(position, dropper)
 			LootService.Spawn(item, position, dropper)
 		end,
 	})
+	if given then
+		CheckpointService.Step(player, "Picked up loot")
+	end
+	return given
 end
 
 return LootService

@@ -18,6 +18,7 @@ local Stats = require(Shared.Util.Stats)
 local PassConfig = require(Shared.Config.Passes)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
+local CheckpointService = require(script.Parent.CheckpointService)
 local CarryService = require(script.Parent.CarryService)
 local CharacterService = require(script.Parent.CharacterService)
 local map = require(script.Parent.Parent.World.Map)
@@ -257,6 +258,7 @@ local function checkDelivery(plot)
 		item.OnDelivered()
 	end
 	put(plot, n, item.Item)
+	CheckpointService.Step(player, "Put loot on base")
 	toast(player, item.Name .. ": +" .. Format.Cash(item.Item.Income * Stats.IncomeMultiplier(player)) .. "/s", GREEN, "Deliver")
 end
 

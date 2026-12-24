@@ -6,6 +6,7 @@ local Perks = require(Shared.Util.Perks)
 local Tree = require(Shared.Util.Tree)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
+local CheckpointService = require(script.Parent.CheckpointService)
 local PlotService = require(script.Parent.PlotService)
 local CarryService = require(script.Parent.CarryService)
 local LootService = require(script.Parent.LootService)
@@ -31,6 +32,7 @@ function UpgradeService.Buy(player, id)
 	end
 	if DataService.Spend(player, upgrade.Cost(data[id])) then
 		DataService.Set(player, id, data[id] + 1)
+		CheckpointService.Step(player, "Bought an upgrade")
 		Remotes.Toast:FireClient(player, if upgrade.Ability then "New ability: " .. upgrade.Name else upgrade.Name .. " upgraded", Color3.fromRGB(120, 255, 130))
 	else
 		Remotes.Toast:FireClient(player, "Not enough cash", Color3.fromRGB(255, 110, 110))

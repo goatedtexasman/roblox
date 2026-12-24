@@ -20,6 +20,7 @@ local Stats = require(Shared.Util.Stats)
 local Plus = require(Shared.Util.Plus)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
+local CheckpointService = require(script.Parent.CheckpointService)
 local CarryService = require(script.Parent.CarryService)
 local CharacterService = require(script.Parent.CharacterService)
 local StunService = require(script.Parent.StunService)
@@ -36,12 +37,16 @@ local RED = Color3.fromRGB(255, 110, 110)
 
 -- Puts a safe in their hands. Returns false if it can't.
 function SafeService.Give(player, tier)
-	return CarryService.Give(player, {
+	local given = CarryService.Give(player, {
 		Kind = "Safe", Id = tier.Id, Name = tier.Name, Model = Models.Safe(tier, Plus.Has(player)), Tier = tier,
 		OnDrop = function(position, dropper)
 			SafeService.Rest(tier, position, dropper)
 		end,
 	})
+	if given then
+		CheckpointService.Step(player, "Grabbed a safe")
+	end
+	return given
 end
 
 -- An unbroken safe sitting somewhere. Only owner, who left it there, can pick it up again.
@@ -131,6 +136,7 @@ local function smash(model, state, position)
 	local item = SafeService.NextLoot or Luck.Roll(luck, rng) -- NextLoot is only set by DebugService, in Studio
 	SafeService.NextLoot = nil
 	local wrecked = PropService.Smash(position)
+	CheckpointService.Step(owner, "Safe smashed")
 	-- An airdrop has no cutscene, so nothing to hide
 	local revealAt = if owner then workspace:GetServerTimeNow() + Reveal.Times(item.Rarity).Mystery else nil
 	local loot = LootService.Spawn(item, position, owner, revealAt)
@@ -224,6 +230,7 @@ function SafeService.Drop(player)
 	end
 	CarryService.Take(player)
 	item.Model:Destroy()
+	CheckpointService.DroppedSafe(player)
 	SprintService.SecondWind(player)
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)

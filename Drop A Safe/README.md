@@ -38,6 +38,7 @@ Saving only works once the place is published and Game Settings > Security > Ena
 | Service | Does |
 |---|---|
 | DataService | Load, save, the only place player values change |
+| CheckpointService | First-visit funnel and where new players left, for Creator Hub analytics |
 | PassService | Game passes: asks Roblox who owns what, opens the purchase window |
 | KeptService | Things bought once and kept, sold only in the game: saves who owns them |
 | PetService | Which pet follows each player |
