@@ -25,6 +25,7 @@ local TreeView = require(script.Parent.TreeView)
 local UpgradesPage = {}
 local player = Players.LocalPlayer
 local PHONE_ZOOM = 0.8 -- names are 12 pixels high at this
+local DOUBLE_CLICK = 0.5 -- seconds: two clicks on a hexagon this close together buy it
 local HALF = Vector2.new(74, 66) -- room for half a hexagon when fitting the tree
 local HUB = { Id = "Hub", At = { 0, 0 }, Name = "Your safe", Color = Theme.SteelLight, Model = "Hub", Levels = 0, Special = true }
 
@@ -95,6 +96,7 @@ function UpgradesPage.New(parent, board)
 		end
 	end
 
+	local clicked, clickedAt = nil, 0 -- the last hexagon clicked, and when
 	local function wire(id)
 		return function(button)
 			button.InputBegan:Connect(view.Begin)
@@ -102,8 +104,13 @@ function UpgradesPage.New(parent, board)
 				if not view.IsClick(input) then
 					return
 				end
-				-- The BUY button is a long way off for a gamepad, so pressing the hexagon buys
-				if selected == id and Layout.Gamepad then
+				local twice = clicked == id and os.clock() - clickedAt <= DOUBLE_CLICK
+				clicked, clickedAt = id, os.clock()
+				-- The BUY button is a long way off, so a double click buys, and so does pressing
+				-- the selected hexagon on a gamepad
+				if twice or (selected == id and Layout.Gamepad) then
+					clicked = nil -- the next purchase takes two clicks of its own
+					select(id)
 					buy(id)
 				else
 					select(id)
