@@ -4,7 +4,7 @@
     "$className": "DataModel",
     "Workspace": { "$properties": { "StreamingEnabled": false, "PlayerCharacterDestroyBehavior": "Enabled" } },
     "Players": { "$properties": { "CharacterAutoLoads": false } },
-    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" }, "RigModels": { "$path": "assets/RigModels.model.json" } },
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } }
   }

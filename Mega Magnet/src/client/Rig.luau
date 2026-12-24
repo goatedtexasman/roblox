@@ -4,6 +4,12 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Haul = require(ReplicatedStorage.Shared.Haul)
 local Looks = require(ReplicatedStorage.Shared.Looks)
 local Helis = require(ReplicatedStorage.Shared.Helis)
+local Models = require(ReplicatedStorage.Shared.Models)
+
+-- The models arrive with the rest of the place, which can be after this script starts
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
 
 local Rig = {}
 Rig.__index = Rig
@@ -37,13 +43,52 @@ function Rig.new()
 		left = part(folder, Vector3.new(0.5, 0.5, 11), Color3.fromRGB(50, 50, 50)),
 		right = part(folder, Vector3.new(0.5, 0.5, 11), Color3.fromRGB(50, 50, 50)),
 		pieces = {},
+		worn = {}, -- the "heli" and "magnet" models in use, if there are any
 		spin = 0,
 	}, Rig)
 end
 
+-- Swaps in the model for a slot ("heli" or "magnet"). Without one, the blocks show instead.
+function Rig:wear(slot, spec, blocks)
+	local worn = self.worn[slot]
+	if not (worn and worn.spec == spec) then
+		if worn then
+			worn.model:Destroy()
+		end
+		local folder = ReplicatedStorage:FindFirstChild("RigModels")
+		local template = spec and folder and folder:FindFirstChild(spec.model)
+		worn = nil
+		if template then
+			worn = { spec = spec, model = template:Clone(), offsets = {} }
+			for _, mesh in worn.model:GetChildren() do
+				worn.offsets[mesh] = mesh.CFrame
+			end
+			worn.model.Parent = self.folder
+		end
+		self.worn[slot] = worn
+	end
+	for _, block in blocks do
+		block.Transparency = worn and 1 or 0
+	end
+	return worn
+end
+
+function Rig:place(worn, at)
+	for mesh, offset in worn.offsets do
+		local pivot = worn.spec[mesh.Name]
+		if pivot then
+			local turn = mesh.Name == "rotor" and CFrame.Angles(0, self.spin, 0) or CFrame.Angles(self.spin * 1.3, 0, 0)
+			mesh.CFrame = CFrame.new(at + pivot) * turn * CFrame.new(-pivot) * offset
+		else
+			mesh.CFrame = CFrame.new(at) * offset
+		end
+	end
+end
+
 function Rig:setLook(look)
 	-- Better helicopters are bigger
-	local size = Helis[(look.heli or 0) + 1].size
+	local kind = Helis[(look.heli or 0) + 1]
+	local size = kind.size
 	self.size = size
 	self.body.Size = Vector3.new(7, 5, 10) * size
 	self.tail.Size = Vector3.new(1.5, 1.5, 9) * size
@@ -52,15 +97,23 @@ function Rig:setLook(look)
 	self.left.Size = Vector3.new(0.5, 0.5, 11) * size
 	self.right.Size = self.left.Size
 	local magnet = Looks.magnets[look.magnet + 1] or Looks.magnets[#Looks.magnets]
+	self:wear("magnet", Models.magnets[magnet[1]], { self.magnet })
+	local worn = self:wear("heli", Models.helis[kind.name], { self.body, self.tail, self.rotor, self.left, self.right })
 	self.magnet.Color = Color3.fromRGB(table.unpack(magnet[2]))
 	for _, paint in Looks.paints do
 		if paint.id == look.paint then
 			self.body.Color = Color3.fromRGB(table.unpack(paint.color))
 			self.tail.Color = self.body.Color
+			local panels = worn and worn.model:FindFirstChild("paint")
+			if panels then
+				-- See-through where the paint shows, so one texture works with every color
+				panels.Color = self.body.Color
+				panels.TextureID = panels:GetAttribute(paint.id == "rust" and "Rusty" or "Clean")
+			end
 		end
 	end
 	-- The patch comes off with the old rust
-	self.patch.Transparency = (look.paint == "rust" and (look.heli or 0) == 0) and 0 or 1
+	self.patch.Transparency = (not worn and look.paint == "rust" and (look.heli or 0) == 0) and 0 or 1
 end
 
 function Rig:setHaul(haul)
@@ -83,9 +136,18 @@ function Rig:update(dt, heli, magnet)
 	self.left.CFrame = CFrame.new(heli + Vector3.new(-3, -3, 0) * (self.size or 1))
 	self.right.CFrame = CFrame.new(heli + Vector3.new(3, -3, 0) * (self.size or 1))
 	self.rotor.CFrame = CFrame.new(heli + Vector3.new(0, 3, 0) * (self.size or 1)) * CFrame.Angles(0, self.spin, 0)
-	local length = (heli - magnet).Magnitude
+	local top, bottom = heli, magnet
+	if self.worn.heli then
+		self:place(self.worn.heli, heli)
+		top += Vector3.new(0, self.worn.heli.spec.rope, 0)
+	end
+	if self.worn.magnet then
+		self:place(self.worn.magnet, magnet)
+		bottom += Vector3.new(0, self.worn.magnet.spec.rope, 0)
+	end
+	local length = (top - bottom).Magnitude
 	self.rope.Size = Vector3.new(0.4, 0.4, math.max(0.1, length))
-	self.rope.CFrame = CFrame.lookAt((heli + magnet) / 2, magnet)
+	self.rope.CFrame = CFrame.lookAt((top + bottom) / 2, bottom)
 	self.magnet.CFrame = CFrame.new(magnet)
 
 	-- The pile turns a little with the swing so it reads as a ball
