@@ -108,7 +108,14 @@ function Rig:setLook(look)
 			if panels then
 				-- See-through where the paint shows, so one texture works with every color
 				panels.Color = self.body.Color
-				panels.TextureID = panels:GetAttribute(paint.id == "rust" and "Rusty" or "Clean")
+				local skin = panels.Skins[paint.id == "rust" and "Rusty" or "Clean"]
+				local on = panels:FindFirstChildOfClass("SurfaceAppearance")
+				if not on or on.Name ~= skin.Name then
+					if on then
+						on:Destroy()
+					end
+					skin:Clone().Parent = panels
+				end
 			end
 		end
 	end

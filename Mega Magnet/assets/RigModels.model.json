@@ -1,0 +1,305 @@
+{
+ "ClassName": "Folder",
+ "Children": [
+  {
+   "Name": "OldBucket",
+   "ClassName": "Model",
+   "Children": [
+    {
+     "Name": "body",
+     "ClassName": "MeshPart",
+     "Properties": {
+      "MeshId": "rbxassetid://94379662783089",
+      "TextureID": "rbxassetid://121228637388460",
+      "InitialSize": [
+       7.69638729095459,
+       7.023727893829346,
+       20.377342224121094
+      ],
+      "Size": [
+       7.696,
+       7.024,
+       20.377
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "Transparency": 0,
+      "CFrame": [
+       -0.002,
+       0.588,
+       3.834,
+       -1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       -1
+      ],
+      "Anchored": true,
+      "CanCollide": false,
+      "CanTouch": false,
+      "CanQuery": false,
+      "Massless": true
+     }
+    },
+    {
+     "Name": "glass",
+     "ClassName": "MeshPart",
+     "Properties": {
+      "MeshId": "rbxassetid://87845990039798",
+      "TextureID": "",
+      "InitialSize": [
+       4.800000190734863,
+       1.75,
+       1.380000114440918
+      ],
+      "Size": [
+       4.8,
+       1.75,
+       1.38
+      ],
+      "Color": [
+       0.7490196228027344,
+       0.9019607901573181,
+       0.9490196108818054
+      ],
+      "Material": "Glass",
+      "Transparency": 0.6000000238418579,
+      "CFrame": [
+       0,
+       2.175,
+       -4.59,
+       -1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       -1
+      ],
+      "Anchored": true,
+      "CanCollide": false,
+      "CanTouch": false,
+      "CanQuery": false,
+      "Massless": true
+     }
+    },
+    {
+     "Name": "paint",
+     "ClassName": "MeshPart",
+     "Properties": {
+      "MeshId": "rbxassetid://114873591743753",
+      "TextureID": "",
+      "InitialSize": [
+       6.614723205566406,
+       5.4858598709106445,
+       18.70419692993164
+      ],
+      "Size": [
+       6.615,
+       5.486,
+       18.704
+      ],
+      "Color": [
+       0.5490196347236633,
+       0.37254902720451355,
+       0.27450981736183167
+      ],
+      "Material": "SmoothPlastic",
+      "Transparency": 0,
+      "CFrame": [
+       0,
+       0.74,
+       3.972,
+       -1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       -1
+      ],
+      "Anchored": true,
+      "CanCollide": false,
+      "CanTouch": false,
+      "CanQuery": false,
+      "Massless": true
+     },
+     "Children": [
+      {
+       "Name": "Skins",
+       "ClassName": "Folder",
+       "Children": [
+        {
+         "Name": "Rusty",
+         "ClassName": "SurfaceAppearance",
+         "Properties": {
+          "ColorMap": "rbxassetid://111421486539680",
+          "AlphaMode": "Overlay"
+         }
+        },
+        {
+         "Name": "Clean",
+         "ClassName": "SurfaceAppearance",
+         "Properties": {
+          "ColorMap": "rbxassetid://97570259349309",
+          "AlphaMode": "Overlay"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "Name": "rotor",
+     "ClassName": "MeshPart",
+     "Properties": {
+      "MeshId": "rbxassetid://79192797260080",
+      "TextureID": "rbxassetid://121228637388460",
+      "InitialSize": [
+       19.964275360107422,
+       0.8499999046325684,
+       1.7011487483978271
+      ],
+      "Size": [
+       19.964,
+       0.85,
+       1.701
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "Transparency": 0,
+      "CFrame": [
+       0.032,
+       4.325,
+       0.9,
+       -1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       -1
+      ],
+      "Anchored": true,
+      "CanCollide": false,
+      "CanTouch": false,
+      "CanQuery": false,
+      "Massless": true
+     }
+    },
+    {
+     "Name": "tailrotor",
+     "ClassName": "MeshPart",
+     "Properties": {
+      "MeshId": "rbxassetid://139619733703713",
+      "TextureID": "rbxassetid://121228637388460",
+      "InitialSize": [
+       0.42797601222991943,
+       2.911463499069214,
+       2.783632278442383
+      ],
+      "Size": [
+       0.428,
+       2.911,
+       2.784
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "Transparency": 0,
+      "CFrame": [
+       0.72,
+       1.435,
+       12.865,
+       -1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       -1
+      ],
+      "Anchored": true,
+      "CanCollide": false,
+      "CanTouch": false,
+      "CanQuery": false,
+      "Massless": true
+     }
+    }
+   ]
+  },
+  {
+   "Name": "TrashMagnet",
+   "ClassName": "Model",
+   "Children": [
+    {
+     "Name": "body",
+     "ClassName": "MeshPart",
+     "Properties": {
+      "MeshId": "rbxassetid://72757661488691",
+      "TextureID": "rbxassetid://135389329458201",
+      "InitialSize": [
+       6.75520658493042,
+       6.21621036529541,
+       6.3142194747924805
+      ],
+      "Size": [
+       6.755,
+       6.216,
+       6.314
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "Transparency": 0,
+      "CFrame": [
+       -0.139,
+       1.478,
+       0.022,
+       -1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       -1
+      ],
+      "Anchored": true,
+      "CanCollide": false,
+      "CanTouch": false,
+      "CanQuery": false,
+      "Massless": true
+     }
+    }
+   ]
+  }
+ ]
+}

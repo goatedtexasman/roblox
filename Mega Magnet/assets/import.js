@@ -72,9 +72,11 @@ async function upload() {
 async function build() {
   const record = read();
   await luau('for _, d in workspace:GetChildren() do if d.Name:match("^RigImport") then d:Destroy() end end');
+  const decals = {};
   for (const [key, assetType] of uploads) {
     if (!(record[key] && record[key].assetId)) throw new Error(key + " is not uploaded yet");
-    await call("insert_asset", { assetId: record[key].assetId, assetType, assetName: "RigImport_" + key, parentPath: "game.Workspace" });
+    if (assetType === "Decal") decals[key] = record[key].assetId;
+    else await call("insert_asset", { assetId: record[key].assetId, assetType, assetName: "RigImport_" + key, parentPath: "game.Workspace" });
   }
   const out = await luau(`
 local info = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(info)}]==])
@@ -89,10 +91,14 @@ for _, root in workspace:GetChildren() do
       local sa = d:FindFirstChildWhichIsA("SurfaceAppearance")
       local texture = d.TextureID ~= "" and d.TextureID or sa and sa.ColorMap or ""
       if info[name] and texture ~= "" then textures[info[name].item] = texture end
-    elseif d:IsA("Decal") then
-      pictures[root.Name:sub(11)] = d.Texture
     end
   end
+end
+-- A decal's id is not a picture: TextureID needs the image id that the decal points to
+for key, id in game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(decals)}]==]) do
+  local decal = game:GetObjects("rbxassetid://" .. id)[1]
+  pictures[key] = decal.Texture
+  decal:Destroy()
 end
 local folder, rows = Instance.new("Folder"), {}
 folder.Name = "RigModels"
@@ -113,16 +119,24 @@ for name, spec in info do
     p.Material, p.Color, p.Transparency = Enum.Material.Glass, Color3.fromHex("BFE6F2"), 0.6
   elseif spec.group == "paint" then
     p.Color = Color3.fromRGB(140, 95, 70)
-    p:SetAttribute("Rusty", assert(pictures[name .. "_rusty"], "missing rusty picture"))
-    p:SetAttribute("Clean", assert(pictures[name .. "_clean"], "missing clean picture"))
-    p.TextureID = p:GetAttribute("Rusty")
+    -- Overlay lets the Color show where the picture is see-through. A plain TextureID draws black there.
+    -- Scripts can't set ColorMap in a live game, so both skins are built here and Rig puts one on.
+    local skins = Instance.new("Folder")
+    skins.Name = "Skins"
+    for _, kind in { "Rusty", "Clean" } do
+      local skin = Instance.new("SurfaceAppearance")
+      skin.Name, skin.AlphaMode = kind, Enum.AlphaMode.Overlay
+      skin.ColorMap = assert(pictures[name .. "_" .. kind:lower()], "missing " .. kind .. " picture")
+      skin.Parent = skins
+    end
+    skins.Parent = p
   else
     p.TextureID = assert(textures[spec.item], "missing texture for " .. spec.item)
   end
   p.Parent = model
   table.insert(rows, { item = spec.item, group = spec.group, mesh = p.MeshId, texture = p.TextureID, initial = { p.MeshSize.X, p.MeshSize.Y, p.MeshSize.Z },
     size = spec.size, offset = spec.offset, color = { p.Color.R, p.Color.G, p.Color.B }, material = p.Material.Name, transparency = p.Transparency,
-    rusty = p:GetAttribute("Rusty"), clean = p:GetAttribute("Clean") })
+    skins = p:FindFirstChild("Skins") and { p.Skins.Rusty.ColorMap, p.Skins.Clean.ColorMap } })
 end
 local old = game.ReplicatedStorage:FindFirstChild("RigModels")
 if old then old:Destroy() end
@@ -136,10 +150,12 @@ return "ROWS" .. game:GetService("HttpService"):JSONEncode(rows) .. "END"`);
     Name: r.group, ClassName: "MeshPart",
     Properties: {
       MeshId: r.mesh, TextureID: r.texture, InitialSize: r.initial, Size: r.size, Color: r.color, Material: r.material, Transparency: r.transparency,
-      CFrame: { position: r.offset, orientation: [[-1, 0, 0], [0, 1, 0], [0, 0, -1]] },
+      CFrame: [...r.offset, -1, 0, 0, 0, 1, 0, 0, 0, -1], // turned round, as above
       Anchored: true, CanCollide: false, CanTouch: false, CanQuery: false, Massless: true,
     },
-    ...(r.rusty && { Attributes: { Rusty: r.rusty, Clean: r.clean } }),
+    ...(r.skins && { Children: [{ Name: "Skins", ClassName: "Folder", Children: ["Rusty", "Clean"].map((Name, i) => ({
+      Name, ClassName: "SurfaceAppearance", Properties: { ColorMap: r.skins[i], AlphaMode: "Overlay" },
+    })) }] }),
   });
   fs.writeFileSync(path.join(__dirname, "RigModels.model.json"), JSON.stringify({
     ClassName: "Folder", Children: Object.entries(items).map(([Name, Children]) => ({ Name, ClassName: "Model", Children })),
