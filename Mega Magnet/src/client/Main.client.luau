@@ -198,6 +198,7 @@ end
 
 local camera = workspace.CurrentCamera
 local shake, lastReport = 0, 0
+local framed -- the character the camera has already been put behind
 
 RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.1)
@@ -217,6 +218,12 @@ RunService.RenderStepped:Connect(function(dt)
 		local humanoid = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			camera.CameraSubject = humanoid
+			local root = me.Character.PrimaryPart
+			-- A new character is moved to the airfield a moment after it appears
+			if framed ~= humanoid and root and root.Position.Z > Config.YardZ then
+				framed = humanoid
+				camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 7, -16), root.Position + Vector3.new(0, 1, 0))
+			end
 		end
 		return
 	end

@@ -139,7 +139,8 @@ local function walk(player, x, z)
 			end
 		end)
 	end)
-	character:PivotTo(CFrame.new(x, 5, z))
+	-- Facing the hangars, so whoever you came to see is in front of you
+	character:PivotTo(CFrame.lookAt(Vector3.new(x, 5, z), Vector3.new(x, 5, z + 1)))
 end
 
 local function flat(a, b)
