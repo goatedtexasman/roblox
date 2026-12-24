@@ -256,6 +256,12 @@ function SafeService.Init()
 				Remotes.Sound:FireClient(player, "Error")
 				return
 			end
+			local needed = tier.Rebirths or 0
+			if DataService.Get(player).Rebirths < needed then
+				Remotes.Toast:FireClient(player, "Needs " .. needed .. (if needed == 1 then " rebirth" else " rebirths"), RED)
+				Remotes.Sound:FireClient(player, "Error")
+				return
+			end
 			if not DataService.Spend(player, tier.Cost) then
 				Remotes.Toast:FireClient(player, "Need " .. Format.Cash(tier.Cost), RED)
 				Remotes.Sound:FireClient(player, "Error")

@@ -28,6 +28,7 @@ local function buildStand(yard, decor, tier, x)
 	Models.Label(stand, {
 		{ tier.Name, tier.Color:Lerp(WHITE, 0.35) },
 		{ tier.Luck .. "x LUCK" },
+		if tier.Rebirths then { tier.Rebirths .. (if tier.Rebirths == 1 then " REBIRTH" else " REBIRTHS") } else nil,
 	}, { Height = 10.9, Width = 6.5, MaxDistance = 35, Plate = true })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "SafePrompt"
@@ -59,7 +60,11 @@ function YardBuilder.Build(map)
 	local yard = Kit.Folder("Yard", map)
 	local decor = Kit.Folder("Decor", yard)
 	local z = World.YardZ
-	local width = #Safes * 13 + 6
+	local basic, locked = {}, {}
+	for _, tier in Safes do
+		table.insert(if tier.Rebirths then locked else basic, tier)
+	end
+	local width = #basic * 13 + 6
 
 	-- Turned round because the stands are a little off the middle
 	Kit.Piece(decor, "YardFloor", CFrame.new(0, 0.6, z + 1) * CFrame.Angles(0, math.pi, 0), { NoShadow = true })
@@ -71,8 +76,25 @@ function YardBuilder.Build(map)
 		Kit.Piece(decor, "YardFence", CFrame.new(side * (width / 2 + 1), 0.6, z + 0.6))
 	end
 
-	for i, tier in Safes do
-		buildStand(yard, decor, tier, (i - (#Safes + 1) / 2) * 13)
+	for i, tier in basic do
+		buildStand(yard, decor, tier, (i - (#basic + 1) / 2) * 13)
+	end
+
+	-- The rebirth safes have a patch of their own past the right fence
+	if #locked > 0 then
+		local left = width / 2 + 9
+		local middle = left + (#locked - 1) * 13 / 2
+		Kit.Block(decor, "RebirthFloor", V(#locked * 13 + 2, 0.2, 14), CFrame.new(middle, 0.62, z), C(70, 45, 110))
+		for i, tier in locked do
+			buildStand(yard, decor, tier, left + (i - 1) * 13)
+		end
+		local board = Kit.Block(decor, "RebirthBoard", V(28, 5, 0.4), CFrame.new(middle, 17, z - 5), C(40, 45, 75))
+		for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
+			Kit.Text(board, face, "REBIRTH SAFES", C(255, 225, 80), 20)
+		end
+		for _, x in { -13, 13 } do
+			Kit.Block(decor, "RebirthPost", V(0.8, 15, 0.8), CFrame.new(middle + x, 8, z - 5), C(40, 45, 75))
+		end
 	end
 
 	-- How to play, facing the way players arrive from

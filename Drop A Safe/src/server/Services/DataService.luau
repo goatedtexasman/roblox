@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Game = require(Shared.Config.Game)
 local Upgrades = require(Shared.Config.Upgrades)
+local Perks = require(Shared.Config.Perks)
 local Remotes = require(Shared.Remotes)
 
 local DataService = {}
@@ -24,6 +25,9 @@ local closing = false
 local store
 
 local MIRRORED = { "Cash", "Rebirths", "Vault", "CashBoost", "Pan", "PlusDay", "Friends", "Kept_Luck", "PetChoice", "Pet_Hamster", "Pet_Raccoon", "Pet_Bulldog", "Pet_Pig", table.unpack(Upgrades.Order) }
+for _, id in Perks.Order do
+	table.insert(MIRRORED, id)
+end
 local LOCK_SECONDS = Game.AutosaveSeconds * 2 + 30 -- every autosave refreshes the lock
 local LOCK_WAIT = 30 -- how long a joining player waits for their last server
 
@@ -45,6 +49,9 @@ local function newData()
 	-- Saves from before an upgrade existed get its start level
 	for _, id in Upgrades.Order do
 		data[id] = Upgrades[id].Start
+	end
+	for _, id in Perks.Order do
+		data[id] = 0
 	end
 	return data
 end

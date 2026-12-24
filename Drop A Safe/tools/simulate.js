@@ -105,7 +105,7 @@ function load() {
 	const T = { Heights: block(tower, 'Heights').split(',').map(math) };
 	for (const key of ['Size', 'LiftOffset', 'ThrowForward', 'ThrowUp', 'LuckPerStud']) T[key] = field(tower, key);
 	const W = { PlotCount: field(world, 'PlotCount'), PlotRadius: field(world, 'PlotRadius'), YardZ: field(world, 'YardZ') };
-	const S = [...safes.matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Cost: field(m[0], 'Cost'), Luck: field(m[0], 'Luck') }));
+	const S = [...safes.matchAll(/\{ Id = [^\n]*/g)].map((m) => ({ Id: str(m[0], 'Id'), Cost: field(m[0], 'Cost'), Luck: field(m[0], 'Luck'), Rebirths: /Rebirths =/.test(m[0]) ? field(m[0], 'Rebirths') : 0 }));
 	if (!S.length || !rarities.length || rarities.some((r) => !items.some((i) => i.Rarity === r.Id))) throw new Error('Every rarity needs an item');
 	const boost = (row, key) => (new RegExp('\\b' + key + '\\s*=').test(row) ? field(row, key) : 0);
 	const pets = [...read('Pets').matchAll(/(\w+) = (\{ Id = [^\n]*)/g)].map((m) => ({ Id: m[1], ...Object.fromEntries(PET_KEYS.map((key) => [key, boost(m[2], key)])) }));
@@ -276,7 +276,7 @@ function play(seed, opts) {
 			const t = trip(plot, lv, floor, pet);
 			const rolls = 1 + lv.Twin * U.Twin.Chance;
 			for (const { safe, luck, outlook: look } of dropsAt[lv.Luck][floor - 1]) {
-				if (safe.Cost > budget || ban[safe.Id]) continue;
+				if (safe.Cost > budget || ban[safe.Id] || safe.Rebirths > rebirths) continue;
 				const { gain, keep: kept } = look(bar);
 				const seconds = t.fixed + clumsy * (t.up + t.toLoot + kept * (t.fromHome + t.back) + (1 - kept) * t.again);
 				const earned = eager * gain * rolls * bonus() * ahead / 2 + (kept * bar * G.SellSeconds + GUESS.PropsPerSmash * G.PropCash * luck) * cashTimes();

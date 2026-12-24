@@ -1,6 +1,8 @@
 -- Buying upgrades and rebirthing.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Upgrades = require(Shared.Config.Upgrades)
+local PerkConfig = require(Shared.Config.Perks)
+local Perks = require(Shared.Util.Perks)
 local Tree = require(Shared.Util.Tree)
 local Remotes = require(Shared.Remotes)
 local DataService = require(script.Parent.DataService)
@@ -36,6 +38,28 @@ function UpgradeService.Buy(player, id)
 	end
 end
 
+-- The floors "Keep Floors" gives, never taking one away
+local function keepFloors(player, data)
+	local floor = Upgrades.Lift.Start + data.PerkFloor
+	if data.Lift < floor then
+		DataService.Set(player, "Lift", floor)
+	end
+end
+
+function UpgradeService.BuyPerk(player, id)
+	if type(id) ~= "string" or not table.find(PerkConfig.Order, id) then
+		return
+	end
+	local data = DataService.Get(player)
+	local perk = PerkConfig[id]
+	if not data or data[id] >= perk.Max or Perks.Points(player) < perk.Cost then
+		return
+	end
+	DataService.Set(player, id, data[id] + 1)
+	keepFloors(player, data)
+	DataService.SaveNow(player)
+end
+
 function UpgradeService.Rebirth(player)
 	local data = DataService.Get(player)
 	if not data or not DataService.Spend(player, Upgrades.Rebirth.Cost(data.Rebirths)) then
@@ -54,14 +78,16 @@ function UpgradeService.Rebirth(player)
 			DataService.Set(player, id, Upgrades[id].Start)
 		end
 	end
-	DataService.Set(player, "Cash", 0)
+	DataService.Set(player, "Cash", PerkConfig.PerkCash.Cash[data.PerkCash] or 0)
 	DataService.Set(player, "Rebirths", data.Rebirths + 1)
+	keepFloors(player, data)
 	PlotService.Reset(player)
 	Remotes.Toast:FireClient(player, "Everything earns more now", Color3.fromRGB(255, 220, 90))
 end
 
 function UpgradeService.Init()
 	Remotes.BuyUpgrade.OnServerEvent:Connect(UpgradeService.Buy)
+	Remotes.BuyPerk.OnServerEvent:Connect(UpgradeService.BuyPerk)
 	Remotes.Rebirth.OnServerEvent:Connect(UpgradeService.Rebirth)
 end
 

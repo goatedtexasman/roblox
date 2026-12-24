@@ -29,7 +29,7 @@ end
 function Plus.DailySafe(player)
 	local best = 2
 	for i, tier in Safes do
-		if (player:GetAttribute("Cash") or 0) >= tier.Cost then
+		if (player:GetAttribute("Cash") or 0) >= tier.Cost and (player:GetAttribute("Rebirths") or 0) >= (tier.Rebirths or 0) then
 			best = math.max(best, i)
 		end
 	end

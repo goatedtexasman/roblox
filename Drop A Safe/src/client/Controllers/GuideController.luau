@@ -86,7 +86,7 @@ local function currentStep(map, root)
 	local cash = player:GetAttribute("Cash") or 0
 	local best = Safes[1]
 	for _, tier in Safes do
-		if cash >= tier.Cost then
+		if cash >= tier.Cost and (player:GetAttribute("Rebirths") or 0) >= (tier.Rebirths or 0) then
 			best = tier
 		end
 	end

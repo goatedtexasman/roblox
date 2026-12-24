@@ -66,7 +66,7 @@ function Models.Safe(tier, shiny)
 	-- Blender model if it has been imported: ReplicatedStorage.SafeModels.<Id>, a Model of
 	-- MeshParts whose pivot is the middle of body, which stays as the invisible collision box
 	local imported = game:GetService("ReplicatedStorage"):FindFirstChild("SafeModels")
-	local template = imported and imported:FindFirstChild(tier.Id)
+	local template = imported and imported:FindFirstChild(tier.Model or tier.Id)
 	if template and template:IsA("Model") and template:FindFirstChildWhichIsA("BasePart", true) then
 		body.Transparency = 1
 		local origin = template:GetPivot()
@@ -74,6 +74,9 @@ function Models.Safe(tier, shiny)
 			if source:IsA("BasePart") then
 				local p = source:Clone()
 				p.Anchored, p.Massless = false, true
+				if tier.Model then -- borrowed: its own colour
+					p.Color = p.Color:Lerp(tier.Color, 0.7)
+				end
 				p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
 				p.CFrame = body.CFrame * origin:ToObjectSpace(source.CFrame)
 				local weld = Instance.new("WeldConstraint")

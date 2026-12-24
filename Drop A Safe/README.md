@@ -75,6 +75,10 @@ Menus are built like the signs and safes on the map, not like a stock Roblox men
 
 After a GUI change, take screenshots and ask the `ai-hater-kid` agent (`.claude/agents`) to roast them.
 
+## Rebirth rewards
+
+Each rebirth gives 1 rebirth point, spent in the REBIRTH tab (`Config/Perks`, `Util/Perks`, `Shop/PerksPage`); points left are rebirths minus what the levels cost, so nothing extra is saved. Safes with `Rebirths` in `Config/Safes` unlock at that count and stand in their own patch of the yard.
+
 ## Pets
 
 Four pets, each bought once with Robux and giving one boost, all in `Config/Pets`. They are developer products, so `KeptService` saves who owns them. One follows at a time. `Util/Pets.Boost(player, name)` gives the boost on either side. `PetController` draws the hopping, `Shop/PetsPage` sells them, and the models are in `assets/pets`. Boosts are shares, not fixed amounts, so they stay useful: check with `node tools/simulate.js --pets`, and in a playtest with `tests/pets.client.lua` and `tests/petsave.server.lua`.
