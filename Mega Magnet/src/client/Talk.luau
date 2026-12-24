@@ -8,6 +8,7 @@ local Story = require(ReplicatedStorage.Shared.Story)
 local Looks = require(ReplicatedStorage.Shared.Looks)
 local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Helis = require(ReplicatedStorage.Shared.Helis)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local me = Players.LocalPlayer
@@ -117,7 +118,7 @@ local function draw()
 			if upgrade.vendor == talkingTo then
 				count += 1
 				local level = Talk.levels[upgrade.id] or 0
-				local cost = Stats.cost(upgrade, level)
+				local cost = Stats.cost(upgrade, level, Talk.levels.heli)
 				local text = `{upgrade.name} Lv {level}: {upgrade.about}`
 				if upgrade.id == "strength" then
 					local nextMagnet = Looks.magnets[level + 2]
@@ -126,6 +127,21 @@ local function draw()
 				offer(count, text, cost and `${cost}` or "MAX", cost ~= nil and cash() >= cost, function()
 					Remotes.Buy:FireServer(upgrade.id)
 				end)
+			end
+		end
+		if talkingTo == "mechanic" then
+			local tier = Talk.levels.heli or 0
+			local nextHeli = Helis[tier + 2]
+			who.Text = `{person.name}  |  {Helis[tier + 1].name}`
+			count += 1
+			if not nextHeli then
+				offer(count, "That's the best chopper there is", "MAX", false, function() end)
+			elseif Stats.maxed(Upgrades, Talk.levels) then
+				offer(count, `New helicopter: {nextHeli.name}`, `${nextHeli.price}`, cash() >= nextHeli.price, function()
+					Remotes.NewHeli:FireServer()
+				end)
+			else
+				offer(count, `Max this one to unlock the {nextHeli.name}`, "Locked", false, function() end)
 			end
 		end
 	end

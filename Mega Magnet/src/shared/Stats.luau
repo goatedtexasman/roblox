@@ -1,24 +1,37 @@
 -- What the bought levels do. No Roblox types, so tests can run it.
 local Stats = {}
 
-function Stats.cost(upgrade, level)
+-- The mechanic's work costs more on a better helicopter
+function Stats.cost(upgrade, level, tier)
 	if level >= upgrade.max then
 		return nil
 	end
-	return math.floor(upgrade.base * upgrade.growth ^ level + 0.5)
+	local dearer = upgrade.vendor == "mechanic" and 4 ^ (tier or 0) or 1
+	return math.floor(upgrade.base * upgrade.growth ^ level * dearer + 0.5)
 end
 
--- A copy of Config with the upgrades applied
-function Stats.config(config, levels)
+-- True when nothing is left to do to this helicopter
+function Stats.maxed(upgrades, levels)
+	for _, upgrade in upgrades do
+		if upgrade.vendor == "mechanic" and (levels[upgrade.id] or 0) < upgrade.max then
+			return false
+		end
+	end
+	return true
+end
+
+-- A copy of Config for this helicopter and its upgrades
+function Stats.config(config, levels, helis)
 	local made = table.clone(config)
+	local heli = helis[(levels.heli or 0) + 1] or helis[#helis]
 	local engine = levels.engine or 0
-	local winch = levels.winch or 0
-	made.TopSpeed = config.TopSpeed * (1 + 0.08 * engine)
-	made.Acceleration = config.Acceleration * (1 + 0.1 * engine)
-	made.MassHandling = config.MassHandling * (1 + 0.5 * winch)
-	made.MassSpeed = config.MassSpeed * (1 + 0.5 * winch)
-	made.Damping = config.Damping * (1 + 0.6 * (levels.steady or 0))
-	made.CrashLoses = config.CrashLoses - 0.03 * (levels.grip or 0)
+	local winch = 1 + 0.3 * (levels.winch or 0)
+	made.TopSpeed = config.TopSpeed * heli.speed * (1 + 0.02 * engine)
+	made.Acceleration = config.Acceleration * heli.pull * (1 + 0.025 * engine)
+	made.MassHandling = config.MassHandling * heli.carry * winch
+	made.MassSpeed = config.MassSpeed * heli.carry * winch
+	made.Damping = config.Damping * heli.steady * (1 + 0.08 * (levels.steady or 0))
+	made.CrashLoses = heli.loses - 0.008 * (levels.grip or 0)
 	return made
 end
 

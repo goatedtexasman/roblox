@@ -51,11 +51,26 @@ check("upgrades get dearer then stop", Stats.cost(Upgrades[1], 1) > Stats.cost(U
 check("a house is locked without the magnet", Stats.blocked(Items.House, 30, {}) ~= nil)
 check("the magnet unlocks a house", Stats.blocked(Items.House, 30, { strength = 2 }) == nil)
 check("the magnet lifts things sooner", Stats.need(Items.Car, { strength = 3 }) < Items.Car.need)
-local upgraded = Stats.config(Config, { engine = 6, winch = 6, steady = 5, grip = 5 })
-check("upgrades help flying", upgraded.TopSpeed > Config.TopSpeed and upgraded.Damping > Config.Damping)
-check("grip still loses something", upgraded.CrashLoses > 0 and upgraded.CrashLoses < Config.CrashLoses)
+local Helis = require("../src/shared/Helis")
+local full = { engine = 6, winch = 6, steady = 5, grip = 5 }
+local upgraded = Stats.config(Config, full, Helis)
+local stock = Stats.config(Config, {}, Helis)
+check("upgrades help flying", upgraded.TopSpeed > stock.TopSpeed and upgraded.Damping > stock.Damping)
+check("a winch carries weight better", upgraded.MassSpeed > stock.MassSpeed)
 check("flight settings are left alone", Config.TopSpeed == 48)
-check("a winch carries weight better", upgraded.MassSpeed > Config.MassSpeed)
+
+local better = true
+for tier = 1, #Helis - 1 do
+	local old = table.clone(full)
+	old.heli = tier - 1
+	local was, new = Stats.config(Config, old, Helis), Stats.config(Config, { heli = tier }, Helis)
+	for _, stat in { "TopSpeed", "Acceleration", "MassSpeed", "MassHandling", "Damping" } do
+		better = better and new[stat] > was[stat]
+	end
+	better = better and new.CrashLoses < was.CrashLoses
+end
+check("a new helicopter beats the old one maxed", better)
+check("a new helicopter needs the old one maxed", Stats.maxed(Upgrades, full) and not Stats.maxed(Upgrades, {}))
 local Looks = require("../src/shared/Looks")
 check("every magnet level has a magnet", #Looks.magnets == Upgrades[1].max + 1)
 assert(failed == 0, failed .. " failed")

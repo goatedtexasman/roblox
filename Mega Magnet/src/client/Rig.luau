@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Haul = require(ReplicatedStorage.Shared.Haul)
 local Looks = require(ReplicatedStorage.Shared.Looks)
+local Helis = require(ReplicatedStorage.Shared.Helis)
 
 local Rig = {}
 Rig.__index = Rig
@@ -41,6 +42,15 @@ function Rig.new()
 end
 
 function Rig:setLook(look)
+	-- Better helicopters are bigger
+	local size = Helis[(look.heli or 0) + 1].size
+	self.size = size
+	self.body.Size = Vector3.new(7, 5, 10) * size
+	self.tail.Size = Vector3.new(1.5, 1.5, 9) * size
+	self.rotor.Size = Vector3.new(20 * size, 0.3, 1.5)
+	self.patch.Size = Vector3.new(7.2, 2, 3) * size
+	self.left.Size = Vector3.new(0.5, 0.5, 11) * size
+	self.right.Size = self.left.Size
 	local magnet = Looks.magnets[look.magnet + 1] or Looks.magnets[#Looks.magnets]
 	self.magnet.Color = Color3.fromRGB(table.unpack(magnet[2]))
 	for _, paint in Looks.paints do
@@ -50,7 +60,7 @@ function Rig:setLook(look)
 		end
 	end
 	-- The patch comes off with the old rust
-	self.patch.Transparency = look.paint == "rust" and 0 or 1
+	self.patch.Transparency = (look.paint == "rust" and (look.heli or 0) == 0) and 0 or 1
 end
 
 function Rig:setHaul(haul)
@@ -68,11 +78,11 @@ end
 function Rig:update(dt, heli, magnet)
 	self.spin += dt * 25
 	self.body.CFrame = CFrame.new(heli)
-	self.tail.CFrame = CFrame.new(heli + Vector3.new(0, 1, 9))
+	self.tail.CFrame = CFrame.new(heli + Vector3.new(0, 1, 9) * (self.size or 1))
 	self.patch.CFrame = CFrame.new(heli + Vector3.new(0, -0.5, 1))
-	self.left.CFrame = CFrame.new(heli + Vector3.new(-3, -3, 0))
-	self.right.CFrame = CFrame.new(heli + Vector3.new(3, -3, 0))
-	self.rotor.CFrame = CFrame.new(heli + Vector3.new(0, 3, 0)) * CFrame.Angles(0, self.spin, 0)
+	self.left.CFrame = CFrame.new(heli + Vector3.new(-3, -3, 0) * (self.size or 1))
+	self.right.CFrame = CFrame.new(heli + Vector3.new(3, -3, 0) * (self.size or 1))
+	self.rotor.CFrame = CFrame.new(heli + Vector3.new(0, 3, 0) * (self.size or 1)) * CFrame.Angles(0, self.spin, 0)
 	local length = (heli - magnet).Magnitude
 	self.rope.Size = Vector3.new(0.4, 0.4, math.max(0.1, length))
 	self.rope.CFrame = CFrame.lookAt((heli + magnet) / 2, magnet)

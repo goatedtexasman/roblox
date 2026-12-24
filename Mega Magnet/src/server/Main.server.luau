@@ -10,6 +10,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Looks = require(ReplicatedStorage.Shared.Looks)
+local Helis = require(ReplicatedStorage.Shared.Helis)
 
 Players.CharacterAutoLoads = false -- you are the helicopter
 
@@ -108,7 +109,7 @@ local function save(player)
 end
 
 local function state(data)
-	return data.haul, data.yard, data.walking, { paint = data.paint, magnet = data.levels.strength or 0 }
+	return data.haul, data.yard, data.walking, { paint = data.paint, magnet = data.levels.strength or 0, heli = data.levels.heli or 0 }
 end
 
 local function send(player)
@@ -235,7 +236,7 @@ Remotes.Report.OnServerEvent:Connect(function(player, heli, magnet)
 	end
 	local now = os.clock()
 	-- Ignore jumps no helicopter could make
-	if flat(heli, data.heli) > Stats.config(Config, data.levels).TopSpeed * 1.5 * (now - data.reported) + 15 or flat(magnet, heli) > Config.RopeLong then
+	if flat(heli, data.heli) > Stats.config(Config, data.levels, Helis).TopSpeed * 1.5 * (now - data.reported) + 15 or flat(magnet, heli) > Config.RopeLong then
 		return
 	end
 	data.heli, data.magnet, data.reported = heli, magnet, now
@@ -291,7 +292,7 @@ Remotes.Crash.OnServerEvent:Connect(function(player)
 	end
 	data.crashed = os.clock()
 	local lost = {}
-	for _ = 1, math.ceil(#data.haul * Stats.config(Config, data.levels).CrashLoses) do
+	for _ = 1, math.ceil(#data.haul * Stats.config(Config, data.levels, Helis).CrashLoses) do
 		table.insert(lost, table.remove(data.haul))
 	end
 	scatter(player, lost, data.magnet)
@@ -316,7 +317,7 @@ Remotes.Buy.OnServerEvent:Connect(function(player, id)
 			local data = players[player]
 			local cash = player.leaderstats.Cash
 			local level = data.levels[id] or 0
-			local cost = Stats.cost(upgrade, level)
+			local cost = Stats.cost(upgrade, level, data.levels.heli)
 			if cost and cash.Value >= cost then
 				cash.Value -= cost
 				data.levels[id] = level + 1
@@ -325,6 +326,30 @@ Remotes.Buy.OnServerEvent:Connect(function(player, id)
 			end
 		end
 	end
+end)
+
+Remotes.NewHeli.OnServerEvent:Connect(function(player)
+	if not talking(player, "mechanic") then
+		return
+	end
+	local data = players[player]
+	local cash = player.leaderstats.Cash
+	local tier = data.levels.heli or 0
+	local nextHeli = Helis[tier + 2]
+	if not nextHeli or cash.Value < nextHeli.price or not Stats.maxed(Upgrades, data.levels) then
+		return
+	end
+	cash.Value -= nextHeli.price
+	data.levels.heli = tier + 1
+	-- A new machine starts with none of the old one's upgrades
+	for _, upgrade in Upgrades do
+		if upgrade.vendor == "mechanic" then
+			data.levels[upgrade.id] = nil
+		end
+	end
+	profile(player)
+	send(player)
+	Remotes.Note:FireClient(player, `The {nextHeli.name} is yours!`)
 end)
 
 Remotes.Paint.OnServerEvent:Connect(function(player, id)

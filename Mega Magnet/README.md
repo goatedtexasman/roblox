@@ -15,6 +15,7 @@ Open the file in Roblox Studio and press Play. Fly with WASD or arrows, hold **S
 | `src/shared/Config.luau` | Every number that changes the feel |
 | `src/shared/Items.luau` | What can be grabbed, how big a haul and what magnet level it needs |
 | `src/shared/Upgrades.luau`, `Stats.luau` | Upgrade prices, who sells them and what each level does |
+| `src/shared/Helis.luau` | The five helicopters and their prices |
 | `src/shared/Story.luau`, `Looks.luau` | The people and their lines; paints and magnet names |
 | `src/shared/Swing.luau` | Helicopter and pendulum physics (our own, not Roblox's) |
 | `src/shared/Haul.luau` | Weight, value and ball size |
@@ -34,3 +35,8 @@ Each client flies its own helicopter and the server checks grabs and pay. That i
 ## Check it
 
 `luau tests/shared.test.luau` checks the physics and the numbers without Studio. `node tools/studio.js push` copies the code into an open Studio place.
+
+## Planned for later
+
+- A cartoon repair cutscene when the mechanic upgrades you: she pops around the helicopter whacking it with a wrench, in short clips like a time lapse.
+- Better models.

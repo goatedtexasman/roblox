@@ -10,6 +10,7 @@ local Haul = require(ReplicatedStorage.Shared.Haul)
 local Swing = require(ReplicatedStorage.Shared.Swing)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Helis = require(ReplicatedStorage.Shared.Helis)
 local Rig = require(script.Parent.Rig)
 local Hud = require(script.Parent.Hud)
 local Talk = require(script.Parent.Talk)
@@ -229,7 +230,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 
 	local x, z, lower = steer()
-	Swing.step(state, dt, x, z, lower, Haul.mass(Items, haul), Stats.config(Config, Talk.levels))
+	Swing.step(state, dt, x, z, lower, Haul.mass(Items, haul), Stats.config(Config, Talk.levels, Helis))
 	local before = lastCrash
 	collide(Vector3.new(Swing.magnet(state, Config.Cruise, radius)))
 	if lastCrash ~= before then

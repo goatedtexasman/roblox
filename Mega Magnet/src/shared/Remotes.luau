@@ -11,6 +11,7 @@ local EVENTS = {
 	Note = "RemoteEvent", -- server: text for this player
 	Buy = "RemoteEvent", -- client: upgrade id
 	Paint = "RemoteEvent", -- client: paint id to buy or put on
+	NewHeli = "RemoteEvent", -- client: buy the next helicopter
 	Met = "RemoteEvent", -- client: heard the uncle's story
 	Land = "RemoteEvent", -- client: get out at my pad
 	Profile = "RemoteEvent", -- server: this player's levels, paint, owned paints, met
