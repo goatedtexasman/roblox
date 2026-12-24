@@ -109,6 +109,66 @@ function DropController.Start()
 		end
 	end
 
+	-- A sign over everything that pays, up the whole time a safe is in your hands
+	local tags = {} -- [prop] = { Gui, Plate, Text }
+	local TAGS = 10 -- the nearest ones only, so the plaza doesn't turn into a wall of signs
+	local function tagFor(prop)
+		local tag = tags[prop]
+		if tag then
+			return tag
+		end
+		local part = prop:FindFirstChildWhichIsA("BasePart", true)
+		if not part then
+			return nil
+		end
+		local box, size = prop:GetBoundingBox()
+		local gui = Theme.New("BillboardGui", {
+			Name = "SmashTag", Adornee = part, AlwaysOnTop = true, ResetOnSpawn = false, LightInfluence = 0, Enabled = false,
+			StudsOffsetWorldSpace = box.Position - part.Position + Vector3.new(0, size.Y / 2 + 4, 0), Parent = player.PlayerGui,
+		})
+		local plate = Theme.New("Frame", { Parent = gui, Size = UDim2.fromScale(1, 1), BorderSizePixel = 0 }, { Theme.Corner(), Theme.Stroke(2, Theme.Gold, true) })
+		local text = Theme.Text({ Parent = plate, Size = UDim2.fromScale(1, 1), FontFace = Theme.Font, TextXAlignment = Enum.TextXAlignment.Center })
+		tag = { Gui = gui, Plate = plate, Text = text }
+		tags[prop] = tag
+		return tag
+	end
+	local function hideTags()
+		for _, tag in tags do
+			tag.Gui.Enabled = false
+		end
+	end
+	-- near is what the safe would wreck from here, and pays is what each of those is worth
+	local function showTags(from, near, pays)
+		local aimed = {}
+		for _, found in near do
+			aimed[found.Prop] = true
+		end
+		local list = {}
+		for _, prop in props:GetChildren() do
+			local away = (prop:GetBoundingBox().Position - from) * Vector3.new(1, 0, 1)
+			table.insert(list, { Prop = prop, Away = if aimed[prop] then -1 else away.Magnitude })
+		end
+		table.sort(list, function(a, b)
+			return a.Away < b.Away
+		end)
+		hideTags()
+		local small = Layout.Small
+		for i = 1, math.min(TAGS, #list) do
+			local tag = tagFor(list[i].Prop)
+			if tag then
+				local hit = aimed[list[i].Prop] == true
+				local width, height = if small then 60 else 92, if small then 22 else 32
+				local grow = if hit then 1.35 else 1
+				tag.Gui.Size = UDim2.fromOffset(width * grow, height * grow)
+				tag.Plate.BackgroundColor3 = if hit then Theme.Gold else Theme.Board
+				tag.Text.TextColor3 = if hit then Theme.Ink else Theme.Gold
+				tag.Text.TextSize = (if small then 15 else 22) * grow
+				tag.Text.Text = if hit then "+" .. Format.Cash(pays) else "SMASH $"
+				tag.Gui.Enabled = true
+			end
+		end
+	end
+
 	local position, fall -- where the safe would land right now
 	local lastDrop = 0
 	local function drop()
@@ -168,6 +228,7 @@ function DropController.Start()
 				marker.Parent = nil
 				glow({})
 			end
+			hideTags() -- also when there was no spot to mark
 			model, predictAt, position = nil, 0, nil
 			return
 		end
@@ -202,9 +263,14 @@ function DropController.Start()
 					info.Text ..= "  +" .. Format.Cash(#near * Wreck.Cash(luck, player))
 				end
 				info.TextColor3 = Theme.Gold
+				if #near == 0 then
+					info.Text ..= "  AIM AT CARS"
+				end
+				showTags(position, near, Wreck.Cash(luck, player))
 			else
 				info.Text = if root.Position.Y > Tower.MinSmashFall then "FACE THE EDGE" else "TOO LOW"
 				info.TextColor3 = Theme.White
+				showTags(position or root.Position, near, 0)
 			end
 		end
 		local ready = position ~= nil and fall >= Tower.MinSmashFall
