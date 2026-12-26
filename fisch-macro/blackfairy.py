@@ -242,6 +242,7 @@ LOOK_EVERY_S = 0.1              # how often to look for the knife
 # line stays where the game says it was hit.
 CLICK_LAG_S = 0.045
 MAX_LAG_S = 0.15
+MAX_STEP_S = 0.04               # one click changes the lag by no more than this
 LATE_S = 0.03                   # further past the hole than this: too late, don't click
 _BRIGHT = KNIFE > 105           # the line is black: seen best over the blade's light parts
 _BRIGHT_N = np.count_nonzero(_BRIGHT, axis=0)
@@ -255,6 +256,42 @@ def light_ratio(knife: np.ndarray) -> np.ndarray:
     ok = _BRIGHT_N >= 4
     ratio[ok] = np.where(_BRIGHT, knife, 0).sum(axis=0)[ok] / _BRIGHT_SUM[ok]
     return ratio / max(0.2, float(np.median(ratio[ok])))      # screen tint or brightness
+
+
+# After a click the line stands still, but a hit makes the knife ~11% larger, shakes it and puts
+# smoke over it. The line is then looked for as a thin dark stripe across the light strip along
+# the blade's top, which the hole does not reach.
+GROWN = (1.0, 0.95, 0.9)        # sizes to try, as a change of units per px
+GROWN_FINE = 0.02               # ... and then this much to either side of the best one
+PAD_AFTER = 24
+AFTER_EVERY_S = 0.04
+AFTER_MIN = 0.78                # match needed to read the line
+_TOP = slice(1, 11)
+
+
+def _stripes(pic: np.ndarray) -> np.ndarray:
+    """How much darker each px of the blade's top is than the px on both sides of it."""
+    p = np.pad(cv2.GaussianBlur(pic, (3, 1), 0)[_TOP], ((0, 0), (9, 9)), mode="edge")
+    n = pic.shape[1]
+    left = np.maximum(p[:, 1:1 + n], p[:, 3:3 + n])
+    right = np.maximum(p[:, 15:15 + n], p[:, 17:17 + n])
+    return np.minimum(left, right) - p[:, 9:9 + n]
+
+
+_USUAL_STRIPES = np.maximum(_stripes(KNIFE), 0)
+
+
+def stopped_line(knife: np.ndarray) -> float | None:
+    """Middle column of the line standing somewhere near the hole in a grey picture of the blade
+    (KNIFE's size), or None if it can't be told."""
+    a = int(KNIFE_HOLE) - 45
+    part = ((_stripes(knife) - _USUAL_STRIPES) > 12).mean(axis=0)[a:a + 91]
+    if part.max() < 0.7:
+        return None
+    cols = np.flatnonzero(part >= part.max() - 0.12)
+    if cols[-1] - cols[0] > 8:
+        return None                               # two of them: which is it?
+    return float(a + (cols * part[cols]).sum() / part[cols].sum())
 
 
 def find_line(ratio: np.ndarray, usual: np.ndarray) -> float | None:
@@ -286,7 +323,9 @@ class SoulJudgement:
         self.usual: np.ndarray | None = None  # brightest each blade column has been
         self.points: list[tuple[float, float]] = []
         self.clicked: tuple[float, float] | None = None   # time, the line's speed
-        self.after: list[tuple[float, float]] = []
+        self.after: list[tuple[float, float]] = []   # where the line stands after the click
+        self.after_look: float | None = None
+        self.grown = 1.0
         self.gone_since: float | None = None
         self.last_look = -1.0
         self.report: str | None = None       # how the last click went, for the log
@@ -351,6 +390,9 @@ class SoulJudgement:
     def update(self, img: np.ndarray, t: float) -> float | None:
         """Feed a capture of self.place taken at time t. Returns when to click (a time on the same
         clock, maybe already past) once that is known, else None. After clicking call fired()."""
+        if self.clicked is not None:
+            self._watch_result(img, t)
+            return None
         s0 = self._now[2]
         best = None
         for s in (s0, s0 * 0.985, s0 * 1.015):
@@ -359,21 +401,19 @@ class SoulJudgement:
             if best is None or found[0] > best[0] + 0.01:
                 best = found
         score, x, y, s, grey = best
-        if self.clicked is None and 0.4 <= score < KNIFE_MIN and not self.points:
+        if 0.4 <= score < KNIFE_MIN and not self.points:
             # Taken for a smaller one while it was still growing: search again.
             self.place, self.last_look = None, -1.0
             return None
         if score < 0.4:
             if self.gone_since is None:
                 self.gone_since = t
-            # The hit's burst covers the blade for a moment.
-            if t - self.gone_since > (0.4 if self.clicked else 0.12):
-                self._learn()
+            if t - self.gone_since > 0.12:
                 self.place = None
             return None
         self.gone_since = None
         ratio = light_ratio(grey[y:y + KNIFE.shape[0], x:x + KNIFE.shape[1]])
-        if self.clicked is None and (s != s0 or abs(x - PAD) > 2 or abs(y - PAD) > 2):
+        if (s != s0 or abs(x - PAD) > 2 or abs(y - PAD) > 2):
             # Still growing or settling: follow it, and look at the blade afresh.
             self._put(self.place[0] + x / s, self.place[1] + y / s, s)
             self.usual, self.points = None, []
@@ -382,12 +422,7 @@ class SoulJudgement:
             self.usual = ratio
             return None
         x = find_line(ratio, self.usual)
-        if self.clicked is None:
-            self.usual = np.maximum(self.usual, ratio)
-        if self.clicked is not None:
-            if x is not None and t - self.clicked[0] > 0.1:
-                self.after.append((t, x))
-            return None
+        self.usual = np.maximum(self.usual, ratio)
         if x is None:
             return None
         if self.points and (t - self.points[-1][0] > 0.12 or abs(x - self.points[-1][1]) > 40):
@@ -412,6 +447,45 @@ class SoulJudgement:
     def fired(self, t: float) -> None:
         self.clicked = (t, self._speed)
         self.after = []
+        self.gone_since = None
+        self.grown = 1.0
+        self.size: float | None = None           # the size it was last seen at, as in GROWN
+        x, y, s = self._now                      # room for the knife to grow and shake
+        self.place = (int(round(x - PAD_AFTER / s)), int(round(y - PAD_AFTER / s)),
+                      int(round((KNIFE.shape[1] + 2 * PAD_AFTER) / s)),
+                      int(round((KNIFE.shape[0] + 2 * PAD_AFTER) / s)))
+
+    def _watch_result(self, img: np.ndarray, t: float) -> None:
+        """After the click: collect where the line stands, until the knife has gone."""
+        since = t - self.clicked[0]
+        if since < 0.05 or self.after_look is not None and 0 <= t - self.after_look < AFTER_EVERY_S:
+            return
+        self.after_look = t
+        s0 = self._now[2]
+        best = None
+        sizes = GROWN if self.size is None else (self.size - GROWN_FINE, self.size,
+                                                 self.size + GROWN_FINE)
+        for k in sizes:
+            s = s0 * k
+            grey = _grey(img, int(round(img.shape[1] * s)), int(round(img.shape[0] * s)))
+            score, x, y = _match(grey, KNIFE, KNIFE_MASK)
+            if best is None or score > best[0]:
+                best = (score, k, grey[y:y + KNIFE.shape[0], x:x + KNIFE.shape[1]])
+        score, k, blade = best
+        self.size = k if score >= 0.6 else None
+        if score >= 0.6:
+            self.gone_since = None
+            if score >= AFTER_MIN:
+                x = stopped_line(blade)
+                if x is not None:
+                    self.after.append((t, x))
+                    self.grown = max(self.grown, 1 / k)
+        elif self.gone_since is None:
+            self.gone_since = t
+        # The hit's burst covers the blade for a moment.
+        if self.gone_since is not None and t - self.gone_since > 0.3 or since > 2.0:
+            self._learn()
+            self.place, self.clicked, self.gone_since = None, None, None
 
     def _learn(self) -> None:
         """Compare where the line stopped with the hole, and correct the lag for the next one."""
@@ -422,10 +496,12 @@ class SoulJudgement:
             return
         xs = np.array([x for _, x in self.after])
         mid = float(np.median(xs))
-        near = np.abs(xs - mid) <= 2.0
-        if near.sum() < 3 or near.mean() < 0.6 or abs(mid - KNIFE_HOLE) > 45:
-            return                                # not standing still: a miss, or the burst
+        near = np.abs(xs - mid) <= 4.0
+        if near.sum() < 3 or near.mean() < 0.6:
+            return                                # not standing still
         late = (mid - KNIFE_HOLE) / self.clicked[1]    # > 0: it was hit past the hole
-        self.lag = min(MAX_LAG_S, max(0.0, self.lag + 0.6 * late))
-        self.report = "clicked %.0f ms %s the middle, lag now %.0f ms" % (
-            abs(late) * 1000, "after" if late > 0 else "before", self.lag * 1000)
+        step = min(MAX_STEP_S, max(-MAX_STEP_S, 0.6 * late))
+        self.lag = min(MAX_LAG_S, max(0.0, self.lag + step))
+        self.report = "%s, %.0f ms %s the middle, lag now %.0f ms" % (
+            "hit" if self.grown > 1.05 else "clicked", abs(late) * 1000,
+            "after" if late > 0 else "before", self.lag * 1000)
