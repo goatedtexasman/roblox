@@ -118,6 +118,9 @@ class ReelState:
     bar_left: float | None          # leftmost bar column (inclusive)
     bar_right: float | None         # rightmost bar column (inclusive)
     mark_x: float | None = None     # a spot the bar should cover too (Halibut Harpoon's "!")
+    # Falling notes the bar should catch (Pinion's Aria): (x, seconds until it lands), next first.
+    notes: tuple = ()
+    follows: bool = False           # the fish goes where the bar goes: only the notes matter
 
     @property
     def bar_center(self) -> float | None:

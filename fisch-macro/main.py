@@ -26,10 +26,11 @@ import winput
 from config import Config
 from reel import ReelController
 
-try:
+try:                            # these need OpenCV; every other rod works without it
+    import aria
     import blackfairy
-except ImportError:             # needs OpenCV; every other rod works without it
-    blackfairy = None
+except ImportError:
+    aria = blackfairy = None
 
 
 # Reel UIs with their own reader, by config.reel_style.
@@ -99,6 +100,9 @@ class Macro:
                       "souls": 0}
         self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
         self.focus_on_start = False
+        # Pinion's Aria's falling notes; looked for only while reeling.
+        self.notes = aria.NoteTracker() if aria else None
+        self._notes_on = False
         # Black Fairy's minigame during the reel.
         self.soul = blackfairy.SoulJudgement() if blackfairy else None
         self._guitar_wait = 0
@@ -175,6 +179,23 @@ class Macro:
         if self._soul_click is not None:             # lets go of the right button by itself
             self._soul_click.join(1.0)
             self._soul_click = None
+
+    def _read_with_notes(self, region):
+        """Pinion's Aria: the reel and the notes falling onto it, from one grab."""
+        t = time.perf_counter()
+        area = self.notes.area(region, self.client)
+        img = self.grabber.grab(self.abs_rect(area))
+        x, y = region[0] - area[0], region[1] - area[1]
+        strip = img[y:y + region[3], x:x + region[2]].copy()
+        self.last_capture = strip
+        st = STYLE_READERS["aria"](strip)
+        if st is None:
+            return None
+        before = self.notes.resonance
+        st = self.notes.update(st, img, area, region, self.client[3], t)
+        if self.notes.resonance and not before:
+            log("  resonance: the fish follows the bar now")
+        return st
 
     # Every screen grab waits for the display (10-20 ms, whatever its size), so while Black Fairy
     # is reeled one grab covers both the reel and the knife, and finding the knife (~15 ms) and
@@ -274,6 +295,8 @@ class Macro:
             self.ui_present = None
             if self._soul_on and cfg.reel_style == "blackfairy":
                 img = self._grab_with_knife(cfg.reel_region)
+            elif self._notes_on and cfg.reel_style == "aria":
+                return self._read_with_notes(cfg.reel_region)
             else:
                 img = self.grabber.grab(self.abs_rect(cfg.reel_region))
             self.last_capture = img
@@ -530,6 +553,9 @@ class Macro:
         self.last_capture = None
         if self.soul:
             self._soul_start()
+        if self.notes:
+            self.notes.reset()
+            self._notes_on = True
         stunned_until = 0.0
         log("reeling")
         try:
@@ -570,7 +596,7 @@ class Macro:
                         lost_since = None
                     frames += 1
                     want = self.ctrl.update(st, t)
-                    if st.fish_x is not None or t < stunned_until:
+                    if st.fish_x is not None or t < stunned_until or st.notes or st.follows:
                         fish_seen = t
                     elif t - fish_seen > NO_FISH_RELEASE_S:
                         want = False
@@ -591,7 +617,7 @@ class Macro:
                 if spare > 0:
                     time.sleep(spare)
         finally:
-            self._soul_on = False
+            self._soul_on = self._notes_on = False
             self.release()
         self.stats["reels"] += 1
         dur = time.perf_counter() - start
