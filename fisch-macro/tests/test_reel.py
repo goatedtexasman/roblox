@@ -285,5 +285,37 @@ class SimRegressionTest(unittest.TestCase):
         self.assertGreaterEqual(catch, 0.85, f"catch {catch:.3f}")
 
 
+class TestActLag(unittest.TestCase):
+    """The bar is seen late: clicks already made must be counted in, or it wobbles."""
+
+    def wobble(self, accel):
+        import random
+        rng, ctrl = random.Random(3), ReelController(Config())
+        dt, w = 1 / 240, 0.4
+        x, v, hold, seen, queue, off, nxt = 0.3, 0.0, False, [], [], [], 0.0
+        for k in range(int(10 / dt)):
+            t = k * dt
+            seen.append(x)
+            if t >= nxt:                         # seen 30 ms late, the click works 25 ms later
+                left = seen[max(0, k - 7)] + rng.uniform(-0.002, 0.002)
+                state = st(300.0, left * 600, (left + w) * 600, 600)
+                queue.append((t + 0.025, ctrl.update(state, t)))
+                nxt = t + 0.015
+            while queue and queue[0][0] <= t:
+                hold = queue.pop(0)[1]
+            v += (accel if hold else -accel) * dt
+            x = min(max(x + v * dt, 0.0), 1 - w)
+            if t > 3:
+                off.append(x + w / 2 - 0.5)
+        mean = sum(off) / len(off)
+        return (sum((o - mean) ** 2 for o in off) / len(off)) ** 0.5, mean
+
+    def test_bar_stands_still_on_a_still_fish(self):
+        for accel, most in ((0.8, 0.005), (1.5, 0.005), (2.3, 0.006), (4.0, 0.013)):
+            spread, mean = self.wobble(accel)
+            self.assertLess(spread, most, accel)
+            self.assertLess(abs(mean), 0.01, accel)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

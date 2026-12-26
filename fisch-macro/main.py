@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import sys
 import threading
+from concurrent.futures import Future, ThreadPoolExecutor
 import time
 import winsound
 
@@ -39,6 +40,8 @@ if blackfairy:
 # after it: effects can hide the fish then, but it stays where it was.
 RIGHT_HOLD_S = 0.04
 STUN_S = 4.0
+# The hit's effects can also hide the whole reel for a moment: not the end of it before this long.
+SOUL_HIDE_S = 1.0
 # While reeling, a frame with a bar but no fish line keeps the last hold/release decision. After
 # this long without the fish, release instead: what is being read is probably not the reel any
 # more (e.g. catch text after the UI has gone), and holding the mouse then charges a cast that
@@ -99,7 +102,13 @@ class Macro:
         # Black Fairy's minigame during the reel.
         self.soul = blackfairy.SoulJudgement() if blackfairy else None
         self._guitar_wait = 0
-        self._right_up_at: float | None = None       # the right button is down until then
+        self._soul_on = False                        # look for the knife while reading the reel?
+        self._soul_shot: tuple | None = None         # (time, kind, rect, picture) for it
+        self._soul_look: Future | None = None        # search for the knife under way
+        self._soul_pool: ThreadPoolExecutor | None = None
+        self._soul_click: threading.Thread | None = None
+        self._soul_cancel = False
+        self._soul_last = 0.0                        # time of the last call of soul_judgement
         self._shake_seen: list[tuple[int, int, int]] = []   # buttons found in the last look
 
     # ----- hotkeys -----------------------------------------------------------------
@@ -162,47 +171,95 @@ class Macro:
     def release(self) -> None:
         winput.mouse_up()
         self.holding = False
-        self._right_up()
+        self._soul_cancel = True
+        if self._soul_click is not None:             # lets go of the right button by itself
+            self._soul_click.join(1.0)
+            self._soul_click = None
 
-    def _right_up(self) -> None:
-        if self._right_up_at is not None:
-            self._right_up_at = None
-            winput.right_up()
+    # Every screen grab waits for the display (10-20 ms, whatever its size), so while Black Fairy
+    # is reeled one grab covers both the reel and the knife, and finding the knife (~15 ms) and
+    # timing the click happen beside the loop: the bar must be steered on every frame.
+    def _grab_with_knife(self, region) -> np.ndarray:
+        """The reel's strip, keeping the knife's part of the same grab for soul_judgement()."""
+        soul, now = self.soul, time.perf_counter()
+        kind = rect = None
+        if self._soul_look is not None:
+            pass                                     # still searching the last one
+        elif soul.place is not None:
+            kind, rect = "track", soul.place
+        elif soul.wants_look(now):
+            # In a wide, low window the knife may reach a little into the reel's strip.
+            kind, rect = "look", soul.search_rect(
+                self.client[2], self.client[3], region[2] / blackfairy.STRIP_TRACKS,
+                region[1] + region[3] // 3)
+        self._soul_shot = None
+        if rect is None:
+            return self.grabber.grab(self.abs_rect(region))
+        x0, y0 = min(region[0], rect[0]), min(region[1], rect[1])
+        x1 = max(region[0] + region[2], rect[0] + rect[2])
+        y1 = max(region[1] + region[3], rect[1] + rect[3])
+        img = self.grabber.grab(self.abs_rect((x0, y0, x1 - x0, y1 - y0)))
+
+        def part(r):
+            return img[r[1] - y0:r[1] - y0 + r[3], r[0] - x0:r[0] - x0 + r[2]].copy()
+        self._soul_shot = (now, kind, rect, part(rect))
+        return part(region)
 
     def soul_judgement(self) -> bool:
         """Black Fairy: watch for the knife and right click with the line on its hole. Called once
-        per reel frame, after the bar has been steered. True if it clicked."""
-        soul, region = self.soul, self.cfg.reel_region
+        per reel frame, after the bar has been steered. True if a click is on its way."""
+        soul, shot = self.soul, self._soul_shot
+        self._soul_shot = None
         now = time.perf_counter()
-        if self._right_up_at is not None and now >= self._right_up_at:
-            self._right_up()
-        if soul.place is None:
-            if not soul.wants_look(now):
-                return False
-            track_w = region[2] / blackfairy.STRIP_TRACKS
-            # In a wide, low window the knife may reach a little into the reel's strip.
-            rect = soul.search_rect(self.client[2], self.client[3], track_w,
-                                    region[1] + region[3] // 3)
-            soul.look(self.grabber.grab(self.abs_rect(rect)), rect, track_w, now)
+        frame_s = min(0.04, max(now - self._soul_last, 1.0 / max(self.cfg.reel_fps, 1)))
+        self._soul_last = now
+        if self._soul_look is not None:
+            if self._soul_look.done():
+                look, self._soul_look = self._soul_look, None
+                look.result()                        # show what went wrong, if anything did
             return False
-        t = time.perf_counter()
-        when = soul.update(self.grabber.grab(self.abs_rect(soul.place)), t)
-        if when is None:
-            if soul.report is not None:
-                log("  soul judgement: %s" % soul.report)
-                soul.report = None
+        if shot is None:
             return False
-        wait = when - time.perf_counter()
-        if wait > 1.0 / max(self.cfg.reel_fps, 1) + 0.004:
-            return False                             # another look first, for a better aim
-        if wait > 0:
-            time.sleep(wait)
-        winput.right_down()
-        now = time.perf_counter()
-        self._right_up_at = now + RIGHT_HOLD_S
-        soul.fired(now)
+        t, kind, rect, img = shot
+        if kind == "look":
+            if self._soul_pool is None:
+                self._soul_pool = ThreadPoolExecutor(1, "knife")
+            self._soul_look = self._soul_pool.submit(
+                soul.look, img, rect, self.cfg.reel_region[2] / blackfairy.STRIP_TRACKS, t)
+            return False
+        when = soul.update(img, t)
+        if soul.report is not None:
+            log("  soul judgement: %s" % soul.report)
+            soul.report = None
+        # Another look first if there is time for it: the aim gets better.
+        if when is None or when - time.perf_counter() > frame_s + 0.004:
+            return False
+        when = max(when, time.perf_counter())
+        soul.fired(when)
         self.stats["souls"] += 1
+        self._soul_cancel = False
+        self._soul_click = threading.Thread(target=self._right_click_at, args=(when,), daemon=True)
+        self._soul_click.start()
         return True
+
+    def _right_click_at(self, when: float) -> None:
+        time.sleep(max(0.0, when - time.perf_counter()))
+        if self._soul_cancel:
+            return
+        winput.right_down()
+        try:
+            time.sleep(RIGHT_HOLD_S)
+        finally:
+            winput.right_up()
+
+    def _soul_start(self) -> None:
+        """A new reel begins."""
+        if self._soul_look is not None:
+            self._soul_look.exception()              # wait for the last search (~15 ms)
+            self._soul_look = None
+        self._soul_shot = None
+        self.soul.reset()
+        self._soul_on = True
 
     def abs_rect(self, region) -> tuple[int, int, int, int]:
         x, y, w, h = region
@@ -215,7 +272,10 @@ class Macro:
         reader = STYLE_READERS.get(getattr(cfg, "reel_style", ""))
         if cfg.auto_detect and reader is not None:
             self.ui_present = None
-            img = self.grabber.grab(self.abs_rect(cfg.reel_region))
+            if self._soul_on and cfg.reel_style == "blackfairy":
+                img = self._grab_with_knife(cfg.reel_region)
+            else:
+                img = self.grabber.grab(self.abs_rect(cfg.reel_region))
             self.last_capture = img
             return reader(img)
         markers = getattr(cfg, "reel_markers", None) if cfg.auto_detect else None
@@ -469,7 +529,7 @@ class Macro:
         self.recorder.reset()
         self.last_capture = None
         if self.soul:
-            self.soul.reset()
+            self._soul_start()
         stunned_until = 0.0
         log("reeling")
         try:
@@ -498,7 +558,9 @@ class Macro:
                     if lost >= cfg.reel_lost_frames:
                         # The bar can't be read, but if the track's end markers are still on
                         # screen the reel isn't over: wait a little before giving up.
-                        if not (self.ui_present and t - lost_since < cfg.reel_lost_ui_s):
+                        hidden = t < stunned_until and t - lost_since < SOUL_HIDE_S
+                        if not (hidden or self.ui_present
+                                and t - lost_since < cfg.reel_lost_ui_s):
                             break
                 if st is None:
                     self.hold(False)
@@ -529,6 +591,7 @@ class Macro:
                 if spare > 0:
                     time.sleep(spare)
         finally:
+            self._soul_on = False
             self.release()
         self.stats["reels"] += 1
         dur = time.perf_counter() - start

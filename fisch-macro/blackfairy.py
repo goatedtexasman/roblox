@@ -27,7 +27,7 @@ TRACK_Y = 44                    # STRINGS' top row inside GUITAR
 FISH_MID = 7                    # the dagger's middle column inside DAGGER
 SLACK_Y = 14                    # the UI is looked for this far above and below its place
 SLACK_X = 2
-UI_MIN = 0.5                    # match needed to say the guitar is there
+UI_MIN = 0.6                    # match needed to say the guitar is there
 FISH_MIN = 0.55                 # ... and the dagger
 BARE_MAX = 6.0                  # columns of bare strings differ from STRINGS by less than this
 
@@ -42,6 +42,10 @@ DAGGER = _load(art.DAGGER).astype(np.float32)
 KNIFE = _load(art.KNIFE).astype(np.float32)
 STRINGS = _load(art.STRINGS).astype(np.float32)
 GUITAR_MASK = (GUITAR > 0).astype(np.float32)
+# Without the outermost px: they let the scenery through, and with white sky behind it the guitar
+# was no longer recognised.
+GUITAR_MASK = cv2.erode(GUITAR_MASK, np.ones((3, 3), np.uint8), borderType=cv2.BORDER_CONSTANT,
+                        borderValue=0)
 GUITAR_MASK[TRACK_Y:TRACK_Y + STRINGS.shape[0], TRACK_X - 4:TRACK_X + TRACK_W + 4] = 0
 DAGGER_MASK = (DAGGER > 0).astype(np.float32)
 KNIFE_MASK = (KNIFE > 0).astype(np.float32)

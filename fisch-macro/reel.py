@@ -8,7 +8,8 @@ bang-bang controller on a double integrator:
     signal = kp * (predicted_fish - bar_center) - kd * bar_velocity
     hold   = signal > 0
 
-The kd term brakes early so the bar does not overshoot the fish, and
+bar_center and bar_velocity are where the bar will be once the last few
+clicks have worked (_ahead). The kd term brakes early so the bar does not overshoot the fish, and
 fish_lead_s aims at where the fish is about to be rather than where it was
 (the capture is always a frame or two old). Everything is normalised by the
 region width, so tuning does not depend on screen resolution.
@@ -49,6 +50,13 @@ MARK_HOLD_S = 0.7
 # they are further apart than MARK_MAX_SPAN of the bar, the fish alone is followed.
 MARK_MARGIN = 0.2
 MARK_MAX_SPAN = 0.88
+# What is on screen is old: the last few clicks have not moved the bar there yet. Without counting
+# them in, every press and release comes too late and the bar wobbles around the fish. This much of
+# the hold/release history is added to the bar's place and speed, at a gentle acceleration
+# (track widths / s^2; measured 1.3-2.3 with Black Fairy, other rods are likely faster). Too low
+# only means a little more wobble.
+ACT_LAG_S = 0.06
+ACT_ACCEL = 1.5
 
 
 def _norm(value: Any, width: float) -> float | None:
@@ -82,6 +90,7 @@ class ReelController:
         self._t_bar_w: float | None = None  # time bar_w was last confirmed
         self.mark: float | None = None      # last marked spot (0..1)
         self._t_mark: float | None = None
+        self._held: list[tuple[float, bool]] = []   # recent decisions: time, hold
 
     # -- estimation ---------------------------------------------------------
     @staticmethod
@@ -134,9 +143,36 @@ class ReelController:
         reach = self.bar_w / 2 - min(MARK_MARGIN * self.bar_w, (self.bar_w - (hi - lo)) / 2)
         return min(max(pred, hi - reach), lo + reach)
 
+    def _ahead(self, bar: float, t: float) -> tuple[float, float]:
+        """(place, speed) of the bar once the decisions of the last ACT_LAG_S have worked."""
+        since = t - ACT_LAG_S
+        while len(self._held) > 1 and self._held[1][0] <= since:
+            self._held.pop(0)
+        v, x = self.v_bar, bar + self.v_bar * ACT_LAG_S
+        dv = 0.0
+        for i, (start, held) in enumerate(self._held):
+            end = self._held[i + 1][0] if i + 1 < len(self._held) else t
+            dt = end - max(start, since)
+            if dt <= 0:
+                continue
+            a = ACT_ACCEL if held else -ACT_ACCEL
+            x += dv * dt + a * dt * dt / 2
+            dv += a * dt
+        half = (self.bar_w or 0.0) / 2
+        if bar - half <= 0.005 and dv < 0 or bar + half >= 0.995 and dv > 0:
+            return bar, v                    # pushed against the wall: it stays there
+        return x, v + dv
+
     # -- control ------------------------------------------------------------
     def update(self, state: Any, t: float) -> bool:
         """Feed one ReelState captured at time t. Returns True to hold the mouse."""
+        if self._held and t < self._held[-1][0]:
+            self._held.clear()               # clock went backwards
+        hold = self._decide(state, t)
+        self._held.append((t, hold))
+        return hold
+
+    def _decide(self, state: Any, t: float) -> bool:
         if state is None:
             return self.hold
         try:
@@ -189,7 +225,8 @@ class ReelController:
             return True
 
         pred = self._cover_mark(fish, fish + self.v_fish * cfg.fish_lead_s)
-        self.signal = cfg.kp * (pred - bar) - cfg.kd * self.v_bar
+        bar, v_bar = self._ahead(bar, t)
+        self.signal = cfg.kp * (pred - bar) - cfg.kd * v_bar
         if abs(self.signal) > cfg.deadzone:
             self.hold = self.signal > 0
         return self.hold
