@@ -17,6 +17,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 import fisch_update
+import logsend
 import main
 import paths
 import shake
@@ -52,6 +53,7 @@ class App:
         self.update_thread: threading.Thread | None = None
         self.reporter = webhook.Reporter(main.log)
         self.reporter.set_url(webhook.clean_url(str(self.cfg.webhook_url or "")) or "")
+        self.log_sender = logsend.LogSender(main.log)
         self._swap_scheduled = False          # FischMacro.exe: new .exe swapped in on exit
 
         root.title("Fisch Macro")
@@ -148,7 +150,13 @@ class App:
                   ).grid(row=6, column=1, sticky="we", padx=(0, 8))
         ttk.Button(sets, text="Send stats now", command=self.send_stats
                    ).grid(row=6, column=2, sticky="w")
-        for var in (self.cast_var, self.pause_var, self.webhook_var):
+        self.log_webhook_var = tk.StringVar(self.root, value=cfg.log_webhook_url)
+        ttk.Label(sets, text="Log webhook:").grid(row=7, column=0, sticky="w", padx=8, pady=4)
+        ttk.Entry(sets, textvariable=self.log_webhook_var, show="•", width=24
+                  ).grid(row=7, column=1, sticky="we", padx=(0, 8))
+        ttk.Button(sets, text="Send log", command=self.send_log
+                   ).grid(row=7, column=2, sticky="w")
+        for var in (self.cast_var, self.pause_var, self.webhook_var, self.log_webhook_var):
             var.trace_add("write", lambda *_: self._save())
         self.top_var = tk.BooleanVar(self.root, value=False)
         ttk.Checkbutton(sets, text="Keep this window on top", variable=self.top_var,
@@ -191,6 +199,7 @@ class App:
         cfg.auto_update = bool(self.auto_update_var.get())
         cfg.webhook_url = webhook.clean_url(self.webhook_var.get()) or ""   # half-pasted: off
         self.reporter.set_url(cfg.webhook_url)
+        cfg.log_webhook_url = webhook.clean_url(self.log_webhook_var.get()) or ""
         for var, name, lo, hi in ((self.cast_var, "cast_hold_s", 0.1, 3.0),
                                   (self.pause_var, "post_catch_delay_s", 0.0, 10.0)):
             try:
@@ -214,6 +223,15 @@ class App:
             return
         self.reporter.send(self._stats(), self.status.cget("text"), self.macro.running.is_set(),
                            time.monotonic(), tell=True)
+
+    def send_log(self) -> None:
+        """The button: post the end of macro.log. Nothing is sent without a click."""
+        # From the box, not the settings: a hand-edited config.json isn't checked on loading.
+        self.cfg.log_webhook_url = webhook.clean_url(self.log_webhook_var.get()) or ""
+        if not self.cfg.log_webhook_url:
+            main.log("Send log: paste the log webhook address you were given first")
+            return
+        self.log_sender.send(LOG_FILE, self.cfg)
 
     def _stats(self) -> dict:
         return {key: var.get() for key, var in self.stat_vars.items()}
@@ -351,6 +369,7 @@ class App:
         if self.thread is not None:
             self.thread.join(timeout=2.0)
         self.reporter.close(self._stats(), time.monotonic())
+        self.log_sender.close()
         if paths.FROZEN and not self._swap_scheduled and fisch_update.pending_update():
             # A downloaded FischMacro.exe that wasn't restarted into: swap it in once this
             # has exited, so the next start is the new version.

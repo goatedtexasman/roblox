@@ -66,6 +66,11 @@ The window shows:
   you stop.
   **Send stats now** tries it out. Keep the address to yourself: anyone who has it can post to your
   channel. It is saved in `config.json`, so don't share that file.
+- **Log webhook** (optional): where **Send log** posts the log, for testers reporting a problem.
+  Paste in the webhook address you were given; it is separate from the stats one. A click sends the
+  newest 200 KB of `macro.log` as a file, with the macro's version, the Windows version and your settings.
+  Nothing is sent without a click, and never any pictures. Webhook addresses and the Windows user
+  name in folder paths are taken out first.
 - **Log**: what the macro is doing. It is also written to `macro.log`.
 
 F6 and F8 still work while the window is open. F8 stops the macro; close the window to quit.
@@ -177,7 +182,7 @@ offline.
 ## Files
 `Fisch Macro.pyw` opens the app · `gui.py` the window · `make_shortcut.ps1` Desktop shortcut ·
 `main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
-`vision.py` tracks fish and bar · `reelshots.py` pictures of reels that went wrong · `reel.py` hold/release controller · `winput.py` Win32
+`vision.py` tracks fish and bar · `reelshots.py` pictures of reels that went wrong · `webhook.py` stats to Discord · `logsend.py` the Send log button · `reel.py` hold/release controller · `winput.py` Win32
 input/window · `calibrate.py` manual setup (fallback) · `config.py` settings · `fisch_update.py` auto update ·
 `paths.py` where settings and log go · `version.py` version number · `build_exe.ps1` builds
 `FischMacro.exe` · `assets/fisch.ico` its icon (`assets/make_icon.py` draws it).

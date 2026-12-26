@@ -13,6 +13,7 @@ import os
 import re
 import ssl
 import subprocess
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -23,6 +24,7 @@ from version import VERSION
 
 MIN_GAP_S = 2.0                 # at least this long between two edits (Discord limits them)
 TIMEOUT_S = 8.0
+JSON = "application/json"
 CLOSE_WAIT_S = 3.0              # closing the window waits this long for the last edit
 FIELDS = (("casts", "Casts"), ("caught", "Catches"), ("bad_reels", "Got away"),
           ("shakes", "Shakes"), ("no_bite", "No bite"), ("time", "Time"))
@@ -49,19 +51,24 @@ def message(stats: dict, status: str, running: bool) -> dict:
 
 
 def _request(method: str, url: str, payload: dict) -> tuple[int, dict]:
-    """(HTTP status, answer). Raises OSError if Discord can't be reached."""
-    data = json.dumps(payload).encode("ascii")
+    return request(method, url, json.dumps(payload).encode("ascii"))
+
+
+def request(method: str, url: str, data: bytes, kind: str = JSON,
+            timeout: float = TIMEOUT_S) -> tuple[int, dict]:
+    """(HTTP status, answer). kind: data's content type. Raises OSError if Discord can't be
+    reached."""
     req = urllib.request.Request(url, data=data, method=method, headers={
-        "Content-Type": "application/json", "User-Agent": "FischMacro (webhook, %s)" % VERSION})
+        "Content-Type": kind, "User-Agent": "FischMacro (webhook, %s)" % VERSION})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, _json(r.read())
     except urllib.error.HTTPError as e:
         with e:
             return e.code, _json(e.read())
     except (OSError, ssl.SSLError) as e:
         # On some PCs only Python can't connect (see fisch_update._curl).
-        got = _curl(method, url, data)
+        got = _curl(method, url, data, kind, timeout)
         if got is None:
             raise OSError("no connection to Discord") from e
         return got
@@ -75,7 +82,8 @@ def _json(data: bytes) -> dict:
     return got if isinstance(got, dict) else {}
 
 
-def _curl(method: str, url: str, data: bytes) -> tuple[int, dict] | None:
+def _curl(method: str, url: str, data: bytes, kind: str = JSON,
+          timeout: float = TIMEOUT_S) -> tuple[int, dict] | None:
     """The same request by Windows' own curl.exe, or None if that can't connect either."""
     exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
     if not os.path.isfile(exe):
@@ -84,16 +92,22 @@ def _curl(method: str, url: str, data: bytes) -> tuple[int, dict] | None:
     def quoted(text: str) -> str:
         return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"')
     # Through its standard input: other programs can see a command line, and the address is secret.
+    # The data goes through a file instead, as a log is too long for an option. curl runs in the
+    # file's folder, so that folder's name (it can have any letters) isn't in the options.
     options = "\n".join("%s = %s" % (k, quoted(v)) for k, v in (
-        ("url", url), ("request", method), ("header", "Content-Type: application/json"),
-        ("user-agent", "FischMacro (webhook, %s)" % VERSION), ("data-raw", data.decode("ascii")),
+        ("url", url), ("request", method), ("header", "Content-Type: " + kind),
+        ("user-agent", "FischMacro (webhook, %s)" % VERSION), ("data-binary", "@body"),
         ("write-out", r"\n%{http_code}")))
     try:
-        r = subprocess.run([exe, "-q", "--silent", "--proto", "=https", "--ssl-revoke-best-effort",
-                            "--max-time", str(int(TIMEOUT_S)), "--config", "-"],
-                           input=options.encode("ascii"), stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, timeout=TIMEOUT_S + 5,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        with tempfile.TemporaryDirectory(prefix="fisch_", ignore_cleanup_errors=True) as tmp:
+            with open(os.path.join(tmp, "body"), "wb") as f:
+                f.write(data)
+            r = subprocess.run([exe, "-q", "--silent", "--proto", "=https",
+                                "--ssl-revoke-best-effort", "--max-time", str(int(timeout)),
+                                "--config", "-"],
+                               input=options.encode("ascii"), stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, timeout=timeout + 5, cwd=tmp,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         return None
     body, _, code = r.stdout.rpartition(b"\n")

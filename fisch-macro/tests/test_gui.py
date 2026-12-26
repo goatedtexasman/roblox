@@ -354,7 +354,7 @@ class TestWebhook(GuiTestBase):
         self.assertEqual(self.app.cfg.webhook_url, self.URL)
         self.assertEqual(self.app.reporter.url, self.URL)
         shown = [w for w in widgets(self.root, ttk.Entry) if str(w.cget("show"))]
-        self.assertEqual(len(shown), 1)
+        self.assertEqual(len(shown), 2)                    # and the log webhook
         self.app.webhook_var.set(self.URL[:50])
         self.assertEqual((self.app.cfg.webhook_url, self.app.reporter.url), ("", ""))
 
@@ -371,6 +371,35 @@ class TestWebhook(GuiTestBase):
         args, kwargs = self.sent[-1]
         self.assertEqual((args[0]["casts"], args[1], args[2]), ("5", "Stopped", False))
         self.assertTrue(kwargs["tell"])
+        self.assertNotIn("x" * 20, self.log_text())
+
+
+class TestSendLog(GuiTestBase):
+    URL = TestWebhook.URL
+
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        self.app.log_sender.send = lambda path, cfg: self.sent.append((path, cfg.log_webhook_url))
+
+    def test_box_is_separate_from_the_stats_one(self):
+        self.app.log_webhook_var.set(" " + self.URL + " ")
+        self.assertEqual((self.cfg.log_webhook_url, self.cfg.webhook_url), (self.URL, ""))
+        self.assertEqual(self.app.reporter.url, "")
+        self.app.log_webhook_var.set(self.URL[:50])
+        self.assertEqual(self.cfg.log_webhook_url, "")
+
+    def test_only_the_button_sends(self):
+        button = widget_with_text(self.root, ttk.Button, "Send log")
+        button.invoke()
+        self.assertEqual(self.sent, [])
+        self.pump(0.3)
+        self.assertIn("paste the log webhook address", self.log_text())
+        self.app.log_webhook_var.set(self.URL)
+        self.pump(0.3)
+        self.assertEqual(self.sent, [])
+        button.invoke()
+        self.assertEqual(self.sent, [(self.log_path, self.URL)])
         self.assertNotIn("x" * 20, self.log_text())
 
 
