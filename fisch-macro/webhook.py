@@ -1,7 +1,7 @@
 """Sends the stats in the window to a Discord channel through a webhook the player pasted in.
 
-One message per session: posted when the macro starts, then edited once a minute and when it
-stops, so the channel doesn't fill up. Only the numbers shown in the window are sent.
+One message per session: posted when the macro starts, then edited after every fish (caught or got
+away) and when the macro stops, so the channel doesn't fill up. Only the numbers shown in the window are sent.
 
 Whoever has a webhook's address can post to the channel, so it is treated like a password: it is
 saved in config.json only and never written to the log.
@@ -21,8 +21,7 @@ from typing import Callable
 
 from version import VERSION
 
-EVERY_S = 60.0                  # time between edits while the macro runs
-MIN_GAP_S = 5.0                 # ... and at least this long after the last one, whatever happens
+MIN_GAP_S = 2.0                 # at least this long between two edits (Discord limits them)
 TIMEOUT_S = 8.0
 CLOSE_WAIT_S = 3.0              # closing the window waits this long for the last edit
 FIELDS = (("casts", "Casts"), ("caught", "Catches"), ("bad_reels", "Got away"),
@@ -114,6 +113,8 @@ class Reporter:
         self.thread: threading.Thread | None = None
         self.last_sent: float | None = None
         self.last_running = False
+        self.last_fish: tuple | None = None    # (catches, got away) as last sent
+        self.last_result = ""                  # how the last fish went
         self.refused = False            # Discord doesn't know this webhook: don't keep asking
         self.problem = ""               # last problem logged, so it isn't repeated every minute
 
@@ -129,18 +130,29 @@ class Reporter:
     def tick(self, stats: dict, status: str, running: bool, now: float) -> None:
         if not self.url or self.refused or self.busy():
             return
-        since = None if self.last_sent is None else now - self.last_sent
-        if since is not None and since < MIN_GAP_S:
+        if self.last_sent is not None and now - self.last_sent < MIN_GAP_S:
             return
-        if running != self.last_running or running and (since is None or since >= EVERY_S):
+        if running != self.last_running or (self.last_fish is not None
+                                            and self._fish(stats) != self.last_fish):
             self.send(stats, status, running, now)
+
+    @staticmethod
+    def _fish(stats: dict) -> tuple[int, int]:
+        return int(stats.get("caught", 0)), int(stats.get("bad_reels", 0))
 
     def send(self, stats: dict, status: str, running: bool, now: float,
              tell: bool = False) -> None:
         """Send now. tell: also log that it worked (the button)."""
         if not self.url or self.busy():
             return
-        self.last_sent, self.last_running = now, running
+        fish = self._fish(stats)
+        if self.last_fish is not None and fish != self.last_fish:
+            self.last_result = "got away" if fish[1] > self.last_fish[1] else "caught"
+        self.last_sent, self.last_running, self.last_fish = now, running, fish
+        if running:
+            status = "Fishing"           # the state itself changes all the time
+        if self.last_result:
+            status += "\nLast fish: **%s**" % self.last_result
         if tell:
             self.refused, self.problem = False, ""
         self.thread = threading.Thread(target=self._send, daemon=True, name="webhook",

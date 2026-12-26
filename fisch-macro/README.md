@@ -62,7 +62,8 @@ The window shows:
   Changes are saved to `config.json`.
 - **Discord webhook** (optional): posts the stats above to a Discord channel. In Discord, open the
   channel's settings → Integrations → Webhooks → New Webhook → **Copy Webhook URL**, and paste it
-  in. Starting the macro posts one message, which is then updated every minute and when you stop.
+  in. Starting the macro posts one message, which is then updated after every fish (caught or got away) and when
+  you stop.
   **Send stats now** tries it out. Keep the address to yourself: anyone who has it can post to your
   channel. It is saved in `config.json`, so don't share that file.
 - **Log**: what the macro is doing. It is also written to `macro.log`.

@@ -61,8 +61,8 @@ class ReporterTest(unittest.TestCase):
         self.rep = webhook.Reporter(self.lines.append)
         self.rep.set_url(self.url)
 
-    def tick(self, now, running=True, status="Reeling"):
-        self.rep.tick(STATS, status, running, now)
+    def tick(self, now, running=True, status="Reeling", caught=9, away=1):
+        self.rep.tick(dict(STATS, caught=str(caught), bad_reels=str(away)), status, running, now)
         if self.rep.thread:
             self.rep.thread.join(10)
 
@@ -70,15 +70,29 @@ class ReporterTest(unittest.TestCase):
         return [c[0] for c in self.calls]
 
     def test_one_message_that_is_edited(self):
-        for now in (0, 1, 30, 59, 60, 90, 121):
-            self.tick(now)
+        self.tick(0)
+        self.tick(100)                                     # no fish since: nothing to say
+        self.tick(110, caught=10)
+        self.tick(111, caught=10)
+        self.tick(120, caught=10, away=2)
         self.assertEqual(self.methods(), ["POST", "PATCH", "PATCH"])
+        self.assertEqual([c[2]["embeds"][0]["description"] for c in self.calls],
+                         ["Fishing", "Fishing\nLast fish: **caught**",
+                          "Fishing\nLast fish: **got away**"])
         self.assertTrue(self.calls[1][1].endswith("/messages/777"))
         embed = self.calls[0][2]["embeds"][0]
         self.assertEqual({f["name"]: f["value"] for f in embed["fields"]},
                          {"Casts": "12", "Catches": "9", "Got away": "1", "Shakes": "40",
                           "No bite": "2", "Time": "10:05"})
         self.assertEqual(self.lines, [])
+
+    def test_two_fish_close_together_are_both_counted(self):
+        self.tick(0)
+        self.tick(10, caught=10)
+        self.tick(11, caught=11)                           # too soon after the last edit...
+        self.assertEqual(len(self.calls), 2)
+        self.tick(12.5, caught=11)                         # ...but not forgotten
+        self.assertEqual(self.calls[2][2]["embeds"][0]["fields"][1]["value"], "11")
 
     def test_stopping_is_shown_soon_and_then_quiet(self):
         self.tick(0)
@@ -96,14 +110,14 @@ class ReporterTest(unittest.TestCase):
     def test_deleted_message_is_posted_again(self):
         self.tick(0)
         self.answers["PATCH"] = (404, {"code": webhook.UNKNOWN_MESSAGE})
-        self.tick(60)
+        self.tick(60, caught=10)
         self.assertEqual(self.methods(), ["POST", "PATCH", "POST"])
         self.assertEqual(self.lines, [])
 
     def test_deleted_webhook_stops_and_says_so_once(self):
         self.answers["POST"] = (404, {"code": 10015})
         for now in (0, 60, 120):
-            self.tick(now)
+            self.tick(now, caught=now)
         self.assertEqual(self.methods(), ["POST"])
         self.assertEqual(len(self.lines), 1)
         self.assertIn("refused", self.lines[0])
@@ -111,9 +125,9 @@ class ReporterTest(unittest.TestCase):
     def test_rate_limit_waits_and_goes_on(self):
         self.answers["POST"] = (429, {"retry_after": 3})
         self.tick(0)
-        self.tick(60)
+        self.tick(60, caught=10)
         del self.answers["POST"]
-        self.tick(120)
+        self.tick(120, caught=11)
         self.assertEqual(self.methods(), ["POST"] * 3)
         self.assertEqual(len(self.lines), 1)
 
@@ -130,7 +144,7 @@ class ReporterTest(unittest.TestCase):
         with mock.patch.object(webhook.urllib.request, "urlopen", side_effect=err), \
                 mock.patch.object(webhook, "_curl", return_value=None):
             self.tick(0)
-            self.tick(60)
+            self.tick(60, caught=10)
         self.assertEqual(self.lines, ["Discord: couldn't reach Discord"])
 
     def test_curl_gets_the_address_through_stdin(self):
