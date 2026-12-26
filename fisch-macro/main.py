@@ -43,6 +43,8 @@ RIGHT_HOLD_S = 0.04
 STUN_S = 4.0
 # The hit's effects can also hide the whole reel for a moment: not the end of it before this long.
 SOUL_HIDE_S = 1.0
+# ... and for this long after losing sight of it the bar is kept in place blindly.
+SOUL_COAST_S = 0.45
 # While reeling, a frame with a bar but no fish line keeps the last hold/release decision. After
 # this long without the fish, release instead: what is being read is probably not the reel any
 # more (e.g. catch text after the UI has gone), and holding the mouse then charges a cast that
@@ -588,8 +590,10 @@ class Macro:
                         if not (hidden or self.ui_present
                                 and t - lost_since < cfg.reel_lost_ui_s):
                             break
+                self.ctrl.doubt = t < stunned_until
                 if st is None:
-                    self.hold(False)
+                    self.hold(t < stunned_until and t - lost_since < SOUL_COAST_S
+                              and self.ctrl.coast(t))
                 else:
                     if not ui_gone:      # a marker hidden for a moment (glow) is not the end
                         lost = 0

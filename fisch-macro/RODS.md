@@ -140,8 +140,10 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
     right clicks as the line reaches the hole in the middle (+55% progress, fish stunned 4 s;
     elsewhere +10% or nothing, or the bar stops for a while). The line stays where it was hit, and
     the macro uses that to correct its timing for the next one. The log says how each click went.
+    A hit shakes the reel and covers it with smoke; for that moment the bar is kept in place
+    without seeing it (since 1.0.20).
   - Checked on a 1280x720 recording (five reels) and on four Soul Judgements from a video. A
-    tester has caught fish with it live (1.0.14); Soul Judgement has not been seen live yet.
+    tester has caught fish and hit Soul Judgements with it live.
 
 ### Needs "Any colour"
 

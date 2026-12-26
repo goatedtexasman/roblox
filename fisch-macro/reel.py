@@ -98,6 +98,9 @@ class ReelController:
         self._t_mark: float | None = None
         self._held: list[tuple[float, bool]] = []   # recent decisions: time, hold
         self.note: float | None = None      # the note being fetched (0..1), if any
+        # Set by the caller while an effect may cover the reel and the fish is likely stunned.
+        self.doubt = False
+        self._blind: tuple[float, float, float] | None = None   # coast(): time, place, speed
 
     # -- estimation ---------------------------------------------------------
     @staticmethod
@@ -222,8 +225,38 @@ class ReelController:
         return goal if late or self.note is not None and abs(self.note - x) < 0.03 else None
 
     # -- control ------------------------------------------------------------
+    def coast(self, t: float) -> bool:
+        """The reel can't be seen for a moment (a hit shakes it): keep the bar where the fish was
+        last, going by what the clicks should be doing to it. Returns True to hold the mouse."""
+        if self.bar is None or self.fish is None or not self._held:
+            return False
+        if self._blind is None:
+            self._blind = (t, *self._ahead(self.bar, t))
+        t0, x, v = self._blind
+        dt = min(max(t - t0, 0.0), 0.1)
+        a = ACT_ACCEL if self.hold else -ACT_ACCEL
+        x, v = x + v * dt + a * dt * dt / 2, v + a * dt
+        half = (self.bar_w or 0.0) / 2
+        if x <= half or x >= 1 - half:
+            x, v = min(max(x, half), 1 - half), 0.0
+        self._blind = (t, x, v)
+        goal = min(max(self.fish, half), 1 - half)
+        self.signal = self.cfg.kp * (goal - x) - self.cfg.kd * v
+        self.hold = self.signal > 0
+        self._held.append((t, self.hold))
+        return self.hold
+
+    def _doubtful_bar(self, left: float, right: float) -> float | None:
+        """While smoke covers part of the bar one of its ends may be misread. Its width doesn't
+        change that fast: go by the end that fits where the bar was."""
+        w, seen = self.bar_w, right - left
+        if w is None or self.bar is None or abs(seen - w) <= 0.08 * w:
+            return None
+        return min((left + w / 2, right - w / 2), key=lambda c: abs(c - self.bar))
+
     def update(self, state: Any, t: float) -> bool:
         """Feed one ReelState captured at time t. Returns True to hold the mouse."""
+        self._blind = None
         if self._held and t < self._held[-1][0]:
             self._held.clear()               # clock went backwards
         hold = self._decide(state, t)
@@ -242,13 +275,20 @@ class ReelController:
         cfg = self.cfg
 
         fish = _norm(getattr(state, "fish_x", None), width)
-        bar = self._bar_center(_norm(getattr(state, "bar_left", None), width),
-                               _norm(getattr(state, "bar_right", None), width), t)
+        left = _norm(getattr(state, "bar_left", None), width)
+        right = _norm(getattr(state, "bar_right", None), width)
+        bar = None
+        if self.doubt and left is not None and right is not None:
+            bar = self._doubtful_bar(left, right)
+        if bar is None:
+            bar = self._bar_center(left, right, t)
 
         if fish is not None:
             self.v_fish, _ = self._smooth(self.v_fish, self.fish, fish, self._t_fish, t,
                                           FISH_VEL_TAU_S)
             self.fish, self._t_fish = fish, t
+        elif self.doubt:
+            self.v_fish = 0.0                # stunned under the smoke: it stays where it was
         if bar is not None:
             self.v_bar, _ = self._smooth(self.v_bar, self.bar, bar, self._t_bar, t,
                                          BAR_VEL_TAU_S)
