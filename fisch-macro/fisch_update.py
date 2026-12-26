@@ -29,9 +29,12 @@ import io
 import json
 import os
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -60,10 +63,58 @@ MIN_EXE_BYTES = 1_000_000              # a real build is tens of MB; less is an 
 
 
 def _get(url: str, timeout: float) -> bytes:
+    accept = "application/vnd.github+json"
     req = urllib.request.Request(url, headers={"User-Agent": "fisch-macro-updater",
-                                               "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+                                               "Accept": accept})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    except urllib.error.HTTPError:
+        raise                                # GitHub answered: asking another way won't help
+    except (OSError, ssl.SSLError) as e:
+        data = _curl(url, accept, ["--max-time", str(max(10, int(2 * timeout)))])
+        if data is None:
+            raise e
+        return data
+
+
+def _curl(url: str, accept: str, extra: list[str]) -> bytes | None:
+    """The same request made by Windows' own curl.exe, or None if that fails too.
+
+    Python only knows the root certificates already in Windows' store, but Windows fetches the
+    missing ones when a program of its own needs them; and Python 3.13 turns down certificates
+    some antivirus programs put in between. So on some PCs only Python can't reach GitHub.
+    Certificates are still checked, by Windows."""
+    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "curl.exe")
+    if not os.path.isfile(exe):              # Windows 10 before 2018
+        return None
+    try:
+        r = subprocess.run([exe, "-q", "--silent", "--fail", "--location", "--proto", "=https",
+                            "--ssl-revoke-best-effort", "--connect-timeout", "8",
+                            "-A", "fisch-macro-updater", "-H", "Accept: " + accept, *extra, url],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=900,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _why(e: BaseException) -> str:
+    """What went wrong, in words that help to fix it."""
+    if isinstance(e, urllib.error.HTTPError):
+        return "GitHub answered with error %d" % e.code
+    cause = e.reason if isinstance(e, urllib.error.URLError) else e
+    if isinstance(cause, ssl.SSLError):
+        return "secure connection refused, maybe by an antivirus: %s" % (
+            getattr(cause, "verify_message", "") or cause.reason or cause)
+    if isinstance(cause, socket.gaierror):
+        return "github.com not found: no internet, or it is blocked"
+    if isinstance(cause, TimeoutError):
+        return "GitHub did not answer in time"
+    if isinstance(cause, OSError):
+        return "no connection to GitHub, maybe a firewall: %s" % (cause.strerror or cause)
+    return "%s: %s" % (type(e).__name__, cause)
 
 
 def installed_version() -> str:
@@ -135,7 +186,7 @@ def _check_release(timeout: float) -> dict:
         rel = latest_release(timeout)
     except Exception as e:  # noqa: BLE001 - offline, rate-limited...
         return {"status": "offline",
-                "message": "Couldn't check for updates (%s)." % e.__class__.__name__}
+                "message": "Couldn't check for updates (%s)." % _why(e)}
     mine = parse_version(VERSION) or (0, 0, 0)
     if rel is None:
         return {"status": "current", "message": "No releases yet (this is v%s)." % VERSION}
@@ -155,7 +206,7 @@ def check(timeout: float = 5) -> dict:
         sha, msg = latest_version(timeout)
     except Exception as e:  # noqa: BLE001 - offline, rate-limited, branch missing...
         return {"status": "offline",
-                "message": "Couldn't check for updates (%s)." % e.__class__.__name__}
+                "message": "Couldn't check for updates (%s)." % _why(e)}
     if sha == installed_version():
         return {"status": "current", "sha": sha, "message": "Up to date (%s)." % sha[:7]}
     return {"status": "available", "sha": sha, "message": "Update available: %s" % msg}
@@ -221,10 +272,19 @@ def pending_update() -> bool:
 
 def _download(url: str, dest: str, timeout: float) -> None:
     """Save url to dest (GitHub sends release files via a redirect, which urllib follows)."""
+    accept = "application/octet-stream"
     req = urllib.request.Request(url, headers={"User-Agent": "fisch-macro-updater",
-                                               "Accept": "application/octet-stream"})
-    with urllib.request.urlopen(req, timeout=timeout) as r, open(dest, "wb") as f:
-        shutil.copyfileobj(r, f, 1 << 20)
+                                               "Accept": accept})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r, open(dest, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+    except urllib.error.HTTPError:
+        raise
+    except (OSError, ssl.SSLError) as e:
+        # Give up when nearly nothing has come for a while, however long the whole takes.
+        if _curl(url, accept, ["--speed-limit", "1000", "--speed-time", str(int(timeout)),
+                               "--output", dest]) is None:
+            raise e
 
 
 def apply_release(url: str, size: int | None = None, timeout: float = 60) -> list[str]:

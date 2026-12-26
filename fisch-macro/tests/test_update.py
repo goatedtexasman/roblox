@@ -368,5 +368,56 @@ class FrozenTest(unittest.TestCase):
         self.assertFalse(os.path.exists(script))              # the script deleted itself
 
 
+class PythonCannotConnectTest(unittest.TestCase):
+    """On some PCs only Python can't reach GitHub (missing root certificate, antivirus)."""
+
+    def setUp(self):
+        import ssl
+        import urllib.error
+        err = ssl.SSLCertVerificationError(1, "certificate verify failed")
+        err.verify_message = "unable to get local issuer certificate"
+        self.error = urllib.error.URLError(err)
+
+        def refuse(*a, **k):
+            raise self.error
+        self.ran = []
+        self.code = 0
+
+        def run(cmd, **k):
+            self.ran.append(cmd)
+            if "--output" in cmd and not self.code:
+                with open(cmd[cmd.index("--output") + 1], "wb") as f:
+                    f.write(b"MZdata")
+            return fu.subprocess.CompletedProcess(cmd, self.code, b"[]")
+        for obj, name, new in ((fu.urllib.request, "urlopen", refuse), (fu.subprocess, "run", run),
+                               (fu.os.path, "isfile", lambda p: True)):
+            self.addCleanup(setattr, obj, name, getattr(obj, name))
+            setattr(obj, name, new)
+
+    def test_windows_curl_takes_over(self):
+        self.assertEqual(fu._get("https://api.github.com/x", 5), b"[]")
+        self.assertTrue(self.ran[0][0].lower().endswith("system32\\curl.exe"))
+        self.assertFalse({"-k", "--insecure"} & set(self.ran[0]))    # certificates are checked
+
+    def test_download(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = os.path.join(d, "x.part")
+            fu._download("https://github.com/x", dest, 60)
+            with open(dest, "rb") as f:
+                self.assertEqual(f.read(), b"MZdata")
+
+    def test_says_why_when_both_fail(self):
+        self.code = 60
+        info = fu._check_release(5)
+        self.assertEqual(info["status"], "offline")
+        self.assertIn("unable to get local issuer certificate", info["message"])
+
+    def test_error_answer_is_not_asked_again(self):
+        import urllib.error
+        self.error = urllib.error.HTTPError("https://x", 403, "rate limit", {}, None)
+        self.assertIn("error 403", fu._check_release(5)["message"])
+        self.assertEqual(self.ran, [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
