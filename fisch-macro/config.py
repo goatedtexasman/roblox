@@ -93,6 +93,7 @@ class Config:
     post_catch_delay_s: float = 1.8
     require_focus: bool = True      # pause automatically when Roblox is not the foreground window
     debug: bool = False
+    webhook_url: str = ""           # Discord webhook the stats go to ("" = off); keep it secret
     auto_update: bool = True        # the window app checks GitHub for a newer version on opening
 
     @classmethod

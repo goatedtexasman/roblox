@@ -341,6 +341,39 @@ class TestSettings(GuiTestBase):
         self.assertTrue(self.pump(1.0, until=lambda: "could not save settings" in self.log_text()))
 
 
+class TestWebhook(GuiTestBase):
+    URL = "https://discord.com/api/webhooks/123456789012345678/" + "x" * 68
+
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        self.app.reporter.send = lambda *a, **k: self.sent.append((a, k))
+
+    def test_paste_saves_and_is_hidden(self):
+        self.app.webhook_var.set(" " + self.URL + " ")
+        self.assertEqual(self.app.cfg.webhook_url, self.URL)
+        self.assertEqual(self.app.reporter.url, self.URL)
+        shown = [w for w in widgets(self.root, ttk.Entry) if str(w.cget("show"))]
+        self.assertEqual(len(shown), 1)
+        self.app.webhook_var.set(self.URL[:50])
+        self.assertEqual((self.app.cfg.webhook_url, self.app.reporter.url), ("", ""))
+
+    def test_button(self):
+        button = widget_with_text(self.root, ttk.Button, "Send stats now")
+        button.invoke()
+        self.assertEqual(self.sent, [])
+        self.pump(0.3)
+        self.assertIn("paste a webhook address first", self.log_text())
+        self.app.webhook_var.set(self.URL)
+        self.app.macro.stats["casts"] = 5
+        self.app._refresh()
+        button.invoke()
+        args, kwargs = self.sent[-1]
+        self.assertEqual((args[0]["casts"], args[1], args[2]), ("5", "Stopped", False))
+        self.assertTrue(kwargs["tell"])
+        self.assertNotIn("x" * 20, self.log_text())
+
+
 class BarRadioMixin:
     WHITE_TEXT = "White only"
     BRIGHT_TEXT = "Any colour"

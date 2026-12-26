@@ -60,6 +60,11 @@ The window shows:
 - **Settings**: shake mode, reel bar ("White only" or "Any colour", see [Rods](#rods)), cast
   hold, pause after catch, detailed log, keep window on top.
   Changes are saved to `config.json`.
+- **Discord webhook** (optional): posts the stats above to a Discord channel. In Discord, open the
+  channel's settings → Integrations → Webhooks → New Webhook → **Copy Webhook URL**, and paste it
+  in. Starting the macro posts one message, which is then updated every minute and when you stop.
+  **Send stats now** tries it out. Keep the address to yourself: anyone who has it can post to your
+  channel. It is saved in `config.json`, so don't share that file.
 - **Log**: what the macro is doing. It is also written to `macro.log`.
 
 F6 and F8 still work while the window is open. F8 stops the macro; close the window to quit.

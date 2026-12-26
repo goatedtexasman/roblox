@@ -20,6 +20,7 @@ import fisch_update
 import main
 import paths
 import shake
+import webhook
 import winput
 from config import Config
 
@@ -49,6 +50,8 @@ class App:
         self._log_lock = threading.Lock()     # log lines arrive from the macro/hotkey threads
         self._updates: queue.Queue[dict] = queue.Queue()   # results from the update thread
         self.update_thread: threading.Thread | None = None
+        self.reporter = webhook.Reporter(main.log)
+        self.reporter.set_url(webhook.clean_url(str(self.cfg.webhook_url or "")) or "")
         self._swap_scheduled = False          # FischMacro.exe: new .exe swapped in on exit
 
         root.title("Fisch Macro")
@@ -138,7 +141,14 @@ class App:
                                                  padx=8, pady=4)
         # Traces go on last: _save() reads every variable, so one firing earlier (while the
         # widgets above are created) would hit a missing attribute.
-        for var in (self.cast_var, self.pause_var):
+        self.webhook_var = tk.StringVar(self.root, value=cfg.webhook_url)
+        ttk.Label(sets, text="Discord webhook:").grid(row=6, column=0, sticky="w", padx=8, pady=4)
+        # Hidden like a password: whoever sees the address can post to the channel.
+        ttk.Entry(sets, textvariable=self.webhook_var, show="•", width=24
+                  ).grid(row=6, column=1, sticky="we", padx=(0, 8))
+        ttk.Button(sets, text="Send stats now", command=self.send_stats
+                   ).grid(row=6, column=2, sticky="w")
+        for var in (self.cast_var, self.pause_var, self.webhook_var):
             var.trace_add("write", lambda *_: self._save())
         self.top_var = tk.BooleanVar(self.root, value=False)
         ttk.Checkbutton(sets, text="Keep this window on top", variable=self.top_var,
@@ -179,6 +189,8 @@ class App:
             cfg.bar_mode = self.bar_var.get()
         cfg.debug = bool(self.debug_var.get())
         cfg.auto_update = bool(self.auto_update_var.get())
+        cfg.webhook_url = webhook.clean_url(self.webhook_var.get()) or ""   # half-pasted: off
+        self.reporter.set_url(cfg.webhook_url)
         for var, name, lo, hi in ((self.cast_var, "cast_hold_s", 0.1, 3.0),
                                   (self.pause_var, "post_catch_delay_s", 0.0, 10.0)):
             try:
@@ -192,6 +204,19 @@ class App:
             cfg.save()
         except OSError as e:
             self._on_log("could not save settings: %s" % e)
+
+    # ----- Discord ----------------------------------------------------------------------
+    def send_stats(self) -> None:
+        """The button: post the stats now, also to try the webhook out."""
+        if not self.cfg.webhook_url:
+            main.log("Discord: paste a webhook address first. In Discord: channel settings > "
+                     "Integrations > Webhooks > New Webhook > Copy Webhook URL")
+            return
+        self.reporter.send(self._stats(), self.status.cget("text"), self.macro.running.is_set(),
+                           time.monotonic(), tell=True)
+
+    def _stats(self) -> dict:
+        return {key: var.get() for key, var in self.stat_vars.items()}
 
     # ----- updates ----------------------------------------------------------------------
     def start_update(self, auto: bool = False) -> None:
@@ -311,6 +336,7 @@ class App:
         self.stat_vars["caught"].set(str(st.get("reels", 0) - st.get("bad_reels", 0)))
         total = self.run_time + ((now - self.run_since) if self.run_since is not None else 0.0)
         self.stat_vars["time"].set("%d:%02d" % (total // 60, total % 60))
+        self.reporter.tick(self._stats(), label, running, now)
 
     def close(self) -> None:
         if self._closed:                   # e.g. the X clicked twice while joining
@@ -324,6 +350,7 @@ class App:
         self.macro.quit()
         if self.thread is not None:
             self.thread.join(timeout=2.0)
+        self.reporter.close(self._stats(), time.monotonic())
         if paths.FROZEN and not self._swap_scheduled and fisch_update.pending_update():
             # A downloaded FischMacro.exe that wasn't restarted into: swap it in once this
             # has exited, so the next start is the new version.
