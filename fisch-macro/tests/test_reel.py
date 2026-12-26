@@ -236,6 +236,39 @@ class ExtremeBarTests(unittest.TestCase):
         self.assertTrue(r.caught)
 
 
+class MarkedSpotTests(unittest.TestCase):
+    """Halibut Harpoon: the fish and the "!" bubble should both be in the bar (30% wide here)."""
+
+    def aim(self, fish, mark, t=0.0, c=None):
+        c = c or ReelController(Config())
+        s = st(fish * W, 0.35 * W, 0.65 * W)
+        s.mark_x = None if mark is None else mark * W
+        c.update(s, t)
+        return c._cover_mark(fish, fish), c
+
+    def test_no_mark_changes_nothing(self):
+        self.assertAlmostEqual(self.aim(0.5, None)[0], 0.5)
+
+    def test_moves_to_cover_both(self):
+        for mark in (0.7, 0.3, 0.62, 0.45, 0.5):
+            x, _ = self.aim(0.5, mark)
+            self.assertLess(abs(x - 0.5), 0.15, mark)
+            self.assertLess(abs(x - mark), 0.15, mark)
+
+    def test_too_far_apart_follows_the_fish(self):
+        self.assertAlmostEqual(self.aim(0.5, 0.85)[0], 0.5)
+
+    def test_stays_a_moment_after_the_bubble_has_gone(self):
+        x, c = self.aim(0.5, 0.7)
+        self.assertAlmostEqual(self.aim(0.5, None, 0.5, c)[0], x)
+        self.assertAlmostEqual(self.aim(0.5, None, 1.0, c)[0], 0.5)
+
+    def test_reset_forgets_the_mark(self):
+        _, c = self.aim(0.5, 0.7)
+        c.reset()
+        self.assertIsNone(c.mark)
+
+
 class SimRegressionTest(unittest.TestCase):
     def test_medium_profile(self):
         import sim_reel

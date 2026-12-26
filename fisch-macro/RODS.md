@@ -118,6 +118,16 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
     were read right through the whole reel. Not yet run live. The falling notes and the faster
     bar were not seen in that recording, so they are untested; missed notes only lower Control.
 
+- **Halibut Harpoon** (since 1.0.13). A purple track in a gold frame, a lighter purple bar, a black
+  dagger for the fish and a blue "!" bubble where the next harpoons will land. Found by itself,
+  whatever the "Reel bar" setting.
+  - Harpoons only land with both the fish and the marked spot in the bar (wiki), so the macro moves
+    the bar just enough to cover both, and stays there 0.7 s after the bubble goes, because the
+    harpoons land for about half a second after it. If the two are too far apart for the bar, it
+    follows the fish.
+  - Checked frame by frame on one recording (six reels, 1712x1408 window, 2026-12-25). Not yet
+    run live. The bar's colour with the fish outside it was not seen in that recording.
+
 ### Needs "Any colour"
 
 - **Luminescent Oath** and **Ruinous Oath** (recoloured, shrinking bar), **Castbound**,
@@ -264,7 +274,7 @@ Bold rows need attention. Counts: 291 rods; **yes** 177 (1 of them tested), **li
 | Great Dreamer Rod | Abilities are stat, mutation or extra-fish effects only. | Either | yes |
 | Great Rod of Oscar | Stats/progress bonuses only. | Either | yes |
 | **Hades' Soul-Scythe** | Swarms of green wisps strike the fish. Bar itself unchanged. | Either | likely |
-| **Halibut Harpoon** | Harpoon markers land on the track (bonus if bar covers them); Q toggles a harpoon gun outside the reel. Custom UI. | Any colour | untested |
+| **Halibut Harpoon** | Harpoons land where a "!" bubble shows (they count if the bar covers both the fish and that spot); Q toggles a harpoon gun outside the reel. Custom UI with its own reader (above). | Either | likely |
 | **Hammyshork** | A shark bites the fish and pulls it to the middle of the bar. Custom UI. | Any colour | untested |
 | Haunted Rod | Stats/progress bonuses only. | Either | yes |
 | Heaven's Rod | Abilities are stat, mutation or extra-fish effects only. | Either | yes |

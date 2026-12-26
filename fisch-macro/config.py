@@ -50,8 +50,8 @@ class Config:
     # [lx0, lx1, rx0, rx1, y0, y1] client-relative inclusive boxes of the left and right track
     # end markers, set by auto-detect; None = unknown
     reel_markers: list[int] | None = None
-    # Which reel UI reel_region is on, set by auto-detect: "" the usual one, "aria" the Pinion's
-    # Aria rod's own UI (read by vision.analyze_aria).
+    # Which reel UI reel_region is on, set by auto-detect: "" the usual one, else a rod's
+    # own UI: "aria" (Pinion's Aria), "halibut" (Halibut Harpoon). See vision.STYLE_READERS.
     reel_style: str = ""
     fish_color: list[int] = field(default_factory=lambda: [67, 75, 91])
     fish_tol: int = 18

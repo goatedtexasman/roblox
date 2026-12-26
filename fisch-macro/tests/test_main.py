@@ -836,6 +836,44 @@ class TestAutoFindAria(ControlBase):
         self.assertEqual(m.cfg.reel_style, "")
 
 
+class TestAutoFindHalibut(TestAutoFindAria):
+    """The same for Halibut Harpoon's own reel UI."""
+
+    def frame(self, name):
+        name = {"aria_in_bar.png": "halibut_bubble.png",
+                "aria_gone.png": "halibut_gone.png"}.get(name, name)
+        img = super().frame(name)
+        out = np.full_like(img, (60, 50, 45))
+        out[1130:1250, 480:1230] = img[1140:1260, 400:1150]
+        return out
+
+    def test_found_and_read(self):
+        m = self.make(auto_detect=True)
+        m.client = (0, 0, 1712, 1408)
+        frame = self.frame("aria_in_bar.png")
+        m.grabber.grab = lambda rect: frame[rect[1]:rect[1] + rect[3], rect[0]:rect[0] + rect[2]]
+        self.assertTrue([m.auto_find_reel(frame) for _ in range(3)][-1])
+        self.assertEqual(m.cfg.reel_style, "halibut")
+        st = m.read_reel()
+        self.assertTrue(st.bar_left <= st.fish_x <= st.bar_right)
+        self.assertTrue(st.bar_left <= st.mark_x <= st.bar_right)
+        self.assertTrue(m.reel_at_known_place())
+        frame = self.frame("aria_gone.png")
+        self.assertIsNone(m.read_reel())
+        self.assertFalse(m.reel_at_known_place())
+
+    def test_back_to_a_usual_rod(self):
+        m = self.make(auto_detect=True)
+        m.client = (0, 0, 1712, 1408)
+        frame = self.frame("aria_in_bar.png")
+        for _ in range(3):
+            m.auto_find_reel(frame)
+        self.assertEqual(m.cfg.reel_style, "halibut")
+        import autodetect
+        autodetect.apply(m.cfg, autodetect_usual_geometry())
+        self.assertEqual(m.cfg.reel_style, "")
+
+
 def autodetect_usual_geometry():
     import autodetect
     return autodetect.ReelGeometry([10, 20, 300, 6], [241, 241, 241], [67, 75, 91], (9, 310),

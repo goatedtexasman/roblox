@@ -153,11 +153,12 @@ class Macro:
         cfg = self.cfg
         self.reel_clear = False
         # Marker boxes come from auto-detect; after a manual calibration they may be stale.
-        if cfg.auto_detect and getattr(cfg, "reel_style", "") == "aria":
+        reader = vision.STYLE_READERS.get(getattr(cfg, "reel_style", ""))
+        if cfg.auto_detect and reader is not None:
             self.ui_present = None
             img = self.grabber.grab(self.abs_rect(cfg.reel_region))
             self.last_capture = img
-            return vision.analyze_aria(img)
+            return reader(img)
         markers = getattr(cfg, "reel_markers", None) if cfg.auto_detect else None
         if not markers:
             self.ui_present = None
@@ -224,7 +225,8 @@ class Macro:
                                               fish_tol=cfg.fish_tol,
                                               bright_min=cfg.bar_min_bright, region=region)
         if found is None:
-            found = autodetect.detect_aria_ui(img)      # the Pinion's Aria rod's own reel UI
+            # Rods with their own reel UI: Pinion's Aria, Halibut Harpoon.
+            found = autodetect.detect_aria_ui(img) or autodetect.detect_halibut_ui(img)
         geom = self.finder.update(found)
         if geom is None:
             return False
@@ -294,7 +296,7 @@ class Macro:
         cfg = self.cfg
         if not (cfg.auto_detect and cfg.reel_region):
             return False
-        if cfg.reel_style == "aria":
+        if cfg.reel_style in vision.STYLE_READERS:
             st = self.read_reel()                    # its own UI has no end markers
             return st is not None and st.fish_x is not None
         if not cfg.reel_markers:
@@ -449,8 +451,9 @@ class Macro:
                         in_bar += 1
                     if cfg.debug and t - last_dbg > 0.25:
                         last_dbg = t
-                        log("  fish=%s bar=%s..%s hold=%s" % (
-                            _f(st.fish_x), _f(st.bar_left), _f(st.bar_right), self.holding))
+                        log("  fish=%s bar=%s..%s hold=%s%s" % (
+                            _f(st.fish_x), _f(st.bar_left), _f(st.bar_right), self.holding,
+                            "" if st.mark_x is None else " mark=%s" % _f(st.mark_x)))
                 spare = frame_s - (time.perf_counter() - t)
                 if spare > 0:
                     time.sleep(spare)
