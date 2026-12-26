@@ -57,6 +57,20 @@ class TestGuitar(unittest.TestCase):
                 self.assertAlmostEqual(st.bar_left, left, delta=6, msg=name)
                 self.assertAlmostEqual(st.bar_right, right, delta=6, msg=name)
 
+    def test_found_whatever_is_behind_it(self):
+        """With white behind it the guitar was not found (1.0.14): its see-through rim counted."""
+        solid = cv2.resize(bf.GUITAR, None, fx=2, fy=2) > 0
+        for level in (0, 120, 255):
+            img = screen("in_bar")
+            pic = img[492:492 + solid.shape[0], 330:330 + solid.shape[1]]
+            part = solid[:pic.shape[0]].copy()
+            part[88:124, 52:558] = True              # the track with the bar
+            x = 52 + 323 - 14                        # the dagger
+            part[:, x:x + 28] = True
+            back = np.full((720, 1280, 3), level, np.uint8)
+            back[492:492 + part.shape[0], 330:330 + part.shape[1]][part] = pic[part]
+            self.assertIsNotNone(autodetect.detect_blackfairy_ui(back), level)
+
     def test_gone(self):
         self.assertIsNone(self.read("gone"))
         self.assertIsNone(autodetect.detect_blackfairy_ui(screen("gone")))
@@ -169,7 +183,9 @@ class TestMacroClicks(unittest.TestCase):
                 line = pos() if not events else 127.0
                 return knife_screen(line)[r[1]:r[1] + r[3], r[0]:r[0] + r[2]].copy()
             m.grabber.grab = grab
+            m._soul_start()
             while time.perf_counter() - t0 < 1.2:
+                m.read_reel()
                 m.soul_judgement()
                 time.sleep(0.002)
             m.release()
