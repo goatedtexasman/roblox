@@ -117,6 +117,7 @@ class ReelState:
     fish_x: float | None            # px from region left
     bar_left: float | None          # leftmost bar column (inclusive)
     bar_right: float | None         # rightmost bar column (inclusive)
+    mark_x: float | None = None     # a spot the bar should cover too (Halibut Harpoon's "!")
 
     @property
     def bar_center(self) -> float | None:
@@ -605,3 +606,141 @@ def analyze_aria(img: np.ndarray) -> ReelState | None:
     if bar_left is None:
         return None
     return ReelState(width=w, fish_x=fish_x, bar_left=bar_left, bar_right=bar_right)
+
+
+# --------------------------------------------------------------------------- Halibut Harpoon UI
+# Halibut Harpoon draws its own reel: a purple track (42,30,111) with a wavy line along its middle
+# in a gold frame, a lighter purple bar (82,63,156), and the fish as a black dagger with a white
+# fish above it. Before each volley of harpoons a flashing blue "!" bubble stands above the track
+# for a second where they will land; they only count with both the fish and that spot in the bar.
+# All sizes are fractions of the track's width (690 px in the recording they were measured on).
+HAL_ABOVE = 58 / 690            # the bubble's rows start this far above the track's middle row
+# The strip reaches this much further up, and this far below the middle row, so the track can be
+# found in it on every frame: it slides in and overshoots a little before it settles.
+HAL_PAD = 14 / 690
+HAL_BELOW = 28 / 690
+HAL_BUBBLE_D = 38 / 690         # the bubble's diameter
+
+
+def _hal_rows(w: int) -> tuple[int, int]:
+    """(rows above, rows below) the track's middle row in a strip w wide."""
+    return int(round((HAL_ABOVE + HAL_PAD) * w)), int(round(HAL_BELOW * w))
+
+
+def halibut_mask(img: np.ndarray) -> np.ndarray:
+    """The purple Halibut Harpoon track, its wavy line and the bar."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return ((b >= 95) & (b - r >= 50) & (b - g >= 65) & (r - g >= 4) & (r - g <= 32)
+            & (r >= 30) & (r <= 115))
+
+
+def halibut_gold_mask(img: np.ndarray) -> np.ndarray:
+    """The gold frame around the Halibut Harpoon track."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return (r >= 125) & (r - b >= 50) & (g - b >= 20) & (r - g >= 10)
+
+
+def halibut_bubble_mask(img: np.ndarray) -> np.ndarray:
+    """The "!" bubble's blue, in all the shades it flashes through."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return ((b >= 95) & (r >= 28) & (r <= 90) & (abs(r - g) <= 20)
+            & (2 * b >= 5 * np.maximum(r, g)))
+
+
+def _find_bubble(band: np.ndarray, w: int) -> float | None:
+    """Middle column of the "!" bubble in the rows it stands in, or None."""
+    d = max(6, int(round(HAL_BUBBLE_D * w)))
+    cols = np.count_nonzero(halibut_bubble_mask(band), axis=0)
+    total = int(cols.sum())
+    if total < 0.12 * d * band.shape[0]:
+        return None
+    # The window one bubble wide that holds the most of it. The fish can hide a side of the bubble:
+    # several windows then hold all that shows, and the middle one is the best guess.
+    csum = np.concatenate(([0], np.cumsum(np.pad(cols, d // 2))))
+    sums = csum[d:] - csum[:-d]
+    top = int(sums.max())
+    if top < 0.7 * total:
+        return None                                  # spread out: text or an effect
+    best = np.flatnonzero(sums == top)
+    x = (best[0] + best[-1]) / 2.0 + (d - 1) / 2.0 - d // 2
+    return float(min(max(x, 0.0), w - 1.0))
+
+
+def analyze_halibut(img: np.ndarray) -> ReelState | None:
+    """Fish, bar and "!" bubble in a Halibut Harpoon strip. None once the track is gone."""
+    h, w = img.shape[:2]
+    if w < 200 or h < sum(_hal_rows(w)):
+        return None
+    # Where the track is now: its rows are purple from end to end.
+    y0 = int(round(HAL_ABOVE * w)) - int(round(0.017 * w))
+    on = np.flatnonzero(np.count_nonzero(halibut_mask(img[y0:, ::4]), axis=1) >= 0.12 * w)
+    if on.size < 0.02 * w:
+        return None
+    above = y0 + int(on[0] + on[-1]) // 2
+    img = img[max(0, above - int(round(HAL_ABOVE * w))):]
+    above = min(above, int(round(HAL_ABOVE * w)))
+    # Rows of plain track and bar, clear of the wavy line in the middle and the frame.
+    u = w / 690.0
+    up = img[above - int(round(8 * u)):above - int(round(3 * u))]
+    low = img[above + int(round(4 * u)):above + int(round(8 * u))]
+    if not up.shape[0] or not low.shape[0]:
+        return None
+    rows = np.concatenate((up, low))
+    purple = np.count_nonzero(halibut_mask(rows), axis=0) >= 0.6 * rows.shape[0]
+    if purple.mean() < 0.5:
+        return None                                  # no track here: the reel has gone
+    col = np.median(rows, axis=0)
+    track = np.abs(col - (42, 30, 111)).max(axis=1) <= 16
+    # The fish: black from top to bottom. Falling harpoons are black too, but slant, and have no
+    # white fish above them.
+    dark = np.count_nonzero(up.max(axis=2) <= 45, axis=0) >= 0.6 * up.shape[0]
+    runs = _runs(dark)
+    fish_x = None
+    fish_run = None
+    if len(runs):
+        lens = runs[:, 1] - runs[:, 0] + 1
+        runs = runs[(lens >= max(1, 2 * u)) & (lens <= max(4, 0.03 * w))]
+    icon = np.count_nonzero(img[:above - int(round(30 * u))].min(axis=2) >= 170, axis=0)
+    if len(runs):
+        pad = max(3, int(round(14 * u)))
+        ldark = np.count_nonzero(low.max(axis=2) <= 60, axis=0) >= 0.6 * low.shape[0]
+        best = None
+        for s, e in runs.tolist():
+            white = int(icon[max(0, s - pad):e + pad + 1].sum())
+            score = (bool(ldark[s:e + 1].any()), white)
+            if best is None or score > best[0]:
+                best = (score, s, e)
+        fish_run = (best[1], best[2])
+        fish_x = (best[1] + best[2]) / 2.0
+    else:
+        # A slash can cover the dagger for over half a second: go by the white fish above it. Its
+        # part in these rows is 23 of 690 px wide with its middle 5 px left of the dagger.
+        # "CRIT!" and other text is wider, or broken into thinner letters.
+        cols = np.flatnonzero(icon >= max(1, 3 * u))
+        if cols.size:
+            for part in np.split(cols, np.flatnonzero(np.diff(cols) > 3) + 1):
+                if 0.026 * w <= part[-1] - part[0] + 1 <= 0.042 * w:
+                    fish_x = min((int(part[0]) + int(part[-1])) / 2.0 + 5 * u, w - 1.0)
+                    break
+    # The bar: whatever on the track is not track. It may change colour with the fish outside it.
+    bar_cols = ~track & (col.max(axis=1) >= 70)
+    end = max(2, int(round(8 * u)))                  # the frame's rounded ends
+    bar_like = np.abs(col - (82, 63, 156)).max(axis=1) <= 24
+    bar_cols[:end] &= bar_like[:end]
+    bar_cols[w - end:] &= bar_like[w - end:]
+    # Slivers that are not bar: slashes, a harpoon's shaft.
+    for s, e in _runs(bar_cols).tolist():
+        if e - s + 1 < 0.03 * w and not bar_like[s:e + 1].any():
+            bar_cols[s:e + 1] = False
+    bar_left, bar_right = _find_bar(bar_cols, w, fish_run)
+    if bar_left is None and fish_x is None:
+        return None
+    mark = _find_bubble(img[:above - int(round(34 * u))], w)
+    return ReelState(width=w, fish_x=fish_x, bar_left=bar_left, bar_right=bar_right, mark_x=mark)
+
+
+# Reel UIs with their own reader, by config.reel_style.
+STYLE_READERS = {"aria": analyze_aria, "halibut": analyze_halibut}

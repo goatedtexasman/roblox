@@ -42,6 +42,13 @@ MIN_DT_S = 1e-4
 # for BAR_JUMP_TRUST_S (the width seen before may itself have been wrong).
 BAR_JUMP_MIN_FRAC = 0.4
 BAR_JUMP_TRUST_S = 3.0
+# A marked spot (ReelState.mark_x, Halibut Harpoon's "!" bubble) should be in the bar as well as
+# the fish. The harpoons land for ~0.5 s after the bubble has gone, so it counts this much longer.
+MARK_HOLD_S = 0.7
+# Fish and mark are kept this share of the bar's width inside its edges if they fit that way; if
+# they are further apart than MARK_MAX_SPAN of the bar, the fish alone is followed.
+MARK_MARGIN = 0.2
+MARK_MAX_SPAN = 0.88
 
 
 def _norm(value: Any, width: float) -> float | None:
@@ -73,6 +80,8 @@ class ReelController:
         self._t_fish: float | None = None   # time of last fish observation
         self._t_bar: float | None = None
         self._t_bar_w: float | None = None  # time bar_w was last confirmed
+        self.mark: float | None = None      # last marked spot (0..1)
+        self._t_mark: float | None = None
 
     # -- estimation ---------------------------------------------------------
     @staticmethod
@@ -114,6 +123,17 @@ class ReelController:
                 return right - self.bar_w * 0.5
         return None
 
+    def _cover_mark(self, fish: float, pred: float) -> float:
+        """Where the bar's middle should be: pred, moved as little as needed to have both the fish
+        and the marked spot (if there is one) in the bar."""
+        if self.mark is None or self.bar_w is None:
+            return pred
+        lo, hi = min(fish, self.mark), max(fish, self.mark)
+        if hi - lo > MARK_MAX_SPAN * self.bar_w:
+            return pred                      # can't have both: the fish matters more
+        reach = self.bar_w / 2 - min(MARK_MARGIN * self.bar_w, (self.bar_w - (hi - lo)) / 2)
+        return min(max(pred, hi - reach), lo + reach)
+
     # -- control ------------------------------------------------------------
     def update(self, state: Any, t: float) -> bool:
         """Feed one ReelState captured at time t. Returns True to hold the mouse."""
@@ -140,6 +160,12 @@ class ReelController:
                                          BAR_VEL_TAU_S)
             self.bar, self._t_bar = bar, t
 
+        mark = _norm(getattr(state, "mark_x", None), width)
+        if mark is not None:
+            self.mark, self._t_mark = mark, t
+        elif self._t_mark is not None and not 0 <= t - self._t_mark <= MARK_HOLD_S:
+            self.mark = self._t_mark = None
+
         fish, bar = self.fish, self.bar
         if fish is None:
             return self.hold                 # nothing to chase yet
@@ -162,7 +188,7 @@ class ReelController:
             self.hold = True
             return True
 
-        pred = fish + self.v_fish * cfg.fish_lead_s
+        pred = self._cover_mark(fish, fish + self.v_fish * cfg.fish_lead_s)
         self.signal = cfg.kp * (pred - bar) - cfg.kd * self.v_bar
         if abs(self.signal) > cfg.deadzone:
             self.hold = self.signal > 0

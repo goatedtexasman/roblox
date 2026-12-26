@@ -21,7 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
-from vision import ARIA_CAP_FRAC, aria_bar_mask, aria_track_mask, color_mask
+from vision import (ARIA_CAP_FRAC, _hal_rows, aria_bar_mask, aria_track_mask, color_mask,
+                    halibut_gold_mask, halibut_mask)
 
 MARKER_COLOR = (97, 59, 51)       # the brown end markers of the reel track
 MARKER_TOL = 12
@@ -41,7 +42,7 @@ class ReelGeometry:
     # [lx0, lx1, rx0, rx1, y0, y1]: inclusive boxes of the left and right end markers (image
     # coords; columns are per marker, rows are shared). Empty if unknown. Rows are at index 4, 5.
     markers: list[int] = field(default_factory=list)
-    style: str = ""               # "" for the usual reel UI, "aria" for Pinion's Aria's own UI
+    style: str = ""               # "" for the usual reel UI, else the rod's own UI (vision.STYLE_READERS)
 
 
 def _pack(px: np.ndarray) -> np.ndarray:
@@ -447,12 +448,63 @@ def detect_aria_ui(img: np.ndarray) -> ReelGeometry | None:
                         True, ["Pinion's Aria reel UI"], [], style="aria")
 
 
+def detect_halibut_ui(img: np.ndarray) -> ReelGeometry | None:
+    """Halibut Harpoon's own reel UI (see vision.analyze_halibut) in img, or None: a long purple
+    band in a gold frame."""
+    H, W = img.shape[:2]
+    if H < 20 or W < 200:
+        return None
+    # Cheap look first, as in detect_aria_ui.
+    small = halibut_mask(img[::4, ::4])
+    near = np.flatnonzero(small.sum(axis=1) >= 0.2 * small.shape[1])
+    if not near.size:
+        return None
+    r0 = max(0, int(near[0]) * 4 - 8)
+    part = halibut_mask(img[r0:min(H, int(near[-1]) * 4 + 9)])
+    rows = []                                     # (y, x0, x1) of rows that are mostly purple
+    for y in np.flatnonzero(part.sum(axis=1) >= 0.2 * W).tolist():
+        # Gaps: the dagger, the bar's edges, a slash.
+        s, e = max(_runs(np.flatnonzero(part[y]), gap=max(12, int(0.02 * W))),
+                   key=lambda r: r[1] - r[0])
+        if e - s + 1 >= 0.2 * W and part[y, s:e + 1].mean() >= 0.7:
+            rows.append((y + r0, s, e))
+    blocks: list[list[tuple[int, int, int]]] = []
+    for r in rows:
+        if blocks and r[0] <= blocks[-1][-1][0] + 2:
+            blocks[-1].append(r)
+        else:
+            blocks.append([r])
+    for blk in sorted(blocks, key=len, reverse=True):
+        x0 = int(np.median([r[1] for r in blk]))
+        x1 = int(np.median([r[2] for r in blk]))
+        tw = x1 - x0 + 1
+        ty0, ty1 = blk[0][0], blk[-1][0]
+        if not 0.02 * tw <= ty1 - ty0 + 1 <= 0.05 * tw:
+            continue                              # ~3.2% of its width
+        # The gold frame runs all along both sides.
+        reach = max(3, int(round(0.016 * tw)))
+        a, b = img[max(0, ty0 - reach):ty0, x0:x1 + 1], img[ty1 + 1:ty1 + 1 + reach, x0:x1 + 1]
+        if not a.shape[0] or not b.shape[0] or min(
+                halibut_gold_mask(a).any(axis=0).mean(),
+                halibut_gold_mask(b).any(axis=0).mean()) < 0.6:
+            continue
+        yc = (ty0 + ty1) // 2
+        above, below = _hal_rows(tw)
+        if yc - above < 0 or yc + below >= H:
+            continue
+        region = [int(x0), int(yc - above), int(tw), int(above + below + 1)]
+        return ReelGeometry(region, [82, 63, 156], [12, 10, 14], (int(x0), int(x1)),
+                            (int(ty0), int(ty1)), True, ["Halibut Harpoon reel UI"], [],
+                            style="halibut")
+    return None
+
+
 def apply(cfg, geom: ReelGeometry) -> bool:
     """Copy detected values onto cfg. Returns True if anything changed."""
     new = dict(reel_region=geom.region, reel_style=geom.style,
                reel_markers=list(geom.markers) if geom.markers else None)
     if not geom.style:
-        # Pinion's Aria's reader has its own colours: keep the usual ones for the next rod.
+        # A rod's own reader has its own colours: keep the usual ones for the next rod.
         new.update(bar_color=geom.bar_color, fish_color=geom.fish_color)
     changed = any(getattr(cfg, k, None) != v for k, v in new.items())
     for k, v in new.items():

@@ -508,5 +508,78 @@ class TestDimmedBar(unittest.TestCase):
         self.assertIsNone(vision.analyze_reel(img, Config(), ui_present=False))
 
 
+# tests/data/halibut_*.png: client x 480.., y 1130.. of a 1712x1408 client fishing with Halibut
+# Harpoon (2026-12-25): purple track in a gold frame, black dagger for the fish, blue "!" bubble.
+class TestHalibutHarpoon(unittest.TestCase):
+    def read(self, name, shift=0):
+        geom = autodetect.detect_halibut_ui(_load_rgb("halibut_plain.png"))
+        x, y, w, h = geom.region
+        img = np.pad(_load_rgb("halibut_%s.png" % name), ((20, 20), (0, 0), (0, 0)), mode="edge")
+        y += 20 + shift
+        st = vision.analyze_halibut(img[y:y + h, x:x + w])
+        if st is not None:                    # back to columns of the picture
+            for k in ("fish_x", "bar_left", "bar_right", "mark_x"):
+                if getattr(st, k) is not None:
+                    setattr(st, k, getattr(st, k) + x)
+        return st
+
+    def check(self, name, fish, left, right, mark, **kw):
+        st = self.read(name, **kw)
+        self.assertIsNotNone(st, name)
+        self.assertAlmostEqual(st.fish_x, fish, delta=3)
+        self.assertAlmostEqual(st.bar_left, left, delta=5)
+        self.assertAlmostEqual(st.bar_right, right, delta=5)
+        if mark is None:
+            self.assertIsNone(st.mark_x)
+        else:
+            self.assertAlmostEqual(st.mark_x, mark, delta=8)
+
+    def test_found(self):
+        for name in ("plain", "bubble", "harpoons", "slash", "fish_left"):
+            geom = autodetect.detect_halibut_ui(_load_rgb("halibut_%s.png" % name))
+            self.assertIsNotNone(geom, name)
+            self.assertEqual((geom.style, geom.markers), ("halibut", []))
+            self.assertAlmostEqual(geom.region[0], 36, delta=3)
+            self.assertAlmostEqual(geom.region[2], 678, delta=4)
+
+    def test_others_do_not_see_it_and_it_sees_no_others(self):
+        img = _load_rgb("halibut_plain.png")
+        self.assertIsNone(autodetect.detect_reel_ui(img, y0=0))
+        self.assertIsNone(autodetect.detect_aria_ui(img))
+        for name in ("halibut_gone.png", "aria_in_bar.png", "aria_gone.png", "red_ground_reel.png",
+                     "red_ground_no_reel.png", "caught_fish_over_reel_1.png"):
+            self.assertIsNone(autodetect.detect_halibut_ui(_load_rgb(name)), name)
+        img, _ = make_frame()
+        self.assertIsNone(autodetect.detect_halibut_ui(img))
+
+    def test_plain(self):
+        self.check("plain", 375, 244, 509, None)
+
+    def test_bubble(self):
+        self.check("bubble", 375, 285, 550, 493)
+
+    def test_bubble_half_behind_the_fish(self):
+        self.check("bubble_behind_fish", 375, 236, 503, 380)
+
+    def test_harpoons_are_not_the_fish(self):
+        self.check("harpoons", 375, 268, 533, None)
+
+    def test_slash_over_the_fish(self):
+        st = self.read("slash")
+        self.assertAlmostEqual(st.fish_x, 375, delta=3)
+
+    def test_fish_away_from_the_middle(self):
+        st = self.read("fish_left")
+        self.assertAlmostEqual(st.fish_x, 267, delta=3)
+
+    def test_track_a_little_off_its_place(self):
+        # It overshoots as it slides in; the strip may have been set just then.
+        for shift in (-9, 9):
+            self.check("bubble", 375, 285, 550, 493, shift=shift)
+
+    def test_gone(self):
+        self.assertIsNone(self.read("gone"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
