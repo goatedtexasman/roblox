@@ -57,6 +57,12 @@ MARK_MAX_SPAN = 0.88
 # only means a little more wobble.
 ACT_LAG_S = 0.06
 ACT_ACCEL = 1.5
+# Falling notes (Pinion's Aria): a missed one costs far more progress than a moment away from the
+# fish, so the bar leaves the fish when it must to be under the note in time, not sooner.
+# NOTE_ACCEL is what the bar can surely do (it reached ~3 track widths / s^2 in a recording).
+NOTE_ACCEL = 2.2
+NOTE_SPARE_S = 0.18             # be there this much earlier
+NOTE_MARGIN = 0.25              # aim to have the note this share of the bar inside its edges
 
 
 def _norm(value: Any, width: float) -> float | None:
@@ -91,6 +97,7 @@ class ReelController:
         self.mark: float | None = None      # last marked spot (0..1)
         self._t_mark: float | None = None
         self._held: list[tuple[float, bool]] = []   # recent decisions: time, hold
+        self.note: float | None = None      # the note being fetched (0..1), if any
 
     # -- estimation ---------------------------------------------------------
     @staticmethod
@@ -163,6 +170,57 @@ class ReelController:
             return bar, v                    # pushed against the wall: it stays there
         return x, v + dv
 
+    # -- falling notes ------------------------------------------------------
+    @staticmethod
+    def _travel_s(dist: float, v: float) -> float:
+        """Least time to move dist (signed) from speed v and stop there."""
+        if dist < 0:
+            dist, v = -dist, -v
+        a = NOTE_ACCEL
+        extra = 0.0
+        if v < 0:                            # moving away: turn round first
+            extra, dist, v = -v / a, dist + v * v / (2 * a), 0.0
+        elif v * v / (2 * a) > dist:         # too fast to stop there: come back
+            over = v * v / (2 * a) - dist
+            return v / a + 2 * math.sqrt(over / a)
+        top = math.sqrt(a * dist + v * v / 2)
+        return extra + (2 * top - v) / a
+
+    def _zone(self, x: float) -> tuple[float, float]:
+        """Where the bar's middle can be to have a note at x well inside the bar."""
+        half = self.bar_w / 2
+        reach = self.bar_w * (0.5 - NOTE_MARGIN)
+        lo, hi = max(half, x - reach), min(1 - half, x + reach)
+        if lo > hi:                          # at the very end of the track
+            lo = hi = min(max(x, half), 1 - half)
+        return lo, hi
+
+    def _fetch(self, notes: list, follows: bool, want: float | None, bar: float,
+               v: float) -> float | None:
+        """Where the bar's middle must go for the next note, or None: follow the fish for now.
+        want: where it would go for the fish."""
+        if self.bar_w is None or not notes:
+            return 0.5 if follows else None  # the next note can come down anywhere
+        x, eta = notes[0]
+        lo, hi = self._zone(x)
+        if follows or want is None:
+            want = 0.5
+        if len(notes) > 1:
+            # Can the one after it still be reached from there? If not, lean towards it.
+            lo2, hi2 = self._zone(notes[1][0])
+            there = min(max(want, lo), hi)
+            next_ = min(max(there, lo2), hi2)
+            if follows or (self._travel_s(next_ - there, 0.0) + NOTE_SPARE_S
+                           > notes[1][1] - eta):
+                want = next_
+        goal = min(max(want, lo), hi)
+        if follows:
+            return goal
+        if lo <= want <= hi:                 # the fish and the note at once
+            return goal
+        late = self._travel_s(goal - bar, v) + ACT_LAG_S + NOTE_SPARE_S >= eta
+        return goal if late or self.note is not None and abs(self.note - x) < 0.03 else None
+
     # -- control ------------------------------------------------------------
     def update(self, state: Any, t: float) -> bool:
         """Feed one ReelState captured at time t. Returns True to hold the mouse."""
@@ -203,6 +261,21 @@ class ReelController:
             self.mark = self._t_mark = None
 
         fish, bar = self.fish, self.bar
+        notes = [(x / width, eta) for x, eta in getattr(state, "notes", ())]
+        follows = bool(getattr(state, "follows", False))
+        if bar is not None and (notes or follows):
+            ahead, v_bar = self._ahead(bar, t)
+            want = None if fish is None else fish + self.v_fish * cfg.fish_lead_s
+            goal = self._fetch(notes, follows, want, ahead, v_bar)
+            self.note = notes[0][0] if notes and goal is not None else None
+            if goal is not None:
+                # Full speed there, braking just in time.
+                self.signal = (goal - ahead - v_bar * abs(v_bar) / (2 * NOTE_ACCEL)
+                               - 0.06 * v_bar)
+                self.hold = self.signal > 0
+                return self.hold
+        else:
+            self.note = None
         if fish is None:
             return self.hold                 # nothing to chase yet
         if bar is None:

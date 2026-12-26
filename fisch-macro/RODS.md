@@ -114,9 +114,14 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
   - the bar: the part of it that stands above the track, over the dark game world. Inside the
     track the bar fades almost to the track's colour while the fish is outside it (blue ~210
     against 200), but above the track it stays plain, and also when it flashes white.
-  - Checked frame by frame on one recording (a 1712x1408 window, 2026-12-24): the fish and bar
-    were read right through the whole reel. Not yet run live. The falling notes and the faster
-    bar were not seen in that recording, so they are untested; missed notes only lower Control.
+  - the falling notes (since 1.0.17, `aria.py`): each is followed from where it appears, which gives
+    the spot and moment it lands (~1.7 s ahead). The bar stays on the fish and leaves it just in
+    time for the note; if both fit in the bar it covers both. A miss costs 10% progress and 15%
+    Control, more than a moment without the fish.
+  - Resonance (seven notes in a row): the little notes above the fish's feather. The fish then goes
+    where the bar goes, so the macro only goes from note to note until one is missed.
+  - Checked frame by frame on two recordings (1712x1408 window, 2026-12-24 and 2026-12-26: all
+    notes seen, landing times right to ~0.05 s) and in a simulation. Not yet run live.
 
 - **Halibut Harpoon** (since 1.0.13). A purple track in a gold frame, a lighter purple bar, a black
   dagger for the fish and a blue "!" bubble where the next harpoons will land. Found by itself,
@@ -350,7 +355,7 @@ Bold rows need attention. Counts: 291 rods; **yes** 177 (1 of them tested), **li
 | Pen Rod | Slashes hit the fish now and then (brief effect). | Either | yes |
 | Peppermint Rod | Stats/progress bonuses only. | Either | yes |
 | Phoenix Rod | Stats/progress bonuses only. | Either | yes |
-| **Pinion's Aria** | Its own reel UI: light track, glowing bar that fades while the fish is outside it, fish stick with a feather. Notes fall across the bar (catch them); misses and slashes lower Control; bar moves 2x faster. Read by its own reader since 1.0.11 (see below). | Either (not used) | likely (checked on a recording) |
+| **Pinion's Aria** | Its own reel UI: light track, glowing bar that fades while the fish is outside it, fish stick with a feather. Notes fall across the bar (catch them); misses and slashes lower Control; bar moves 2x faster. Read by its own reader, which also fetches the notes (above). | Either (not used) | likely (checked on recordings) |
 | Plaguereaver | Slashes hit the fish now and then (brief effect). Wide bar (Control 0.4). | Either | yes |
 | Plastic Rod | Stats only. | Either | yes |
 | **Polaris Serenade** | Custom reel UI; ability is stats or bonuses only. | Any colour | untested |
