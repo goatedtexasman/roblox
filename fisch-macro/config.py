@@ -94,6 +94,7 @@ class Config:
     require_focus: bool = True      # pause automatically when Roblox is not the foreground window
     debug: bool = False
     webhook_url: str = ""           # Discord webhook the stats go to ("" = off); keep it secret
+    log_webhook_url: str = ""       # Discord webhook "Send log" posts to; keep it secret too
     auto_update: bool = True        # the window app checks GitHub for a newer version on opening
 
     @classmethod

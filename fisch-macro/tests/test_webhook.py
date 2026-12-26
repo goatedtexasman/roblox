@@ -155,6 +155,23 @@ class ReporterTest(unittest.TestCase):
         self.assertNotIn(TOKEN, " ".join(run.call_args.args[0]))
         self.assertIn(TOKEN.encode(), run.call_args.kwargs["input"])
 
+    def test_curl_gets_the_data_through_a_file(self):
+        seen = []
+
+        def run(args, **kw):
+            with open(os.path.join(kw["cwd"], "body"), "rb") as f:
+                seen.append((f.read(), kw["input"].decode(), kw["cwd"]))
+            return webhook.subprocess.CompletedProcess(args, 0, b"{}\n200")
+        data = "caf\u00e9\r\n\"@\\".encode()
+        with mock.patch.object(webhook.subprocess, "run", run), \
+                mock.patch.object(webhook.os.path, "isfile", return_value=True):
+            self.assertEqual(webhook._curl("POST", REAL, data, "text/x", 30), (200, {}))
+        body, options, folder = seen[0]
+        self.assertEqual(body, data)
+        self.assertIn('data-binary = "@body"', options)
+        self.assertIn('header = "Content-Type: text/x"', options)
+        self.assertFalse(os.path.exists(folder))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,9 @@ Needs (once):           py -3.13 -m pip install --user pyinstaller -r requiremen
 
 To publish a release the .exe's auto update finds: bump VERSION in version.py, run this, then
 make a GitHub release tagged fisch-macro-v<VERSION> with dist\FischMacro.exe attached.
+
+For a Send log button that needs no setup, put the log channel's webhook address in
+log_webhook.txt in this folder. Git ignores that file: never commit it.
 #>
 param(
     [string]$Python = "3.13"      # which "py -X.Y" has the packages and PyInstaller
@@ -20,6 +23,19 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "PyInstaller is missing for Python $Python. Install it with:" -ForegroundColor Red
     Write-Host "  py -$Python -m pip install --user pyinstaller -r requirements.txt"
     exit 1
+}
+
+# The address the Send log button posts to. A wrong one stops the build, before users get it.
+$datas = "[]"
+if (Test-Path -LiteralPath "log_webhook.txt") {
+    & py @py -c "import logsend, sys; sys.exit(0 if logsend.built_in() else 1)"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "log_webhook.txt doesn't hold a Discord webhook address." -ForegroundColor Red
+        exit 1
+    }
+    $datas = "[(r""$($PSScriptRoot -replace '\\', '/')/log_webhook.txt"", ""."")]"
+} else {
+    Write-Host "No log_webhook.txt: users will have to paste in a log webhook." -ForegroundColor Yellow
 }
 
 # Version from version.py, for the .exe's Properties > Details tab.
@@ -58,7 +74,8 @@ EXCLUDE = ["calibrate", "sim_reel", "tests", "PIL", "matplotlib", "scipy", "pand
            "jupyter", "notebook", "pytest", "setuptools"]
 DROP_BINARIES = ("opencv_videoio_ffmpeg",)
 
-a = Analysis([r"$root/Fisch Macro.pyw"], pathex=[r"$root"], excludes=EXCLUDE, noarchive=False)
+a = Analysis([r"$root/Fisch Macro.pyw"], pathex=[r"$root"], datas=$datas,
+             excludes=EXCLUDE, noarchive=False)
 a.binaries = [b for b in a.binaries
               if not any(d in b[0].replace("\\", "/").lower() for d in DROP_BINARIES)]
 pyz = PYZ(a.pure)
