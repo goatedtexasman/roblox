@@ -1,7 +1,8 @@
 """Black Fairy: the guitar reel UI and the Soul Judgement timing.
 
 tests/data/blackfairy_*.png: x 310.., y 480.. of a 1280x720 recording (2026-12-26). The knife is
-drawn from blackfairy_art.py with a line painted on it.
+drawn from blackfairy_art.py with a line painted on it. blackfairy_hits.png: seven real blades after
+a click, one above the other (smoke over the first five).
 """
 import os
 import sys
@@ -16,6 +17,8 @@ import autodetect
 import blackfairy as bf
 import main
 from config import Config
+from reel import ReelController
+from vision import ReelState
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
@@ -150,6 +153,21 @@ class TestSoulJudgement(unittest.TestCase):
         self.assertLess(abs(offs[-1]), 3)
         self.assertAlmostEqual(soul.lag, 0.11, delta=0.02)
 
+    def test_reads_the_stopped_line_through_smoke(self):
+        pics = load("blackfairy_hits.png")[:, :, 0].astype(np.float32)
+        got = [bf.stopped_line(p) for p in np.split(pics, 7)]
+        for i, want in enumerate((123, 123, 123, 132, 132, 99)):
+            if got[i] is not None:                 # not every frame can be read
+                self.assertAlmostEqual(got[i], want, delta=5, msg=i)
+        self.assertGreaterEqual(sum(g is not None for g in got[:6]), 5)
+        self.assertIsNone(got[6])                  # the line has gone, the hole is no line
+
+    def test_one_odd_click_changes_the_lag_a_little(self):
+        soul = bf.SoulJudgement()
+        soul.clicked, soul.after = (0.0, 180.0), [(i / 50, 169.0) for i in range(5)]
+        soul._learn()
+        self.assertAlmostEqual(soul.lag, bf.CLICK_LAG_S + bf.MAX_STEP_S)
+
     def test_no_knife_no_click(self):
         soul = bf.SoulJudgement()
         for i in range(20):
@@ -160,6 +178,48 @@ class TestSoulJudgement(unittest.TestCase):
 
     def test_standing_line_is_not_clicked(self):
         self.assertIsNone(self.attempt(bf.SoulJudgement(), 0.045, start=150.0, speed=0.0))
+
+
+class TestHitHidesTheReel(unittest.TestCase):
+    """A hit shakes the reel and covers it: for a moment nothing can be read."""
+
+    def strays(self, blind_s, accel, fish=0.5, width=0.25):
+        ctrl = ReelController(Config())
+        x, v, dt, worst = 0.5, 0.0, 1 / 50, 0.0
+        on_the_way = [False] * 3
+        for i in range(200):
+            t = i * dt
+            if 2.0 <= t < 2.0 + blind_s:
+                hold = ctrl.coast(t)
+            else:
+                hold = ctrl.update(ReelState(width=1000, fish_x=1000 * fish,
+                                             bar_left=1000 * (x - width / 2),
+                                             bar_right=1000 * (x + width / 2)), t)
+            on_the_way.append(hold)
+            v += (accel if on_the_way.pop(0) else -accel) * dt
+            x += v * dt
+            if t >= 2.0:
+                worst = max(worst, abs(x - fish))
+        return worst
+
+    def test_bar_stays_on_the_fish(self):
+        for accel in (1.3, 1.8, 2.3):
+            for fish in (0.3, 0.5, 0.7):
+                self.assertLess(self.strays(0.4, accel, fish), 0.125, (accel, fish))
+
+    def test_coast_without_a_reel_lets_go(self):
+        self.assertFalse(ReelController(Config()).coast(1.0))
+
+    def test_misread_bar_end_and_hidden_fish(self):
+        ctrl = ReelController(Config())
+        for i in range(10):
+            ctrl.update(ReelState(width=1000, fish_x=300 + 10 * i, bar_left=300, bar_right=600), i / 50)
+        self.assertGreater(ctrl.v_fish, 0.1)
+        ctrl.doubt = True
+        ctrl.update(ReelState(width=1000, fish_x=None, bar_left=300, bar_right=480), 0.2)
+        self.assertAlmostEqual(ctrl.bar, 0.45, places=3)
+        self.assertAlmostEqual(ctrl.bar_w, 0.3, places=3)
+        self.assertEqual(ctrl.v_fish, 0.0)
 
 
 class TestMacroClicks(unittest.TestCase):
