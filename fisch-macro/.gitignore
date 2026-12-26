@@ -5,6 +5,7 @@ __pycache__/
 autodetect_result.png
 shake_result.png
 macro.log
+log_webhook.txt
 build/
 dist/
 *.spec

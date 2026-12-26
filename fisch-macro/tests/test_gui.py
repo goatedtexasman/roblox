@@ -63,6 +63,7 @@ def widget_with_text(root, cls, prefix):
 
 class GuiTestBase(unittest.TestCase):
     start_thread = False
+    built_in = ""                          # address in log_webhook.txt
     cfg_extra: dict = {}                   # extra Config fields for a test class
 
     def setUp(self):
@@ -79,6 +80,7 @@ class GuiTestBase(unittest.TestCase):
         for target, attr, value in ((winput, "find_roblox_window", lambda: None),
                                     (winput, "HotkeyWatcher", FakeWatcher),
                                     (main, "_beep", lambda freq: None),
+                                    (gui.logsend, "built_in", lambda: self.built_in),
                                     (gui, "LOG_FILE", self.log_path)):
             p = mock.patch.object(target, attr, value)
             p.start()
@@ -380,7 +382,7 @@ class TestSendLog(GuiTestBase):
     def setUp(self):
         super().setUp()
         self.sent = []
-        self.app.log_sender.send = lambda path, cfg: self.sent.append((path, cfg.log_webhook_url))
+        self.app.log_sender.send = lambda path, cfg, url: self.sent.append((path, url))
 
     def test_box_is_separate_from_the_stats_one(self):
         self.app.log_webhook_var.set(" " + self.URL + " ")
@@ -401,6 +403,18 @@ class TestSendLog(GuiTestBase):
         button.invoke()
         self.assertEqual(self.sent, [(self.log_path, self.URL)])
         self.assertNotIn("x" * 20, self.log_text())
+
+
+class TestSendLogBuiltIn(GuiTestBase):
+    built_in = TestWebhook.URL
+
+    def test_just_a_button(self):
+        self.assertEqual(len([w for w in widgets(self.root, ttk.Entry) if str(w.cget("show"))]), 1)
+        sent = []
+        self.app.log_sender.send = lambda path, cfg, url: sent.append((path, url))
+        widget_with_text(self.root, ttk.Button, "Send log").invoke()
+        self.assertEqual(sent, [(self.log_path, self.built_in)])
+        self.assertEqual(self.cfg.log_webhook_url, "")          # not copied to config.json
 
 
 class BarRadioMixin:

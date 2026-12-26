@@ -49,7 +49,7 @@ FOLDER = "fisch-macro/"                 # the macro's folder inside the reposito
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERSION_FILE = os.path.join(HERE, ".fisch_version")
 # Never overwritten, even if the repository had them.
-KEEP = {"config.json", "macro.log", ".fisch_version", "calib_screenshot.png",
+KEEP = {"config.json", "macro.log", "log_webhook.txt", ".fisch_version", "calib_screenshot.png",
         "autodetect_result.png", "shake_result.png"}
 # A download must contain these, or it isn't the macro and nothing is changed.
 MUST_HAVE = ("gui.py", "main.py", "Fisch Macro.pyw")

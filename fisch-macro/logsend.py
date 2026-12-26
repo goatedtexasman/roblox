@@ -1,5 +1,9 @@
 """The "Send log" button: posts the end of macro.log to a Discord channel, as a text file, through
-the log webhook pasted in the window. Only when the button is clicked, and no pictures.
+the log webhook: the one in log_webhook.txt, which build_exe.ps1 packs into FischMacro.exe, or else
+the one pasted in the window. Only when the button is clicked, and no pictures.
+
+log_webhook.txt is never committed: the repository is public. Its address can still be dug out of
+the .exe, so use a webhook made only for this, in a channel of its own, that can be replaced.
 
 Webhook addresses and the Windows user name in folder paths are taken out before anything is sent.
 """
@@ -22,15 +26,26 @@ from version import VERSION
 
 MAX_LOG_BYTES = 200_000         # only the newest part of the log is sent
 TIMEOUT_S = 30.0                # uploading takes longer than the stats do
+# Next to the code: in the .exe that is the folder it unpacks itself to.
+BUILT_IN_FILE = Path(__file__).resolve().with_name("log_webhook.txt")
 _WEBHOOK = re.compile(r"[\w.:/-]*api/(?:v\d+/)?webhooks/[^\s\"'<>]*", re.IGNORECASE)
 # Up to the next character a Windows user name can't have. It can have spaces, so a path that ends
 # at the name takes the rest of its line with it: better too much than half a name.
 _USER = re.compile(r"([\\/]Users[\\/]+)[^\\/:*?\"<>|\r\n]+", re.IGNORECASE)
 
 
+def built_in(path: Path | None = None) -> str:
+    """The address in log_webhook.txt, or "" if there is none."""
+    try:
+        text = (path or BUILT_IN_FILE).read_text(encoding="utf-8-sig")   # Notepad can add a BOM
+    except (OSError, ValueError):
+        return ""
+    return webhook.clean_url(text) or ""
+
+
 def scrub(text: str, cfg: Config, home: Path | None = None) -> str:
     """text without webhook addresses and without the user name in paths."""
-    for url in (cfg.webhook_url, cfg.log_webhook_url):
+    for url in (cfg.webhook_url, cfg.log_webhook_url, built_in()):
         token = str(url or "").rstrip("/").rpartition("/")[2]
         if len(token) >= 20:
             text = text.replace(token, "[hidden]")
@@ -89,7 +104,7 @@ class LogSender:
     def busy(self) -> bool:
         return self.thread is not None and self.thread.is_alive()
 
-    def send(self, path: Path, cfg: Config) -> None:
+    def send(self, path: Path, cfg: Config, url: str) -> None:
         if self.busy():
             self.log("Send log: still sending the last one")
             return
@@ -100,7 +115,7 @@ class LogSender:
             return
         self.log("Send log: sending...")
         self.thread = threading.Thread(target=self._send, daemon=True, name="logsend",
-                                       args=(cfg.log_webhook_url, text))
+                                       args=(url, text))
         self.thread.start()
 
     def close(self) -> None:
@@ -119,7 +134,7 @@ class LogSender:
         if code in (200, 204):
             self.log("Send log: sent, thank you!")
         elif code in (401, 403, 404):
-            self.log("Send log: the log webhook was refused (error %d). Ask for a new one" % code)
+            self.log("Send log: the log webhook was refused (error %d). Is there a newer version?" % code)
         elif code == 429:
             self.log("Send log: Discord is busy, try again in a minute")
         else:

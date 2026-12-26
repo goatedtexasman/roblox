@@ -151,9 +151,14 @@ class App:
         ttk.Button(sets, text="Send stats now", command=self.send_stats
                    ).grid(row=6, column=2, sticky="w")
         self.log_webhook_var = tk.StringVar(self.root, value=cfg.log_webhook_url)
-        ttk.Label(sets, text="Log webhook:").grid(row=7, column=0, sticky="w", padx=8, pady=4)
-        ttk.Entry(sets, textvariable=self.log_webhook_var, show="•", width=24
-                  ).grid(row=7, column=1, sticky="we", padx=(0, 8))
+        self.built_in_log_webhook = logsend.built_in()
+        if self.built_in_log_webhook:            # nothing to fill in: just the button
+            ttk.Label(sets, text="Something wrong? Send the log to the developer:"
+                      ).grid(row=7, column=0, columnspan=2, sticky="w", padx=8, pady=4)
+        else:
+            ttk.Label(sets, text="Log webhook:").grid(row=7, column=0, sticky="w", padx=8, pady=4)
+            ttk.Entry(sets, textvariable=self.log_webhook_var, show="•", width=24
+                      ).grid(row=7, column=1, sticky="we", padx=(0, 8))
         ttk.Button(sets, text="Send log", command=self.send_log
                    ).grid(row=7, column=2, sticky="w")
         for var in (self.cast_var, self.pause_var, self.webhook_var, self.log_webhook_var):
@@ -228,10 +233,11 @@ class App:
         """The button: post the end of macro.log. Nothing is sent without a click."""
         # From the box, not the settings: a hand-edited config.json isn't checked on loading.
         self.cfg.log_webhook_url = webhook.clean_url(self.log_webhook_var.get()) or ""
-        if not self.cfg.log_webhook_url:
+        url = self.built_in_log_webhook or self.cfg.log_webhook_url
+        if not url:
             main.log("Send log: paste the log webhook address you were given first")
             return
-        self.log_sender.send(LOG_FILE, self.cfg)
+        self.log_sender.send(LOG_FILE, self.cfg, url)
 
     def _stats(self) -> dict:
         return {key: var.get() for key, var in self.stat_vars.items()}

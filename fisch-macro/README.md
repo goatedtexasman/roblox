@@ -66,8 +66,9 @@ The window shows:
   you stop.
   **Send stats now** tries it out. Keep the address to yourself: anyone who has it can post to your
   channel. It is saved in `config.json`, so don't share that file.
-- **Log webhook** (optional): where **Send log** posts the log, for testers reporting a problem.
-  Paste in the webhook address you were given; it is separate from the stats one. A click sends the
+- **Send log**: for reporting a problem. It posts the log to the developer's Discord channel. In
+  `FischMacro.exe` there is nothing to set up; from source, paste a webhook address into **Log
+  webhook** first (it is separate from the stats one). A click sends the
   newest 200 KB of `macro.log` as a file, with the macro's version, the Windows version and your settings.
   Nothing is sent without a click, and never any pictures. Webhook addresses and the Windows user
   name in folder paths are taken out first.
@@ -117,6 +118,12 @@ Then in this folder:
 ```powershell
 ./build_exe.ps1
 ```
+
+For a **Send log** button that needs no setup, first make a webhook in a Discord channel used only
+for logs, and save its address as `log_webhook.txt` in this folder. The build packs it into the
+.exe. Git ignores the file: never commit it, as this repository is public. Someone determined can
+still dig the address out of the .exe and post to that channel or delete the webhook. If that
+happens, make a new webhook and release a new version.
 
 It makes `dist\FischMacro.exe` (about 53 MB) and prints the size. `build\` and `dist\` are not
 committed.

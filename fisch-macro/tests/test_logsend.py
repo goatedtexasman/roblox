@@ -54,6 +54,19 @@ class ScrubTest(unittest.TestCase):
         self.assertEqual(self.scrub(text), text)
 
 
+class BuiltInTest(unittest.TestCase):
+    def test_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "log_webhook.txt"
+            self.assertEqual(logsend.built_in(path), "")
+            for text, url in (("\ufeff%s\r\n" % REAL, REAL), ("hello", ""), ("", "")):
+                path.write_bytes(text.encode("utf-8"))
+                self.assertEqual(logsend.built_in(path), url)
+            path.write_text(REAL, encoding="utf-8")
+            with mock.patch.object(logsend, "BUILT_IN_FILE", path):
+                self.assertEqual(logsend.scrub("x %s y" % TOKEN, Config()), "x [hidden] y")
+
+
 class SendTest(unittest.TestCase):
     def setUp(self):
         test = self
@@ -82,7 +95,7 @@ class SendTest(unittest.TestCase):
         self.sender = logsend.LogSender(self.lines.append)
 
     def send(self):
-        self.sender.send(self.path, self.cfg)
+        self.sender.send(self.path, self.cfg, self.cfg.log_webhook_url)
         if self.sender.thread:
             self.sender.thread.join(10)
 
