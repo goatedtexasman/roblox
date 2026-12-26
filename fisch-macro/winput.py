@@ -44,6 +44,8 @@ INPUT_KEYBOARD = 1
 MOUSEEVENTF_MOVE = 0x0001
 MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
+MOUSEEVENTF_RIGHTDOWN = 0x0008
+MOUSEEVENTF_RIGHTUP = 0x0010
 MOUSEEVENTF_VIRTUALDESK = 0x4000
 MOUSEEVENTF_ABSOLUTE = 0x8000
 
@@ -309,6 +311,14 @@ def mouse_down() -> None:
 
 def mouse_up() -> None:
     _send(_mouse_input(MOUSEEVENTF_LEFTUP))
+
+
+def right_down() -> None:
+    _send(_mouse_input(MOUSEEVENTF_RIGHTDOWN))
+
+
+def right_up() -> None:
+    _send(_mouse_input(MOUSEEVENTF_RIGHTUP))
 
 
 def click(x: int | None = None, y: int | None = None, hold_s: float = 0.03) -> None:

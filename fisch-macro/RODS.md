@@ -39,8 +39,8 @@ Which Fisch rods the macro can fish with, and which "Reel bar" setting to use.
   the last fish position while one hides the fish line. Coloured slashes don't count as bar in
   "White only".
 - **Special Action key**: some rods have extra key presses during the reel (Shift or right-click
-  by default). The macro never presses them. Where they are only a bonus, the rod still works,
-  just a bit worse.
+  by default). The macro only presses Black Fairy's. Where they are only a bonus, the
+  rod still works, just a bit worse.
 
 ## Rods that need attention
 
@@ -97,7 +97,7 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
   aren't taken for bar.
 - **Splitbranch Twig**: a "pick one of 2 fish" choice appears for 5 s after the hook. Not
   known whether it picks by itself.
-- **Black Fairy**, **Dutchman's Rod**, **Xorcist**, **Stellarwave Melody**: optional
+- **Dutchman's Rod**, **Xorcist**, **Stellarwave Melody**: optional
   key/click bonuses during the reel. The plain reel should still work.
 - **NilCaster**, **Random Rod**: random Control each cast (any size is now handled) and a
   custom UI. **Krampus-Kutter** (random Control, no custom UI) is "likely".
@@ -127,6 +127,16 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
     follows the fish.
   - Checked frame by frame on one recording (six reels, 1712x1408 window, 2026-12-25). Not yet
     run live. The bar's colour with the fish outside it was not seen in that recording.
+
+- **Black Fairy** (since 1.0.14, `blackfairy.py`). The reel is a black guitar: strings for a track, a
+  framed dark block with a cross for the bar, a dagger under a black crystal for the fish. All of it
+  is dark grey, so it is matched by shape. Found by itself, whatever the "Reel bar" setting.
+  - Soul Judgement (every 5-8 s): a knife shows mid-screen and a line sweeps along it. The macro
+    right clicks as the line reaches the hole in the middle (+55% progress, fish stunned 4 s;
+    elsewhere +10% or nothing, or the bar stops for a while). The line stays where it was hit, and
+    the macro uses that to correct its timing for the next one. The log says how each click went.
+  - Checked on a 1280x720 recording (five reels) and on four Soul Judgements from a video. Not yet
+    run live.
 
 ### Needs "Any colour"
 
@@ -172,7 +182,7 @@ Bold rows need attention. Counts: 291 rods; **yes** 177 (1 of them tested), **li
 | **Beach Ball Rod** | A beach ball bounces on the bar. Custom UI. | Any colour | untested |
 | **Bellona's Waraxe** | Every cast hooks 2 fish and runs two reel minigames at once. Orange slashes. | Either | untested |
 | **Birthday Candle Rod** | A cake drops; a burn makes the fish move erratically. Bar itself unchanged. | Either | likely |
-| **Black Fairy** | Optional Special Action key / right-click target for big bonuses; the plain reel still works. Custom UI. | Any colour | untested |
+| **Black Fairy** | Its own reel UI (a black guitar) and Soul Judgement, a timed right click that the macro makes. Read by its own reader (above). | Either (not used) | likely (checked on recordings) |
 | **Blade Of Glorp** | Laser strikes after warning pulses and briefly shrinks the bar. Custom UI. | Any colour | untested |
 | Blazebringer Rod | Abilities are stat, mutation or extra-fish effects only. | Either | yes |
 | Bloomspire | Stats/progress bonuses only. | Either | yes |
@@ -466,7 +476,7 @@ Items 1 and 2 are done. The rest are suggestions.
    for Requiem (rapid toggling snaps the line).
 8. **Special Action key**: a per-rod option to press the key (Shift / right-click) when a
    check or parry is detected on screen. This needs new detectors for each rod's prompt
-   (Record Breaker, Oppressor, Black Fairy, Noiseform zones).
+   (Record Breaker, Oppressor, Noiseform zones).
 9. **Rod picker in the app**: a "Rod" drop-down that sets the bar mode and warns about rods in
    the "no" list.
 10. **Tranquility Rod**: would need a separate 4-lane note reader and key presser. Not worth
