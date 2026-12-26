@@ -121,7 +121,7 @@ class SendTest(unittest.TestCase):
         self.assertEqual(self.lines, ["Send log: sending...", "Send log: sent, thank you!"])
 
     def test_only_the_newest_part_from_a_whole_line(self):
-        self.path.write_text("".join("line %06d\n" % i for i in range(40_000)), encoding="utf-8")
+        self.path.write_bytes(b"".join(b"line %06d\n" % i for i in range(40_000)))
         text = logsend.read_tail(self.path)
         self.assertLessEqual(len(text), logsend.MAX_LOG_BYTES)
         self.assertGreater(len(text), logsend.MAX_LOG_BYTES - 20)
