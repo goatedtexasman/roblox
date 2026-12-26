@@ -25,7 +25,20 @@ import winput
 from config import Config
 from reel import ReelController
 
+try:
+    import blackfairy
+except ImportError:             # needs OpenCV; every other rod works without it
+    blackfairy = None
 
+
+# Reel UIs with their own reader, by config.reel_style.
+STYLE_READERS = dict(vision.STYLE_READERS)
+if blackfairy:
+    STYLE_READERS["blackfairy"] = blackfairy.analyze
+# How long the right button is held for a Soul Judgement click, and how long the fish is stunned
+# after it: effects can hide the fish then, but it stays where it was.
+RIGHT_HOLD_S = 0.04
+STUN_S = 4.0
 # While reeling, a frame with a bar but no fish line keeps the last hold/release decision. After
 # this long without the fish, release instead: what is being read is probably not the reel any
 # more (e.g. catch text after the UI has gone), and holding the mouse then charges a cast that
@@ -79,9 +92,14 @@ class Macro:
         self._reel_layout_cache: tuple | None = None
         self.last_capture = None                     # what read_reel grabbed last
         self.recorder = reelshots.ReelRecorder()     # pictures of a reel that goes wrong
-        self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0, "bad_reels": 0}
+        self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0, "bad_reels": 0,
+                      "souls": 0}
         self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
         self.focus_on_start = False
+        # Black Fairy's minigame during the reel.
+        self.soul = blackfairy.SoulJudgement() if blackfairy else None
+        self._guitar_wait = 0
+        self._right_up_at: float | None = None       # the right button is down until then
         self._shake_seen: list[tuple[int, int, int]] = []   # buttons found in the last look
 
     # ----- hotkeys -----------------------------------------------------------------
@@ -144,6 +162,47 @@ class Macro:
     def release(self) -> None:
         winput.mouse_up()
         self.holding = False
+        self._right_up()
+
+    def _right_up(self) -> None:
+        if self._right_up_at is not None:
+            self._right_up_at = None
+            winput.right_up()
+
+    def soul_judgement(self) -> bool:
+        """Black Fairy: watch for the knife and right click with the line on its hole. Called once
+        per reel frame, after the bar has been steered. True if it clicked."""
+        soul, region = self.soul, self.cfg.reel_region
+        now = time.perf_counter()
+        if self._right_up_at is not None and now >= self._right_up_at:
+            self._right_up()
+        if soul.place is None:
+            if not soul.wants_look(now):
+                return False
+            track_w = region[2] / blackfairy.STRIP_TRACKS
+            # In a wide, low window the knife may reach a little into the reel's strip.
+            rect = soul.search_rect(self.client[2], self.client[3], track_w,
+                                    region[1] + region[3] // 3)
+            soul.look(self.grabber.grab(self.abs_rect(rect)), rect, track_w, now)
+            return False
+        t = time.perf_counter()
+        when = soul.update(self.grabber.grab(self.abs_rect(soul.place)), t)
+        if when is None:
+            if soul.report is not None:
+                log("  soul judgement: %s" % soul.report)
+                soul.report = None
+            return False
+        wait = when - time.perf_counter()
+        if wait > 1.0 / max(self.cfg.reel_fps, 1) + 0.004:
+            return False                             # another look first, for a better aim
+        if wait > 0:
+            time.sleep(wait)
+        winput.right_down()
+        now = time.perf_counter()
+        self._right_up_at = now + RIGHT_HOLD_S
+        soul.fired(now)
+        self.stats["souls"] += 1
+        return True
 
     def abs_rect(self, region) -> tuple[int, int, int, int]:
         x, y, w, h = region
@@ -153,7 +212,7 @@ class Macro:
         cfg = self.cfg
         self.reel_clear = False
         # Marker boxes come from auto-detect; after a manual calibration they may be stale.
-        reader = vision.STYLE_READERS.get(getattr(cfg, "reel_style", ""))
+        reader = STYLE_READERS.get(getattr(cfg, "reel_style", ""))
         if cfg.auto_detect and reader is not None:
             self.ui_present = None
             img = self.grabber.grab(self.abs_rect(cfg.reel_region))
@@ -225,8 +284,13 @@ class Macro:
                                               fish_tol=cfg.fish_tol,
                                               bright_min=cfg.bar_min_bright, region=region)
         if found is None:
-            # Rods with their own reel UI: Pinion's Aria, Halibut Harpoon.
+            # Rods with their own reel UI: Pinion's Aria, Halibut Harpoon, Black Fairy.
             found = autodetect.detect_aria_ui(img) or autodetect.detect_halibut_ui(img)
+            # The last one takes ~15 ms: only now and then, until it has seen something.
+            self._guitar_wait -= 1
+            if found is None and self._guitar_wait <= 0:
+                found = autodetect.detect_blackfairy_ui(img)
+                self._guitar_wait = 0 if found or cfg.reel_style == "blackfairy" else 3
         geom = self.finder.update(found)
         if geom is None:
             return False
@@ -296,7 +360,7 @@ class Macro:
         cfg = self.cfg
         if not (cfg.auto_detect and cfg.reel_region):
             return False
-        if cfg.reel_style in vision.STYLE_READERS:
+        if cfg.reel_style in STYLE_READERS:
             st = self.read_reel()                    # its own UI has no end markers
             return st is not None and st.fish_x is not None
         if not cfg.reel_markers:
@@ -404,6 +468,9 @@ class Macro:
         fish_seen = start
         self.recorder.reset()
         self.last_capture = None
+        if self.soul:
+            self.soul.reset()
+        stunned_until = 0.0
         log("reeling")
         try:
             while True:
@@ -441,7 +508,7 @@ class Macro:
                         lost_since = None
                     frames += 1
                     want = self.ctrl.update(st, t)
-                    if st.fish_x is not None:
+                    if st.fish_x is not None or t < stunned_until:
                         fish_seen = t
                     elif t - fish_seen > NO_FISH_RELEASE_S:
                         want = False
@@ -454,6 +521,10 @@ class Macro:
                         log("  fish=%s bar=%s..%s hold=%s%s" % (
                             _f(st.fish_x), _f(st.bar_left), _f(st.bar_right), self.holding,
                             "" if st.mark_x is None else " mark=%s" % _f(st.mark_x)))
+                if (self.soul and st is not None and cfg.auto_detect
+                        and cfg.reel_style == "blackfairy"):
+                    if self.soul_judgement():
+                        stunned_until = t + STUN_S
                 spare = frame_s - (time.perf_counter() - t)
                 if spare > 0:
                     time.sleep(spare)

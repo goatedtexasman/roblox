@@ -21,6 +21,11 @@ from pathlib import Path
 
 import numpy as np
 
+try:
+    import blackfairy
+except ImportError:             # needs OpenCV; every other rod works without it
+    blackfairy = None
+
 from vision import (ARIA_CAP_FRAC, _hal_rows, aria_bar_mask, aria_track_mask, color_mask,
                     halibut_gold_mask, halibut_mask)
 
@@ -497,6 +502,16 @@ def detect_halibut_ui(img: np.ndarray) -> ReelGeometry | None:
                             (int(ty0), int(ty1)), True, ["Halibut Harpoon reel UI"], [],
                             style="halibut")
     return None
+
+
+def detect_blackfairy_ui(img: np.ndarray) -> ReelGeometry | None:
+    """Black Fairy's guitar (see blackfairy.py) in img, or None."""
+    region = blackfairy.find_guitar(img) if blackfairy else None
+    if region is None:
+        return None
+    x, y, w, h = region
+    return ReelGeometry(region, [45, 38, 36], [120, 118, 118], (x, x + w - 1), (y, y + h - 1), True,
+                        ["Black Fairy reel UI"], [], style="blackfairy")
 
 
 def apply(cfg, geom: ReelGeometry) -> bool:
