@@ -147,6 +147,22 @@ def release(tag, asset="FischMacro.exe", draft=False, prerelease=False, size=Non
 FAKE_EXE = b"MZ" + b"\0" * 2_000_000
 
 
+class DownloadSizeTest(unittest.TestCase):
+    """Source copies update from a zip of the whole repository, so .gitattributes keeps the other
+    projects out of it."""
+
+    def test_only_the_macro_is_in_the_zip(self):
+        repo = Path(__file__).resolve().parents[2]
+        if not (repo / ".git").exists() or shutil.which("git") is None:
+            self.skipTest("not a git clone")
+        names = [n for n in subprocess.run(["git", "ls-tree", "-z", "--name-only", "HEAD"], cwd=repo,
+                 capture_output=True, check=True).stdout.decode("utf-8").split("\0") if n]
+        out = subprocess.run(["git", "check-attr", "-z", "export-ignore", "--"] + names, cwd=repo,
+                             capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+        left_out = dict(zip(out[0::3], out[2::3]))
+        self.assertEqual([n for n in names if left_out[n] != "set"], ["fisch-macro"])
+
+
 class FrozenTest(unittest.TestCase):
     """FischMacro.exe mode: GitHub releases, faked."""
 

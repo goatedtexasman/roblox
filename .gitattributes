@@ -1,4 +1,4 @@
-# Download zips (GitHub "Source code" on a release, "Download ZIP") hold only the Fisch macro.
-"/Fragile Express" export-ignore
-/.gitignore export-ignore
-/.gitattributes export-ignore
+# Download zips (GitHub "Source code" on a release, "Download ZIP") hold only the Fisch macro. Copies of
+# the macro that run from source update from such a zip, so keep every other project out of it.
+/* export-ignore
+/fisch-macro -export-ignore
