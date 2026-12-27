@@ -1,4 +1,4 @@
-# Fisch auto-fishing macro
+# T.W.E.R.K.A: Fisch auto-fishing macro
 
 A Windows-only macro for the Roblox game Fisch. It reads the screen and sends normal mouse and
 keyboard input. It doesn't inject anything into Roblox or read its memory.
@@ -47,7 +47,7 @@ To check reel detection yourself, get into a reel and run `python autodetect.py`
 Double-click **`Fisch Macro.pyw`**. A window opens.
 
 For a Desktop shortcut, right-click `make_shortcut.ps1` → **Run with PowerShell** once. It adds
-a "Fisch Macro" shortcut to your Desktop.
+a "T.W.E.R.K.A" shortcut to your Desktop.
 
 The window shows:
 - **Status**: stopped, waiting for Roblox, casting, shaking, reeling.

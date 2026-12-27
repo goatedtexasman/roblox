@@ -1,5 +1,5 @@
 #! python3.13
-"""Double-click this file to open the Fisch macro window (no terminal).
+"""Double-click this file to open the T.W.E.R.K.A window (no terminal).
 
 The line above tells the Windows "py" launcher to use Python 3.13, which is the one with the
 packages from requirements.txt installed. Change it if you move the packages to another version.
@@ -60,7 +60,7 @@ def _show_startup_error(msg):
         from tkinter import messagebox
         r = tkinter.Tk()
         r.withdraw()
-        messagebox.showerror("Fisch Macro could not start", msg[-1500:] + hint)
+        messagebox.showerror("T.W.E.R.K.A could not start", msg[-1500:] + hint)
         r.destroy()
     except Exception:
         pass

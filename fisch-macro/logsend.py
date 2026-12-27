@@ -73,7 +73,7 @@ def read_tail(path: Path, limit: int = MAX_LOG_BYTES) -> str:
 def report(path: Path, cfg: Config) -> str:
     """What is sent: version and settings, then the end of the log."""
     settings = {k: v for k, v in asdict(cfg).items() if "webhook" not in k}
-    head = "Fisch Macro %s (%s) on %s\nSent %s\nSettings: %s\n\n--- log ---\n" % (
+    head = "T.W.E.R.K.A %s (%s) on %s\nSent %s\nSettings: %s\n\n--- log ---\n" % (
         VERSION, "exe" if paths.FROZEN else "source", platform.platform(),
         time.strftime("%Y-%m-%d %H:%M:%S"), json.dumps(settings))
     return scrub(head + read_tail(path), cfg)
@@ -82,7 +82,7 @@ def report(path: Path, cfg: Config) -> str:
 def form(text: str) -> tuple[bytes, str]:
     """(body, content type) of the message with text attached as a file."""
     edge = "fisch" + uuid.uuid4().hex
-    payload = {"username": "Fisch Macro", "allowed_mentions": {"parse": []},
+    payload = {"username": "T.W.E.R.K.A", "allowed_mentions": {"parse": []},
                "content": "Macro log, v%s" % VERSION}
     name = "fisch-log-%s.txt" % time.strftime("%Y%m%d-%H%M%S")
     body = ('--%s\r\nContent-Disposition: form-data; name="payload_json"\r\n'
