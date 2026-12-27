@@ -29,6 +29,8 @@ SLACK_Y = 14                    # the UI is looked for this far above and below 
 SLACK_X = 2
 UI_MIN = 0.6                    # match needed to say the guitar is there
 FISH_MIN = 0.55                 # ... and the dagger
+SHAKEN_MIN = 0.4                # match needed during a Soul Judgement hit (analyze_shaken)
+SHAKEN_WIDTH = 0.06             # ... where the bar's width must be this close to what it was
 BARE_MAX = 6.0                  # columns of bare strings differ from STRINGS by less than this
 
 
@@ -230,6 +232,26 @@ def analyze(img: np.ndarray) -> ReelState | None:
         # The guitar is there, but an effect hides the rest: say so without inventing anything.
         return ReelState(width=TRACK_W, fish_x=None, bar_left=None, bar_right=None)
     return ReelState(width=TRACK_W, fish_x=fish, bar_left=left, bar_right=right)
+
+
+def analyze_shaken(img: np.ndarray, bar_w: float, fish: float | None) -> ReelState | None:
+    """The bar alone, for the moment a Soul Judgement hit shakes the guitar and puts a ring and
+    smoke over it: analyze() no longer knows the guitar then, but the bar can often be read, and
+    steering it blind for that long lets it slide off. A weaker match is taken, so only a bar as
+    wide as it was before (bar_w) counts. fish: where the stunned fish is, to tell its blade from
+    the bar's ends. Both in small-picture px."""
+    gh, gw = GUITAR.shape
+    if img.shape[0] < 40 or img.shape[1] < 200:
+        return None
+    s = (gw + 2 * SLACK_X) / img.shape[1]
+    small = _grey(img, gw + 2 * SLACK_X, int(round(img.shape[0] * s)))
+    score, x, y = _match(small, GUITAR, GUITAR_MASK)
+    if score < SHAKEN_MIN or not _guitar_is_dark(small, x, y):
+        return None
+    left, right = _bar(*_unlike_strings(small, x + TRACK_X, y + TRACK_Y), fish)
+    if left is None or abs(right - left - bar_w) > SHAKEN_WIDTH * bar_w:
+        return None
+    return ReelState(width=TRACK_W, fish_x=None, bar_left=left, bar_right=right)
 
 
 # --------------------------------------------------------------------------- Soul Judgement

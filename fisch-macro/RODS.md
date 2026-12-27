@@ -141,7 +141,8 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
     elsewhere +10% or nothing, or the bar stops for a while). The line stays where it was hit, and
     the macro uses that to correct its timing for the next one. The log says how each click went.
     A hit shakes the reel and covers it with smoke; for that moment the bar is kept in place
-    without seeing it (since 1.0.20).
+    without seeing it (since 1.0.20). Since 1.0.22 the bar is also read through
+    the smoke where it can be, which shortens that blind moment.
   - Checked on a 1280x720 recording (five reels) and on four Soul Judgements from a video. A
     tester has caught fish and hit Soul Judgements with it live.
 
