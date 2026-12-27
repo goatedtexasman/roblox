@@ -543,6 +543,14 @@ class Macro:
                 log("  shake at %d,%d" % (bx, by))
             return
 
+    def _read_shaken(self):
+        """Black Fairy: the bar while a Soul Judgement hit shakes the reel, or None."""
+        c = self.ctrl
+        if self.cfg.reel_style != "blackfairy" or self.last_capture is None or c.bar_w is None:
+            return None
+        fish = None if c.fish is None else c.fish * blackfairy.TRACK_W
+        return blackfairy.analyze_shaken(self.last_capture, c.bar_w * blackfairy.TRACK_W, fish)
+
     def reel(self) -> None:
         cfg = self.cfg
         self.ctrl.reset()
@@ -568,6 +576,8 @@ class Macro:
                     log("reel timeout")
                     break
                 st = self.read_reel()
+                if st is None and t < stunned_until:
+                    st = self._read_shaken()
                 self.recorder.add(t, self.last_capture)
                 if frames and self.recorder.wants_screen(frames, in_bar):
                     self._grab_screen()

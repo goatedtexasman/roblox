@@ -36,6 +36,21 @@ def screen(name, w=1280):
     return img if w == 1280 else cv2.resize(img, (w, 720 * w // 1280))
 
 
+class TestShaken(unittest.TestCase):
+    """A Soul Judgement hit from a 1280x720 recording: the guitar shakes under a ring and smoke."""
+
+    def test_reads_the_bar_the_normal_reader_loses(self):
+        img = load("blackfairy_shaken.png")
+        self.assertIsNone(bf.analyze(img))
+        st = bf.analyze_shaken(img, 112, 118)
+        self.assertAlmostEqual(st.bar_left, 54, delta=4)
+        self.assertAlmostEqual(st.bar_right, 165, delta=4)
+
+    def test_only_a_bar_of_the_known_width(self):
+        self.assertIsNone(bf.analyze_shaken(load("blackfairy_shaken.png"), 160, 118))
+        self.assertIsNone(bf.analyze_shaken(load("blackfairy_covered.png"), 112, 118))
+
+
 class TestGuitar(unittest.TestCase):
     def read(self, name, w=1280):
         img = screen(name, w)
