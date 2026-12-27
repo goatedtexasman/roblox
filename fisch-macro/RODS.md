@@ -111,9 +111,9 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
   took the whole track for the bar. The macro now recognises this UI by itself and reads it its
   own way, whatever the "Reel bar" setting:
   - the fish: the stick's cyan top, just above the bar;
-  - the bar: the part of it that stands above the track, over the dark game world. Inside the
-    track the bar fades almost to the track's colour while the fish is outside it (blue ~210
-    against 200), but above the track it stays plain, and also when it flashes white.
+  - the bar: the part of it that stands above the track. With the fish outside it the bar turns
+    a dull grey and mauve, but its pale outline stays, so the macro reads the outline. (Up to
+    1.0.22 it read the dull bar's place wrong about half the time and steered erratically.)
   - the falling notes (since 1.0.17, `aria.py`): each is followed from where it appears, which gives
     the spot and moment it lands (~1.7 s ahead). The bar stays on the fish and leaves it just in
     time for the note; if both fit in the bar it covers both. A miss costs 10% progress and 15%
