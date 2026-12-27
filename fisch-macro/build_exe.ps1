@@ -27,7 +27,8 @@ if ($LASTEXITCODE -ne 0) {
 
 # The address the Send log button posts to. A wrong one stops the build, before users get it.
 $root = $PSScriptRoot -replace '\\', '/'
-$datas = "[(r""$root/assets/background.png"", ""assets"")"      # the window's picture
+# The window's two pictures.
+$datas = "[(r""$root/assets/background.png"", ""assets""), (r""$root/assets/background_rare.png"", ""assets"")"
 if (Test-Path -LiteralPath "log_webhook.txt") {
     & py @py -c "import logsend, sys; sys.exit(0 if logsend.built_in() else 1)"
     if ($LASTEXITCODE -ne 0) {

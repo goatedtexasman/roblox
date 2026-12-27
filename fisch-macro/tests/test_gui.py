@@ -135,6 +135,22 @@ class TestInitialState(GuiTestBase):
         self.assertTrue(gui.BACKGROUND.is_file())
         self.assertIsNotNone(self.app.background)
 
+    def test_rare_picture(self):
+        usual = self.app.background
+        with mock.patch.object(gui.random, "randrange", return_value=1):
+            self.app._roll_rare(self.app._next_roll)
+        self.assertIs(self.app.background, usual)
+        with mock.patch.object(gui.random, "randrange", return_value=0) as roll:
+            self.app._roll_rare(self.app._next_roll - 0.5)     # not a second yet
+            roll.assert_not_called()
+            self.app._roll_rare(self.app._next_roll)
+            self.app._roll_rare(self.app._next_roll + 5)       # stays: no more rolls
+            roll.assert_called_once_with(gui.RARE_ODDS)
+        self.assertTrue(self.app.rare)
+        self.assertEqual(self.app.canvas.itemcget(self.app._picture, "image"),
+                         str(self.app.background))
+        self.assertIsNot(self.app.background, usual)
+
     def test_stopped_and_start_button(self):
         for _ in range(5):
             self.root.update()

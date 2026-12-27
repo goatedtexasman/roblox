@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import queue
+import random
 import subprocess
 import sys
 import threading
@@ -30,6 +31,9 @@ MAX_LOG_LINES = 1000
 NAME = "T.W.E.R.K.A"           # what people see; files, folders and releases keep the Fisch names
 # The window's picture. FischMacro.exe carries it inside (build_exe.ps1).
 BACKGROUND = Path(__file__).resolve().parent / "assets" / "background.png"
+# Every second the window is open, a 1 in RARE_ODDS chance swaps in this picture until it closes.
+RARE_BACKGROUND = BACKGROUND.with_name("background_rare.png")
+RARE_ODDS = 1000
 INK, FAINT, BACK = "#ffffff", "#c3cbe0", "#10142a"    # text and fill that read on the picture
 
 STATES = {
@@ -59,6 +63,8 @@ class App:
         self.reporter.set_url(webhook.clean_url(str(self.cfg.webhook_url or "")) or "")
         self.log_sender = logsend.LogSender(main.log)
         self._swap_scheduled = False          # FischMacro.exe: new .exe swapped in on exit
+        self.rare = False                     # the rare picture is showing
+        self._next_roll = time.monotonic() + 1.0
 
         root.title(NAME)
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -84,9 +90,8 @@ class App:
         width, edge = px(560), px(16)
         c = self.canvas = tk.Canvas(root, width=width, highlightthickness=0, background=BACK)
         c.pack(fill="both", expand=True)
-        self.background = self._load_background()
-        if self.background:
-            c.create_image(width // 2, 0, image=self.background, anchor="n")
+        self.background = self._load_background(BACKGROUND)
+        self._picture = c.create_image(width // 2, 0, anchor="n", image=self.background or "")
         self._blend: list[tuple[ttk.Widget, int, int]] = []     # widgets to colour-match
 
         def text(x, y, value, size=9, bold=False, colour=INK, anchor="nw"):
@@ -241,13 +246,25 @@ class App:
     def _px(self, value: float) -> int:
         return int(round(value * self.scale))
 
-    def _load_background(self) -> tk.PhotoImage | None:
+    def _load_background(self, path: Path) -> tk.PhotoImage | None:
         try:
-            image = tk.PhotoImage(master=self.root, file=str(BACKGROUND))
+            image = tk.PhotoImage(master=self.root, file=str(path))
             quarters = int(round(self.scale * 4))
             return image if quarters == 4 else image.zoom(quarters).subsample(4)
         except tk.TclError:
             return None                          # no picture: the plain dark window still works
+
+    def _roll_rare(self, now: float) -> None:
+        if self.rare or now < self._next_roll:
+            return
+        self._next_roll = now + 1.0
+        if random.randrange(RARE_ODDS):
+            return
+        picture = self._load_background(RARE_BACKGROUND)
+        if picture:
+            self.rare, self.background = True, picture
+            self.canvas.itemconfigure(self._picture, image=picture)
+            self._match_colours()
 
     def _match_colours(self) -> None:
         """Widgets can't be see-through, so give each tick box the picture's colour behind it."""
@@ -439,6 +456,7 @@ class App:
         total = self.run_time + ((now - self.run_since) if self.run_since is not None else 0.0)
         self.stat_vars["time"].set("%d:%02d" % (total // 60, total % 60))
         self.reporter.tick(self._stats(), label, running, now)
+        self._roll_rare(now)
 
     def close(self) -> None:
         if self._closed:                   # e.g. the X clicked twice while joining
