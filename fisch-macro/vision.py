@@ -545,11 +545,15 @@ class MarkerWatch:
 # Its strip (autodetect.detect_aria_ui) starts one cap (ARIA_CAP_FRAC of the track's width, 7 of
 # 690 px) above the bar's top and runs 4 caps down:
 #   rows [0, c): above the bar, where only the stick's cyan top shows: the fish;
-#   rows [c+1, 2c): the bar's part above the track, over the dark game world. The bar is plain
-#     there even while it fades (fish outside it: blue ~210 against the track's 200 inside the
-#     track, but 140-250 against ~100 here);
+#   rows [c, 2c): the bar's part above the track, over the dark game world. With the fish outside
+#     it the bar turns a dull grey and mauve, no brighter than the scenery can be, but its pale
+#     outline stays: the top edge runs the whole width of the bar;
 #   rows [2c+2, 4c): inside the track, to tell when the reel has gone.
 ARIA_CAP_FRAC = 0.0095          # cap zone height as a fraction of the track width (7 of 690 px)
+
+
+ARIA_GAP = 0.06                 # the outline may be hidden over this much (track widths)
+ARIA_GOLD_GAP = 0.25            # ... or this much behind a shooting star
 
 
 def aria_track_mask(img: np.ndarray) -> np.ndarray:
@@ -565,6 +569,20 @@ def aria_bar_mask(img: np.ndarray) -> np.ndarray:
     i = _as_i16(img)
     r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
     return (b >= 235) & (r >= 140) & (r <= 225) & (g >= 140) & (g <= 235)
+
+
+def aria_edge_mask(img: np.ndarray) -> np.ndarray:
+    """The Pinion's Aria bar above the track: its pale outline, and all of it while it glows."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return (b >= 225) & (g >= 180) & (r >= 140)
+
+
+def aria_gold_mask(img: np.ndarray) -> np.ndarray:
+    """The glow of a shooting star."""
+    i = _as_i16(img)
+    r, g, b = i[:, :, 0], i[:, :, 1], i[:, :, 2]
+    return (r >= 150) & (g >= 130) & (r >= b + 10)
 
 
 def aria_fish_mask(img: np.ndarray) -> np.ndarray:
@@ -587,9 +605,8 @@ def analyze_aria(img: np.ndarray) -> ReelState | None:
     light = np.median(body.min(axis=2), axis=0) >= 110
     if light.mean() < 0.6:
         return None                                  # no track here: the reel has gone
-    band = np.median(img[c + 1:2 * c].max(axis=2), axis=0)
-    lim = max(130.0, float(np.median(band)) + 35.0)  # most of the band is the dark world
-    bar_cols = band >= lim
+    above = img[c:2 * c]
+    bar_cols = aria_edge_mask(above).any(axis=0)
     fish_x = None
     fish_cols = np.count_nonzero(aria_fish_mask(img[:c]), axis=0) >= 1
     runs = _runs(fish_cols)
@@ -605,6 +622,14 @@ def analyze_aria(img: np.ndarray) -> ReelState | None:
             a, b = max(0, int(s) - pad), min(w - 1, int(e) + pad)
             inside = (a > 0 and bar_cols[a - 1]) and (b < w - 1 and bar_cols[b + 1])
             bar_cols[a:b + 1] = bool(inside)
+    # A shooting star's gold glow, or a note passing, can hide a piece of the outline: bar on
+    # both sides of a short gap (or of a longer gold one) is one bar.
+    gold = aria_gold_mask(above).any(axis=0)
+    lit = _runs(bar_cols)
+    for (_, a), (b, _) in zip(lit, lit[1:]):
+        gap = b - a - 1
+        if gap <= ARIA_GAP * w or (gap <= ARIA_GOLD_GAP * w and gold[a + 1:b].mean() > 0.5):
+            bar_cols[a + 1:b] = True
     bar_left, bar_right = _find_bar(bar_cols, w, None)
     if bar_left is None:
         return None

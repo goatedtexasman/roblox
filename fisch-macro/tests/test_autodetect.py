@@ -460,6 +460,15 @@ class TestPinionsAria(unittest.TestCase):
         self.assertAlmostEqual(st.bar_right, 414, delta=10)
         self.assertGreater(st.fish_x, st.bar_right)
 
+    def test_dull_bar_with_the_fish_outside(self):
+        # The bar turns grey and mauve, hardly brighter than the scenery: only its outline tells.
+        # 685x28 strip of a 2026-12-27 recording.
+        st = vision.analyze_aria(_load_rgb("aria_dull.png"))
+        self.assertIsNotNone(st)
+        self.assertAlmostEqual(st.fish_x, 597, delta=3)
+        self.assertAlmostEqual(st.bar_left, 18, delta=4)
+        self.assertAlmostEqual(st.bar_right, 231, delta=4)
+
     def test_glowing_bar(self):
         st = vision.analyze_aria(self.strip("glow"))
         self.assertIsNotNone(st)
