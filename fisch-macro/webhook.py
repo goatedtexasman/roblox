@@ -40,9 +40,9 @@ def clean_url(text: str) -> str | None:
 
 
 def message(stats: dict, status: str, running: bool) -> dict:
-    return {"username": "Fisch Macro",
+    return {"username": "T.W.E.R.K.A",
             "allowed_mentions": {"parse": []},
-            "embeds": [{"title": "Fisch Macro", "description": status,
+            "embeds": [{"title": "T.W.E.R.K.A", "description": status,
                         "color": 0x34A853 if running else 0x9AA0A6,
                         "fields": [{"name": label, "value": str(stats.get(key, 0)), "inline": True}
                                    for key, label in FIELDS],

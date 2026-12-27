@@ -130,6 +130,11 @@ class GuiTestBase(unittest.TestCase):
 
 
 class TestInitialState(GuiTestBase):
+    def test_name_and_picture(self):
+        self.assertEqual(self.root.title(), "T.W.E.R.K.A")
+        self.assertTrue(gui.BACKGROUND.is_file())
+        self.assertIsNotNone(self.app.background)
+
     def test_stopped_and_start_button(self):
         for _ in range(5):
             self.root.update()

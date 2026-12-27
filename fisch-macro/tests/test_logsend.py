@@ -113,7 +113,7 @@ class SendTest(unittest.TestCase):
                          {"parse": []})
         self.assertTrue(parts["files[0]"].get_filename().endswith(".txt"))
         text = parts["files[0]"].get_payload(decode=True).decode("utf-8")
-        self.assertIn("Fisch Macro " + VERSION, text)
+        self.assertIn("T.W.E.R.K.A " + VERSION, text)
         self.assertIn('"cast_hold_s": 1.25', text)
         self.assertIn("[10:00:00] café [webhook hidden]\nC:\\Users\\[user]\\x", text)
         self.assertNotIn(TOKEN, text)
