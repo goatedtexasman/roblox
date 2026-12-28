@@ -27,6 +27,7 @@ except ImportError:             # needs OpenCV; every other rod works without it
     blackfairy = None
 
 from vision import (ARIA_CAP_FRAC, _hal_rows, aria_bar_mask, aria_track_mask, color_mask,
+                    fish_colour_mask,
                     halibut_gold_mask, halibut_mask)
 
 MARKER_COLOR = (97, 59, 51)       # the brown end markers of the reel track
@@ -294,7 +295,7 @@ def _reel_between(img: np.ndarray, tl: int, tr: int, my0: int, my1: int, boxes,
         # saved the bar's grey arrow icons (which also show in the strip) and then followed them.
         fish = list(DEFAULT_FISH)
         notes.append("usual fish line seen; saved fish colour replaced")
-    fish_found = bool(color_mask(strip, fish, fish_tol).any())
+    fish_found = bool(fish_colour_mask(strip, fish, fish_tol).any())
     if not fish_found:
         guess = _guess_fish_color(strip, bar)
         if guess is not None:
@@ -313,7 +314,7 @@ def _has_line(strip: np.ndarray, rgb, tol: int, edge: int) -> bool:
     """A fish line of colour rgb: a run of columns, clear of the end zones, each of that colour in
     at least 70% of the strip's rows."""
     h, w = strip.shape[:2]
-    cols = color_mask(strip, rgb, tol).sum(axis=0) >= max(1, int(np.ceil(0.7 * h)))
+    cols = fish_colour_mask(strip, rgb, tol).sum(axis=0) >= max(1, int(np.ceil(0.7 * h)))
     cols[:edge] = False
     cols[w - edge:] = False
     return bool(cols.any())

@@ -541,6 +541,30 @@ def test_one_percent_bar_without_fish():
     assert st is not None and st.bar_left == 100 and st.bar_right == 106, st
 
 
+# ---------------------------------------------------------------- the track over bright snow
+
+def snow_strip(fish: int, bar=(100, 491), w: int = 1060) -> np.ndarray:
+    """Colours measured on a tester's video (2026-12-28): the see-through track is lighter over
+    snow, most of all near its ends, where it is within 18 of the fish line on every channel."""
+    img = np.full((10, w, 3), (44, 54, 57), np.uint8)
+    img[:, :60] = img[:, -60:] = (62, 72, 75)
+    img[:, :12] = img[:, -12:] = (185, 213, 220)      # the world, through the end gaps
+    img[:, bar[0]:bar[1] + 1] = (241, 241, 241)
+    img[:, fish - 4:fish + 5] = (66, 74, 92)
+    return img
+
+
+def test_track_over_snow_is_not_the_fish():
+    for fish in (80, 300, 1000):
+        st = analyze_reel(snow_strip(fish), Config(), ui_present=True)
+        assert abs(st.fish_x - fish) <= 1
+
+
+def test_bright_end_gap_is_not_part_of_the_bar():
+    st = analyze_reel(snow_strip(60), Config(), ui_present=True)
+    assert (st.bar_left, st.bar_right) == (100, 491)
+
+
 def full_bar_strip(fish_at: int | None = 330) -> np.ndarray:
     img = blank(RW, RH, WHITE)
     if fish_at is not None:

@@ -99,6 +99,35 @@ def color_mask(img: np.ndarray, rgb: Sequence[int], tol: int) -> np.ndarray:
     return _mask_i16(_as_i16(img), rgb, tol)
 
 
+# The fish line is nearly one exact colour: (65-71, 73-74, 86-93) on recordings. The see-through
+# track over bright snow is (57-66, 67-76, 72-80), within a saved fish_tol of 18 of the line's
+# (67,75,91), and its long patches at the track's ends were taken for the fish, so the bar was
+# steered into a wall and the fish got away (tester's video, 2026-12-28). So a pixel within
+# fish_tol must also keep most of the line's blue tint, which the track mostly lacks, and where
+# some pixels are very close to the fish colour, only the columns around those count. (The line can
+# be shaded, so closeness alone won't do: (73,69,85) after a screen freeze.)
+FISH_CLOSE_TOL = 9
+FISH_TINT_LOSS = 4          # blue minus green may be this much under the fish colour's
+FISH_NEAR_PX = 3            # ... how far "around" is
+
+
+def fish_colour_mask(img: np.ndarray, rgb: Sequence[int], tol: int,
+                     img16: np.ndarray | None = None) -> np.ndarray:
+    """bool (h, w): pixels of the fish line's colour (see FISH_CLOSE_TOL)."""
+    img16 = _as_i16(img) if img16 is None else img16
+    tint = img16[:, :, 2] - img16[:, :, 1]
+    mask = _mask_i16(img16, rgb, tol) & (tint >= int(rgb[2]) - int(rgb[1]) - FISH_TINT_LOSS)
+    close = mask & _mask_i16(img16, rgb, min(int(tol), FISH_CLOSE_TOL))
+    cols = np.count_nonzero(close, axis=0) >= min(3, img.shape[0])
+    if not cols.any():
+        return mask
+    near = cols.copy()
+    for d in range(1, FISH_NEAR_PX + 1):
+        near[d:] |= cols[:-d]
+        near[:-d] |= cols[d:]
+    return mask & near
+
+
 # --------------------------------------------------------------------------- runs
 
 def _runs(cols: np.ndarray) -> np.ndarray:
@@ -272,7 +301,7 @@ def analyze_reel(img: np.ndarray, cfg: Config,
         return None
     min_px = max(1, min(int(cfg.min_pixels), h))
     img16 = _as_i16(img)
-    fish_mask = _mask_i16(img16, cfg.fish_color, cfg.fish_tol)
+    fish_mask = fish_colour_mask(img, cfg.fish_color, cfg.fish_tol, img16)
     fish_count = np.count_nonzero(fish_mask, axis=0)
     fish_cols = fish_count >= min_px
     tall_cols = fish_count >= max(min_px, int(np.ceil(SLIVER_MIN_HEIGHT * h)))
@@ -281,6 +310,14 @@ def analyze_reel(img: np.ndarray, cfg: Config,
     bar_count = np.count_nonzero(bar_mask(img, cfg, img16, extra=ui_present is not False)
                                  & ~fish_mask, axis=0)
     bar_cols = bar_count >= min_px
+    if ui_present is not None:
+        # Bright ground in the end zones' gaps (see FISH_END_ZONE_FRAC) is not bar: bridged to a
+        # bar near the wall, it moved the bar's read edge out to the wall. A real bar against the
+        # wall reaches past the zone and is kept.
+        edge = max(2, int(round(FISH_END_ZONE_FRAC * w)))
+        for s, e in _runs(bar_cols):
+            if e < edge or s >= w - edge:
+                bar_cols[s:e + 1] = False
 
     # ui_present is given only for an auto-detected (marker to marker) strip.
     fish_x, fish_run = _find_fish(fish_cols, w, end_zones=ui_present is not None,
@@ -334,7 +371,7 @@ def reel_in_view(img: np.ndarray, st: ReelState | None, cfg: Config) -> bool:
     if st is None or st.fish_x is None or st.bar_left is None:
         return False
     x = int(st.fish_x)
-    near = color_mask(img[:, max(0, x - 1):x + 2], cfg.fish_color, cfg.fish_tol)
+    near = fish_colour_mask(img[:, max(0, x - 1):x + 2], cfg.fish_color, cfg.fish_tol)
     return bool(near.mean(axis=0).max() >= SLIVER_MIN_HEIGHT)
 
 
