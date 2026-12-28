@@ -38,6 +38,7 @@ class Config:
     shake_region: list[int] | None = None   # optional: only look for buttons in this area
     # For instant-catching rods: don't look for SHAKE at all, watch for the reel right after casting.
     skip_shake: bool = False
+    instant_timeout_s: float = 8.0 # ... and recast after this long with no reel (it comes in ~3 s)
     # (shake_color / shake_tol / shake_min_pixels are only used by the old calibrate.py flow)
     shake_color: list[int] = field(default_factory=lambda: [255, 255, 255])
     shake_tol: int = 18

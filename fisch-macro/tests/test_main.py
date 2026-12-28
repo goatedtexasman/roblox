@@ -130,6 +130,18 @@ class TestMacroCycle(unittest.TestCase):
             self.assertEqual(m.stats["reels"], 1)
             self.assertEqual([e for e in game.events if e.startswith(("key:", "click"))], [])
 
+    def test_skip_shake_waits_less_for_the_reel(self):
+        m, _ = self.make(skip_shake=False)
+        self.assertEqual(m.reel_wait_s(), 3.0)               # make()'s shake_timeout_s
+        m.cfg.skip_shake = True
+        self.assertEqual(m.reel_wait_s(), 8.0)
+        m, game = self.make(skip_shake=True, instant_timeout_s=0.2)
+        game.reel_after_s = 1e9                              # a dud cast
+        start = time.perf_counter()
+        m.cycle()
+        self.assertLess(time.perf_counter() - start, 2.5)    # not the 3 s shake timeout
+        self.assertEqual(m.stats["no_bite"], 1)
+
     def test_auto_detect_cycle(self):
         """No region given: the macro must find the bar on the full window by itself."""
         from test_autodetect import make_frame
