@@ -23,6 +23,7 @@ SCREEN_AFTER_FRAMES = 120   # take the window picture once this many frames read
 REEL_SHOT_EVERY_S = 0.2
 MAX_ROWS = 60               # 12 s of rows; a longer reel keeps its first MAX_ROWS
 KEEP_REELS = 20
+KEEP_STALLS = 10
 GAP_PX = 3                  # white line between rows
 
 
@@ -84,6 +85,21 @@ class ReelRecorder:
         except Exception:  # noqa: BLE001 - disk full, no OpenCV, odd frame...
             pass
         return written
+
+
+def save_stall(folder: Path, screen: np.ndarray, stamp: str | None = None) -> Path | None:
+    """Keep a full-size picture of the window from when the macro paused after casts that caught
+    nothing; only the newest KEEP_STALLS are kept. None if it couldn't be written."""
+    try:
+        import cv2
+        folder.mkdir(parents=True, exist_ok=True)
+        p = folder / ((stamp or time.strftime("%Y%m%d-%H%M%S")) + ".png")
+        _write(cv2, p, screen, ".png", [])
+        for old in sorted(folder.glob("*.png"))[:-KEEP_STALLS]:
+            old.unlink()
+        return p
+    except Exception:  # noqa: BLE001 - disk full, no OpenCV, odd frame...
+        return None
 
 
 def _write(cv2, path: Path, rgb: np.ndarray, ext: str, params: list) -> None:

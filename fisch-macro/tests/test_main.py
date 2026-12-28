@@ -8,6 +8,7 @@ import os
 import sys
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -276,6 +277,40 @@ class TestMacroCycle(unittest.TestCase):
 # ----------------------------------------------------------------- control / GUI-facing API
 WINPUT_PATCHED = ("mouse_down", "mouse_up", "click", "move_to", "press_key", "focus",
                   "find_roblox_window", "is_foreground", "client_rect", "HotkeyWatcher")
+
+
+class TestRodAndEmptyCasts(unittest.TestCase):
+    """The hotbar check and the pause after casts that catch nothing."""
+    setUp, tearDown, make = TestMacroCycle.setUp, TestMacroCycle.tearDown, TestMacroCycle.make
+
+    def run_equip(self, looks):
+        m, game = self.make()
+        seen = iter(looks)
+        with mock.patch.object(main.rod, "equipped", lambda img: next(seen)), \
+                mock.patch.object(main, "EQUIP_WAIT_S", 0.0):
+            m.equip_rod()
+        return [e for e in game.events if e.startswith("key:")]
+
+    def test_held_rod_is_left_alone(self):
+        self.assertEqual(self.run_equip([True]), [])
+        self.assertEqual(self.run_equip([None]), [])
+
+    def test_put_away_rod_is_equipped(self):
+        self.assertEqual(self.run_equip([False, True]), ["key:1"])
+
+    def test_unconfirmed_press_is_undone(self):
+        self.assertEqual(self.run_equip([False, False]), ["key:1", "key:1"])
+
+    def test_pauses_after_too_many_empty_casts(self):
+        m, game = self.make(max_empty_casts=3, shake_timeout_s=0.05)
+        game.reel_after_s = 999
+        with mock.patch.object(main.reelshots, "save_stall", return_value=None) as save:
+            for _ in range(2):
+                m.cycle()
+            self.assertTrue(m.running.is_set())
+            m.cycle()
+        self.assertFalse(m.running.is_set())
+        save.assert_called_once()
 
 
 class FakeWatcher:
