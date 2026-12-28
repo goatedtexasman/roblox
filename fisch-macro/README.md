@@ -26,6 +26,9 @@ Everything is found on screen automatically:
 - **Shake buttons:** the macro looks for the round "SHAKE" button (dark circle, thin white ring,
   white text) anywhere in the window and clicks it, then the next one, and so on. Faded rings
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
+- **Instant-catch rods:** if your rod starts reeling straight after the cast, tick
+  **Instant-catch rod: don't look for shake**. The macro then clicks no shake buttons and
+  watches for the reel as soon as it has cast.
 - **Reel bar:** when the reel starts, it finds the two small markers at the ends of the track and
   waits for the bar to stop sliding in. Then it watches a thin strip across the bar. The bar
   counts as "any bright shape on the dark track", so rods that recolor or shrink the bar work
@@ -60,7 +63,7 @@ The window shows:
   restarts the game's catch streak), every other reel as a catch. For each one that got away,
   pictures of what the macro saw go in the `bad_reels` folder next to `macro.log` (the newest
   20 are kept): send those if something keeps going wrong.
-- **Settings**: shake mode, reel bar ("White only" or "Any colour", see [Rods](#rods)), cast
+- **Settings**: shake mode, instant-catch rod, reel bar ("White only" or "Any colour", see [Rods](#rods)), cast
   hold, pause after catch, detailed log, keep window on top.
   Changes are saved to `config.json`.
 - **Discord webhook** (optional): posts the stats above to a Discord channel. In Discord, open the
@@ -178,6 +181,7 @@ using its last known position.
 |---|---|
 | `cast_hold_s` | how long to hold the mouse when casting |
 | `shake_mode` | `"click"` (default) or `"navigation"` |
+| `skip_shake` | `true` for instant-catch rods: don't look for shake, only for the reel (default `false`) |
 | `bar_mode` | how the bar is found: `"bright"` (default, any colour), `"white"` (regular white bar only) or `"color"` (`bar_color` from `calibrate.py`) |
 | `bar_min_bright` | bright mode: a pixel at least this bright on any channel is part of the bar (default 170) |
 | `white_min` | white mode: every channel must be at least this (default 200) |

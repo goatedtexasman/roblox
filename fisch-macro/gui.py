@@ -160,6 +160,10 @@ class App:
                     (third, ttk.Radiobutton(c, text="Keyboard (UI navigation)",
                                             value="navigation", variable=self.shake_var,
                                             command=self._save))])
+        self.skip_shake_var = tk.BooleanVar(root, value=cfg.skip_shake)
+        y = row(y, [(second, ttk.Checkbutton(c, text="Instant-catch rod: don't look for shake",
+                                             variable=self.skip_shake_var,
+                                             command=self._save))])
         # Bar: "white" only counts the regular white bar (regular rods); "bright" counts a bar of
         # any colour (rods like Luminescent Oath that recolour it). "color" (set by calibrate.py)
         # shows neither option selected until one is picked.
@@ -293,6 +297,7 @@ class App:
     def _save(self) -> None:
         cfg = self.cfg
         cfg.shake_mode = self.shake_var.get()
+        cfg.skip_shake = bool(self.skip_shake_var.get())
         if self.bar_var.get() in ("white", "bright"):
             cfg.bar_mode = self.bar_var.get()
         cfg.debug = bool(self.debug_var.get())

@@ -460,7 +460,7 @@ class Macro:
     def already_shaking(self) -> bool:
         """True if SHAKE buttons are already up, e.g. because a mouse hold at the end of the last
         reel cast the line. Casting again would hold the mouse over the shake phase and waste it."""
-        if self.cfg.shake_mode != "click" or not (self.client[2] and self.client[3]):
+        if self.cfg.skip_shake or self.cfg.shake_mode != "click" or not (self.client[2] and self.client[3]):
             return False
         if not shake.find_shake_buttons(self.grabber.grab(self.client)):
             return False
@@ -478,12 +478,14 @@ class Macro:
             self.sleep(self.cfg.cast_hold_s)
         finally:
             self.hold(False)
-        self.sleep(self.cfg.after_cast_delay_s)
+        if not self.cfg.skip_shake:    # an instant rod's reel is up at once: watch right away
+            self.sleep(self.cfg.after_cast_delay_s)
 
     def shake(self) -> bool:
-        """Clear shake prompts until the reel minigame appears. True if it did."""
+        """Clear shake prompts until the reel minigame appears. True if it did.
+        With cfg.skip_shake, only wait for the reel: nothing is clicked or pressed."""
         cfg = self.cfg
-        nav = cfg.shake_mode == "navigation"
+        nav = cfg.shake_mode == "navigation" and not cfg.skip_shake
         self.finder.reset()
         clicked: list[tuple[int, int, int, float]] = []   # recent clicks: x, y, r, time
         self._shake_seen = []
@@ -503,7 +505,7 @@ class Macro:
                     return True
                 if nav:
                     winput.press_key("enter")
-                else:
+                elif not cfg.skip_shake:
                     self.click_shake(frame, clicked)
                 self.sleep(cfg.shake_interval_s)
             return False

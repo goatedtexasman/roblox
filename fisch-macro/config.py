@@ -36,6 +36,8 @@ class Config:
     shake_click_cooldown_s: float = 0.5   # don't click the same spot twice within this time
     shake_timeout_s: float = 25.0   # give up and recast if no reel shows up
     shake_region: list[int] | None = None   # optional: only look for buttons in this area
+    # For instant-catching rods: don't look for SHAKE at all, watch for the reel right after casting.
+    skip_shake: bool = False
     # (shake_color / shake_tol / shake_min_pixels are only used by the old calibrate.py flow)
     shake_color: list[int] = field(default_factory=lambda: [255, 255, 255])
     shake_tol: int = 18
