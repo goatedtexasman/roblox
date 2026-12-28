@@ -53,7 +53,7 @@ For a Desktop shortcut, right-click `make_shortcut.ps1` → **Run with PowerShel
 a "T.W.E.R.K.A" shortcut to your Desktop.
 
 The window has a picture background. Each second it is open there is a 1 in 1,000 chance of a rare
-second picture, which stays until you close the app.
+second picture and the name GRAPE GOD, which stay until you close the app.
 
 The window shows:
 - **Status**: stopped, waiting for Roblox, casting, shaking, reeling.

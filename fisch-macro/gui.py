@@ -34,6 +34,7 @@ BACKGROUND = Path(__file__).resolve().parent / "assets" / "background.png"
 # Every second the window is open, a 1 in RARE_ODDS chance swaps in this picture until it closes.
 RARE_BACKGROUND = BACKGROUND.with_name("background_rare.png")
 RARE_ODDS = 1000
+RARE_NAME = "GRAPE GOD"         # what the window is called while the rare picture shows
 INK, FAINT, BACK = "#ffffff", "#c3cbe0", "#10142a"    # text and fill that read on the picture
 
 STATES = {
@@ -64,6 +65,7 @@ class App:
         self.log_sender = logsend.LogSender(main.log)
         self._swap_scheduled = False          # FischMacro.exe: new .exe swapped in on exit
         self.rare = False                     # the rare picture is showing
+        self.name = NAME
         self._next_roll = time.monotonic() + 1.0
 
         root.title(NAME)
@@ -118,6 +120,7 @@ class App:
 
         y = px(10)
         title = text(width // 2, y, NAME, 20, True, anchor="n")
+        self._title = title
         y = c.bbox(title)[3] + px(8)
 
         self.dot = c
@@ -268,6 +271,9 @@ class App:
         if picture:
             self.rare, self.background = True, picture
             self.canvas.itemconfigure(self._picture, image=picture)
+            self.name = RARE_NAME
+            self.root.title(RARE_NAME)
+            self.canvas.itemconfigure(self._title, text=RARE_NAME)
             self._match_colours()
 
     def _match_colours(self) -> None:
@@ -370,7 +376,7 @@ class App:
             return
         if self.macro.running.is_set():
             main.log("The update is used the next time the app opens.")
-        elif messagebox.askyesno(NAME, "Updated to a newer version.\n\n"
+        elif messagebox.askyesno(self.name, "Updated to a newer version.\n\n"
                                  "Restart the app now to use it?", parent=self.root):
             self.restart()
         else:
