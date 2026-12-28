@@ -147,6 +147,8 @@ class TestInitialState(GuiTestBase):
             self.app._roll_rare(self.app._next_roll + 5)       # stays: no more rolls
             roll.assert_called_once_with(gui.RARE_ODDS)
         self.assertTrue(self.app.rare)
+        self.assertEqual(self.root.title(), "GRAPE GOD")
+        self.assertEqual(self.app.canvas.itemcget(self.app._title, "text"), "GRAPE GOD")
         self.assertEqual(self.app.canvas.itemcget(self.app._picture, "image"),
                          str(self.app.background))
         self.assertIsNot(self.app.background, usual)
