@@ -299,6 +299,14 @@ class TestSettings(GuiTestBase):
         self.assertEqual(self.cfg.shake_mode, "click")
         self.assertGreaterEqual(self.saves, 2)
 
+    def test_skip_shake_checkbox(self):
+        box = widget_with_text(self.root, ttk.Checkbutton, "Instant-catch rod")
+        self.assertIs(self.cfg.skip_shake, False)
+        box.invoke()
+        self.assertIs(self.cfg.skip_shake, True)
+        box.invoke()
+        self.assertIs(self.cfg.skip_shake, False)
+
     def test_debug_checkbox(self):
         box = widget_with_text(self.root, ttk.Checkbutton, "Detailed log")
         box.invoke()

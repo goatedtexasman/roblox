@@ -109,6 +109,16 @@ class TestMacroCycle(unittest.TestCase):
         self.assertEqual(keys.count("key:\\"), 2)  # and off again
         print("cycle took %.1fs, events=%d" % (time.perf_counter() - start, len(game.events)))
 
+    def test_skip_shake_only_watches_for_the_reel(self):
+        """Instant-catch rod: no shake clicks or keys, and no wait after the cast."""
+        for mode in ("click", "navigation"):
+            m, game = self.make(skip_shake=True, shake_mode=mode, after_cast_delay_s=30.0)
+            m.click_shake = lambda *a: self.fail("looked for shake buttons")
+            m.cycle()
+            self.assertTrue(game.done, "fake fish was not caught")
+            self.assertEqual(m.stats["reels"], 1)
+            self.assertEqual([e for e in game.events if e.startswith(("key:", "click"))], [])
+
     def test_auto_detect_cycle(self):
         """No region given: the macro must find the bar on the full window by itself."""
         from test_autodetect import make_frame
