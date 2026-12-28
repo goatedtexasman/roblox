@@ -100,7 +100,7 @@ class Macro:
         self.recorder = reelshots.ReelRecorder()     # pictures of a reel that goes wrong
         self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0, "bad_reels": 0,
                       "souls": 0}
-        self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
+        self.state = "stopped"     # stopped / waiting / casting / shaking / biting / reeling / cooldown
         self.focus_on_start = False
         # Pinion's Aria's falling notes; looked for only while reeling.
         self.notes = aria.NoteTracker() if aria else None
@@ -402,7 +402,11 @@ class Macro:
         self.state = "casting"
         if not self.already_shaking():
             self.cast()
-        self.state = "shaking"
+        if self.cfg.skip_shake:
+            self.state = "biting"
+            log("instant-catch rod: not looking for shake, waiting for the reel")
+        else:
+            self.state = "shaking"
         if self.shake():
             self.state = "reeling"
             self.reel()
