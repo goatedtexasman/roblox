@@ -43,6 +43,7 @@ STATES = {
     "waiting": ("Waiting for Roblox", "#f4b400"),
     "casting": ("Casting", "#34a853"),
     "shaking": ("Shaking", "#34a853"),
+    "biting": ("Waiting for the reel", "#34a853"),
     "reeling": ("Reeling", "#1a73e8"),
     "cooldown": ("Caught! Getting ready", "#34a853"),
 }

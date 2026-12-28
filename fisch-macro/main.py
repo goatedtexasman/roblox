@@ -20,6 +20,7 @@ import numpy as np
 import autodetect
 import paths
 import reelshots
+import rod
 import shake
 import vision
 import winput
@@ -79,6 +80,8 @@ def log(msg: str) -> None:
 SAME_REEL_S = 0.7
 # Looks in a row that must show a reel at the last one's place.
 REEL_BACK_LOOKS = 3
+# Wait after pressing the rod's key for the rod and its outline in the hotbar to appear.
+EQUIP_WAIT_S = 0.8
 
 
 class Macro:
@@ -100,8 +103,10 @@ class Macro:
         self.recorder = reelshots.ReelRecorder()     # pictures of a reel that goes wrong
         self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0, "bad_reels": 0,
                       "souls": 0}
-        self.state = "stopped"     # stopped / waiting / casting / shaking / reeling / cooldown
+        self.state = "stopped"     # stopped / waiting / casting / shaking / biting / reeling / cooldown
         self.focus_on_start = False
+        self.empty_casts = 0         # casts in a row that no reel came from
+        self._check_rod = True       # look at the hotbar before the next cast
         # Pinion's Aria's falling notes; looked for only while reeling.
         self.notes = aria.NoteTracker() if aria else None
         self._notes_on = False
@@ -131,6 +136,8 @@ class Macro:
             hwnd = winput.find_roblox_window()
             if hwnd:
                 winput.focus(hwnd)
+        self.empty_casts = 0
+        self._check_rod = True
         self.running.set()
         log("RUNNING (press %s to pause, %s to stop)"
             % (self.cfg.toggle_key.upper(), self.cfg.quit_key.upper()))
@@ -397,13 +404,60 @@ class Macro:
                 pass
         return True
 
+    # ----- the rod and casts that catch nothing -------------------------------------
+    def equip_rod(self) -> None:
+        """Press the rod's hotbar key if nothing in the hotbar is held.
+
+        The key also puts a held rod away, so if no outline shows up after it, it is pressed
+        again: a misread picture then leaves things as they were."""
+        if (not self.cfg.rod_key or self.client[3] < rod.MIN_HEIGHT
+                or rod.equipped(self.grabber.grab(self.client)) is not False):
+            return
+        log("the rod doesn't look equipped, pressing %s" % self.cfg.rod_key)
+        for again in (False, True):
+            self.check()
+            winput.press_key(self.cfg.rod_key)
+            self.sleep(EQUIP_WAIT_S)
+            if again:
+                log("  still can't see it: pressed %s again to undo that" % self.cfg.rod_key)
+            elif rod.equipped(self.grabber.grab(self.client)):
+                log("  rod equipped")
+                return
+
+    def empty_cast(self) -> None:
+        """Count a cast that no reel came from; after too many in a row, save what is on screen
+        and pause, rather than cast at nothing for hours."""
+        self.empty_casts += 1
+        self._check_rod = True
+        limit = self.cfg.max_empty_casts
+        if not limit or self.empty_casts < limit:
+            return
+        log("%d casts in a row caught nothing, pausing. Look at the game, then press %s."
+            % (self.empty_casts, self.cfg.toggle_key.upper()))
+        try:
+            saved = reelshots.save_stall(paths.DATA_DIR / "stalls",
+                                         self.grabber.grab(self.client))
+        except Exception:  # noqa: BLE001 - a failed picture must not stop the pause
+            saved = None
+        if saved:
+            log("  saved a screenshot: stalls/%s" % saved.name)
+        self.stop()
+
     # ----- one fishing cycle --------------------------------------------------------
     def cycle(self) -> None:
         self.state = "casting"
+        if self._check_rod:
+            self._check_rod = False
+            self.equip_rod()
         if not self.already_shaking():
             self.cast()
-        self.state = "shaking"
+        if self.cfg.skip_shake:
+            self.state = "biting"
+            log("instant-catch rod: not looking for shake, waiting for the reel")
+        else:
+            self.state = "shaking"
         if self.shake():
+            self.empty_casts = 0
             self.state = "reeling"
             self.reel()
             self.state = "cooldown"
@@ -418,11 +472,12 @@ class Macro:
                 self.state = "cooldown"
         else:
             self.stats["no_bite"] += 1
-            log("no reel within %.0fs, recasting" % self.cfg.shake_timeout_s)
+            log("no reel within %.0fs, recasting" % self.reel_wait_s())
             # A cast that never bit: click once to reel the line back in.
             self.sleep(0.3)
             winput.click()
             self.sleep(1.0)
+            self.empty_cast()
 
     def cooldown(self) -> float | None:
         """Wait post_catch_delay_s, watching the reel's place. If a reel is on screen there, return
@@ -481,6 +536,10 @@ class Macro:
         if not self.cfg.skip_shake:    # an instant rod's reel is up at once: watch right away
             self.sleep(self.cfg.after_cast_delay_s)
 
+    def reel_wait_s(self) -> float:
+        """How long after a cast to wait for the reel before casting again."""
+        return self.cfg.instant_timeout_s if self.cfg.skip_shake else self.cfg.shake_timeout_s
+
     def shake(self) -> bool:
         """Clear shake prompts until the reel minigame appears. True if it did.
         With cfg.skip_shake, only wait for the reel: nothing is clicked or pressed."""
@@ -494,7 +553,7 @@ class Macro:
             winput.press_key(cfg.nav_key)
             self.sleep(0.05)
         try:
-            deadline = time.perf_counter() + cfg.shake_timeout_s
+            deadline = time.perf_counter() + self.reel_wait_s()
             while time.perf_counter() < deadline:
                 self.check()
                 frame = self.grabber.grab(self.client) if not nav else None
