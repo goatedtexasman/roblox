@@ -63,6 +63,9 @@ The window shows:
   restarts the game's catch streak), every other reel as a catch. For each one that got away,
   pictures of what the macro saw go in the `bad_reels` folder next to `macro.log` (the newest
   20 are kept): send those if something keeps going wrong.
+- **Casts that catch nothing**: if the hotbar shows nothing equipped, the macro presses **1** (the
+  rod's slot) and checks that it worked. After 10 casts in a row with no reel it pauses and saves
+  a screenshot in the `stalls` folder next to `macro.log`.
 - **Settings**: shake mode, instant-catch rod, reel bar ("White only" or "Any colour", see [Rods](#rods)), cast
   hold, pause after catch, detailed log, keep window on top.
   Changes are saved to `config.json`.
@@ -183,6 +186,8 @@ using its last known position.
 | `shake_mode` | `"click"` (default) or `"navigation"` |
 | `skip_shake` | `true` for instant-catch rods: don't look for shake, only for the reel (default `false`) |
 | `instant_timeout_s` | with `skip_shake`: cast again if no reel shows within this many seconds (default 8) |
+| `rod_key` | the rod's hotbar key, pressed when the rod isn't equipped (default `"1"`, `""` = never) |
+| `max_empty_casts` | pause after this many casts in a row with no reel (default 10, `0` = never) |
 | `bar_mode` | how the bar is found: `"bright"` (default, any colour), `"white"` (regular white bar only) or `"color"` (`bar_color` from `calibrate.py`) |
 | `bar_min_bright` | bright mode: a pixel at least this bright on any channel is part of the bar (default 170) |
 | `white_min` | white mode: every channel must be at least this (default 200) |
@@ -197,7 +202,7 @@ offline.
 ## Files
 `Fisch Macro.pyw` opens the app · `gui.py` the window · `make_shortcut.ps1` Desktop shortcut ·
 `main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
-`vision.py` tracks fish and bar · `reelshots.py` pictures of reels that went wrong · `webhook.py` stats to Discord · `logsend.py` the Send log button · `reel.py` hold/release controller · `winput.py` Win32
+`vision.py` tracks fish and bar · `reelshots.py` pictures of reels that went wrong · `rod.py` checks the hotbar · `webhook.py` stats to Discord · `logsend.py` the Send log button · `reel.py` hold/release controller · `winput.py` Win32
 input/window · `calibrate.py` manual setup (fallback) · `config.py` settings · `fisch_update.py` auto update ·
 `paths.py` where settings and log go · `version.py` version number · `build_exe.ps1` builds
 `FischMacro.exe` · `assets/fisch.ico` its icon (`assets/make_icon.py` draws it).

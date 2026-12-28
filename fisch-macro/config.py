@@ -27,6 +27,9 @@ class Config:
     cast_hold_s: float = 0.95       # how long to hold left mouse to cast
     after_cast_delay_s: float = 0.6 # wait after releasing before looking for shakes
 
+    rod_key: str = "1"              # the rod's hotbar key, pressed if it isn't held ("" = never)
+    max_empty_casts: int = 10       # pause after this many casts in a row with no reel (0 = never)
+
     # --- shaking ---
     # "click": find the SHAKE buttons on screen (shake.py) and click them (default).
     # "navigation": toggle Roblox UI navigation with nav_key and press Enter repeatedly.
