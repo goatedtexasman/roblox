@@ -28,7 +28,7 @@ Everything is found on screen automatically:
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
 - **Instant-catch rods:** if your rod starts reeling straight after the cast, tick
   **Instant-catch rod: don't look for shake**. The macro then clicks no shake buttons and
-  watches for the reel as soon as it has cast.
+  watches for the reel as soon as it has cast. If none shows within 8 seconds, it casts again.
 - **Reel bar:** when the reel starts, it finds the two small markers at the ends of the track and
   waits for the bar to stop sliding in. Then it watches a thin strip across the bar. The bar
   counts as "any bright shape on the dark track", so rods that recolor or shrink the bar work
@@ -182,6 +182,7 @@ using its last known position.
 | `cast_hold_s` | how long to hold the mouse when casting |
 | `shake_mode` | `"click"` (default) or `"navigation"` |
 | `skip_shake` | `true` for instant-catch rods: don't look for shake, only for the reel (default `false`) |
+| `instant_timeout_s` | with `skip_shake`: cast again if no reel shows within this many seconds (default 8) |
 | `bar_mode` | how the bar is found: `"bright"` (default, any colour), `"white"` (regular white bar only) or `"color"` (`bar_color` from `calibrate.py`) |
 | `bar_min_bright` | bright mode: a pixel at least this bright on any channel is part of the bar (default 170) |
 | `white_min` | white mode: every channel must be at least this (default 200) |

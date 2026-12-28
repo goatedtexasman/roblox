@@ -422,7 +422,7 @@ class Macro:
                 self.state = "cooldown"
         else:
             self.stats["no_bite"] += 1
-            log("no reel within %.0fs, recasting" % self.cfg.shake_timeout_s)
+            log("no reel within %.0fs, recasting" % self.reel_wait_s())
             # A cast that never bit: click once to reel the line back in.
             self.sleep(0.3)
             winput.click()
@@ -485,6 +485,10 @@ class Macro:
         if not self.cfg.skip_shake:    # an instant rod's reel is up at once: watch right away
             self.sleep(self.cfg.after_cast_delay_s)
 
+    def reel_wait_s(self) -> float:
+        """How long after a cast to wait for the reel before casting again."""
+        return self.cfg.instant_timeout_s if self.cfg.skip_shake else self.cfg.shake_timeout_s
+
     def shake(self) -> bool:
         """Clear shake prompts until the reel minigame appears. True if it did.
         With cfg.skip_shake, only wait for the reel: nothing is clicked or pressed."""
@@ -498,7 +502,7 @@ class Macro:
             winput.press_key(cfg.nav_key)
             self.sleep(0.05)
         try:
-            deadline = time.perf_counter() + cfg.shake_timeout_s
+            deadline = time.perf_counter() + self.reel_wait_s()
             while time.perf_counter() < deadline:
                 self.check()
                 frame = self.grabber.grab(self.client) if not nav else None
