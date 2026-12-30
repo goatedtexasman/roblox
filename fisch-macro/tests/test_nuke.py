@@ -47,6 +47,20 @@ class TestGauge(unittest.TestCase):
         self.assertTrue(nuke.showing(img, gauge))
         self.assertAlmostEqual(nuke.needle(img, gauge), -40, delta=4)
 
+    def test_found_when_the_macro_starts_on_a_reddened_screen(self):
+        for tint in (0.1, 0.3, 0.5):
+            img = screen(-55, tint=tint)
+            gauge = nuke.find(img)
+            self.assertIsNotNone(gauge, tint)
+            self.assertTrue(nuke.showing(img, gauge), tint)
+            self.assertAlmostEqual(nuke.needle(img, gauge), -55, delta=4)
+
+    def test_found_against_red_scenery(self):
+        img = screen(10)
+        grey = (img == 120).all(axis=2)
+        img[grey] = (140, 60, 45)                          # wood behind the gauge
+        self.assertIsNotNone(nuke.find(img))
+
     def test_nothing_else_is_a_gauge(self):
         gauge = nuke.find(screen())
         for colour in (30, 120, 240):

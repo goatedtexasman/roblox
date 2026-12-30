@@ -628,6 +628,7 @@ class Macro:
         balancer = nuke.Balancer()
         held = None
         start = seen = time.perf_counter()
+        told = 0.0
         try:
             while (t := time.perf_counter()) - start < NUKE_TIMEOUT_S:
                 self.check()
@@ -644,7 +645,8 @@ class Macro:
                     held = key
                     if key:
                         winput.key_down(key)
-                if self.cfg.debug:
+                if self.cfg.debug or t - told >= 1.0:     # in the log for "Send log"
+                    told = t
                     log("  nuke needle=%s key=%s" % (_f(angle), key or "-"))
                 time.sleep(NUKE_LOOK_S)
         finally:
