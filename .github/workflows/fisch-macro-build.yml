@@ -1,0 +1,89 @@
+# Builds dist\FischMacro.exe on GitHub's Windows machines, so a release needs nobody's PC.
+# It runs when fisch-macro or this file is pushed to a claude/ branch. A commit whose message has
+# "[release-draft]" also saves the .exe as a DRAFT release, which only the repo's owner can see
+# until it is published. No workflow artifact is uploaded: the .exe holds the log webhook.
+name: Fisch macro build
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["fisch-macro/**", ".github/workflows/fisch-macro-build.yml"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: fisch-macro
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install packages
+        run: python -m pip install pyinstaller -r requirements.txt
+      - name: Run the tests
+        run: python -m unittest discover -s tests
+      # Send log needs the webhook that is never committed. Every released .exe already carries it,
+      # so it is copied from the newest release, hidden from this log and never printed.
+      - name: Take the log webhook from the latest release
+        run: |
+          $tag = gh release view --json tagName -q .tagName
+          gh release download $tag -p FischMacro.exe -D "$env:RUNNER_TEMP\previous"
+          @'
+          import sys
+          from PyInstaller.archive.readers import CArchiveReader
+          url = CArchiveReader(sys.argv[1]).extract("log_webhook.txt").decode("utf-8-sig").strip()
+          print("::add-mask::" + url)
+          open("log_webhook.txt", "w", encoding="utf-8").write(url)
+          '@ | python - "$env:RUNNER_TEMP\previous\FischMacro.exe"
+          if ($LASTEXITCODE -ne 0) { throw "The latest release has no log webhook." }
+      - name: Build
+        run: |
+          # build_exe.ps1 calls "py -3.13"; make sure that is the Python the packages went into.
+          py -3.13 -c "import PyInstaller, mss, cv2, numpy"
+          if ($LASTEXITCODE -ne 0) { py -3.13 -m pip install pyinstaller -r requirements.txt }
+          ./build_exe.ps1
+      - name: Check what is inside the .exe
+        run: |
+          @'
+          import sys, urllib.request
+          from PyInstaller.archive.readers import CArchiveReader
+          new, old = CArchiveReader(sys.argv[1]), CArchiveReader(sys.argv[2])
+          def webhook(exe):
+              return exe.extract("log_webhook.txt").decode("utf-8-sig").strip()
+          assert webhook(new) == webhook(old), "log webhook differs"
+          def modules(exe):
+              name = next(n for n in exe.toc if n.lower().endswith(".pyz"))
+              return set(exe.open_embedded_archive(name).toc)
+          missing = {m for m in modules(old) if m not in modules(new)}
+          own = {"lullaby", "nuke", "main", "gui", "logsend", "version"}
+          assert own <= modules(new), f"not packed: {own - modules(new)}"
+          print("Modules in the last release but not this one:", sorted(missing) or "none")
+          request = urllib.request.Request(webhook(new), headers={"User-Agent": "fisch-macro-build"})
+          with urllib.request.urlopen(request, timeout=20) as reply:   # reads it, posts nothing
+              print("Log webhook answers:", reply.status)
+          '@ | python - dist\FischMacro.exe "$env:RUNNER_TEMP\previous\FischMacro.exe"
+          if ($LASTEXITCODE -ne 0) { throw "The .exe is not right." }
+      - name: Start the .exe and look for its window
+        run: |
+          $run = New-Item -ItemType Directory "$env:RUNNER_TEMP\run"
+          Copy-Item dist\FischMacro.exe $run
+          Start-Process "$run\FischMacro.exe" -WorkingDirectory $run
+          Start-Sleep 30
+          $window = Get-Process FischMacro -ErrorAction SilentlyContinue | Where-Object MainWindowTitle
+          if (Test-Path "$run\macro.log") { Get-Content "$run\macro.log" }
+          if (-not $window) { throw "No window after 30 s." }
+          Write-Host "Window open: $($window.MainWindowTitle)"
+          $window | Stop-Process
+      - name: Save as a draft release
+        if: contains(github.event.head_commit.message, '[release-draft]')
+        run: |
+          $version = python -c "import version; print(version.VERSION)"
+          $tag = "fisch-macro-v$version"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { throw "$tag already exists. A release's file is never replaced." }
+          gh release create $tag dist\FischMacro.exe --draft --target $env:GITHUB_SHA --title "Fisch Macro $version" --notes-file release_notes.md

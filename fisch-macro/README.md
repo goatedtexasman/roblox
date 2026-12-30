@@ -28,7 +28,7 @@ Everything is found on screen automatically:
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
 - **Lullaby stalling:** for Lullaby with enchants that lower Control (such as Doomed or
   Fractured with Tryhard), tick **Lullaby stalling**. The macro hits the metronome, keeps the bar
-  off the fish so the reel goes on, and reels only while the catch bar is low. It can't stop a
+  off the fish so the reel goes on, and reels only from a catch bar of 25% up to 50%. It can't stop a
   catch that happens by itself. No need to tick **Lullaby rod** too.
 - **Lullaby rod:** tick **Lullaby rod: only hit the metronome**. The macro then clicks the
   metronome in time and leaves the bar and the fish alone. Untick it for every other rod.
@@ -157,6 +157,11 @@ committed.
 2. Run `./build_exe.ps1`.
 3. On GitHub: **Releases** → **Draft a new release** → tag `fisch-macro-v<version>` (for example
    `fisch-macro-v1.0.1`) → attach `dist\FischMacro.exe` → **Publish release**.
+
+**Without your PC:** `.github/workflows/fisch-macro-build.yml` tests and builds the .exe on
+GitHub when `fisch-macro/` is pushed to a `claude/` branch, taking the log webhook from the latest
+release. Put the notes in `release_notes.md` and `[release-draft]` in the commit message to get a
+draft release with the .exe attached, then publish it.
 
 ## Updates
 When the app opens it checks GitHub (the `fisch-macro` folder of the `goatedtexasman/roblox`

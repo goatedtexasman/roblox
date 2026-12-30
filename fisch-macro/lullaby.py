@@ -223,50 +223,87 @@ def _runs(mask: np.ndarray, gap: int = 0) -> list[tuple[int, int]]:
     return runs
 
 
+# Stalling: how far ahead the catch bar is predicted when deciding to stop reeling (it goes on
+# filling while the bar slides off the fish), and the level from which not even the metronome is
+# hit until it has drained again (each hit adds a little, and a beat left out is no miss).
+STOP_LEAD_S = 0.3
+SKIP_ABOVE = 0.72
+SKIP_UNTIL = 0.62
+
+
 class Staller:
     """Where the mouse should be to stall: keep the fish on the line without catching it.
 
-    The bar stays off the fish (resting at the end of the track farther from it) until the catch
-    bar is below low, then goes over the fish until the catch bar is above high."""
+    The bar stays off the fish, resting at an end of the track, until the catch bar is at start or
+    lower, then goes over the fish until the catch bar is at stop."""
 
-    def __init__(self, low: float = 0.25, high: float = 0.55) -> None:
-        self.low, self.high = low, high
+    def __init__(self, start: float = 0.25, stop: float = 0.50) -> None:
+        self.start, self.stop = start, stop
         self.catching = False
-        self._progress: deque = deque(maxlen=5)      # an effect can spoil a reading or two
+        self.skip = False             # the catch bar is so full that beats are best left out
+        self.progress: float | None = None
+        self.width: float | None = None      # the bar's usual width
+        self.fish: float | None = None
+        self.stuck = False            # the bar covers the fish at whichever end it rests
+        self._readings: deque = deque(maxlen=5)      # an effect can spoil a reading or two
+        self._history: deque = deque()               # (time, progress) of the last 0.5 s
         self._side_right = False
         self._last: tuple[float, float] | None = None    # bar centre, time
         self._widths: deque = deque(maxlen=90)
 
+    def _progress_now(self, reading: float | None, t: float) -> float:
+        """Take in a reading; return how fast the catch bar is filling (never below 0)."""
+        if reading is not None:
+            self._readings.append(reading)
+        if not self._readings:
+            return 0.0
+        self.progress = float(np.median(self._readings))
+        self._history.append((t, self.progress))
+        while t - self._history[0][0] > 0.5:
+            self._history.popleft()
+        then, before = self._history[0]
+        return max(0.0, (self.progress - before) / (t - then)) if t - then > 0.15 else 0.0
+
     def update(self, reel: "Reel", t: float) -> bool:
         """True if the mouse should be down (bar going right), False if up (going left)."""
-        if reel.progress is not None:
-            self._progress.append(reel.progress)
-        if self._progress:
-            progress = float(np.median(self._progress))
-            if progress < self.low:
+        rate = self._progress_now(reel.progress, t)
+        if self.progress is not None:
+            if self.progress <= self.start:
                 self.catching = True
-            elif progress > self.high:
+            elif self.progress + rate * STOP_LEAD_S >= self.stop:
                 self.catching = False
-        if reel.fish_x is None or reel.bar_left is None:
-            self._last = None
-            return False
-        # A flash of light beside the bar can read as more bar: keep to its usual width.
-        self._widths.append(reel.bar_right - reel.bar_left)
-        width = min(self._widths[-1], 1.1 * float(np.median(self._widths)))
-        right = reel.bar_left + width
-        centre = reel.bar_left + width / 2
+            if self.progress >= SKIP_ABOVE:
+                self.skip = True
+            elif self.progress <= SKIP_UNTIL:
+                self.skip = False
+        if reel.fish_x is not None:
+            self.fish = reel.fish_x
         speed = 0.0
-        if self._last is not None and 0 < t - self._last[1] < 0.2:
-            speed = (centre - self._last[0]) / (t - self._last[1])
-        self._last = centre, t
+        if reel.bar_left is not None:
+            # A flash of light beside the bar can read as more bar: keep to its usual width.
+            self._widths.append(reel.bar_right - reel.bar_left)
+            self.width = float(np.median(self._widths))
+            width = min(self._widths[-1], 1.1 * self.width)
+            centre = reel.bar_left + width / 2
+            if self._last is not None and 0 < t - self._last[1] < 0.2:
+                speed = (centre - self._last[0]) / (t - self._last[1])
+            self._last = centre, t
         if self.catching:
+            if reel.fish_x is None or reel.bar_left is None:
+                return False
             # Only just over the fish, so that the bar is soon off it again. Where the bar will
             # be shortly is what counts.
-            return reel.fish_x > right + 0.2 * speed - 0.1 * width
-        if reel.fish_x < 0.45:
-            self._side_right = True
-        elif reel.fish_x > 0.55:
-            self._side_right = False
+            return reel.fish_x > reel.bar_left + width + 0.2 * speed - 0.1 * width
+        # Change ends only for one that is clear of the fish when this one isn't: crossing over
+        # takes the bar right across the fish. Losing sight of fish or bar changes nothing.
+        if self.fish is not None and self.width is not None:
+            left_clear = self.fish > self.width + 0.02
+            right_clear = self.fish < 1 - self.width - 0.02
+            self.stuck = not left_clear and not right_clear
+            if self._side_right and not right_clear and left_clear:
+                self._side_right = False
+            elif not self._side_right and not left_clear and right_clear:
+                self._side_right = True
         return self._side_right
 
 
@@ -286,10 +323,14 @@ def read_reel(img: np.ndarray, dial: Dial) -> Reel:
     lines = [s for s in _runs(under < 120) if 0.02 * r <= s[1] - s[0] <= 0.12 * r]
     fish = min(lines, key=lambda s: under[s[0]:s[1]].mean(), default=None)
     fill = _strip(img, dial, PROGRESS_ROWS, PROGRESS_HALF).max(axis=1)
-    # The fill is bright and the rest near black; something else there is not the bar.
+    # The fill runs from the left up to the first dark stretch; light falling further along
+    # (the rod's moonlight rays) is not part of it.
+    dark = [a for a, b in _runs(fill < 100) if b - a >= max(3, int(r * 0.03))]
     progress = None
-    if (fill < 100).any() or (fill > 150).all():
-        progress = float((fill >= 100).mean())
+    if dark:
+        progress = dark[0] / len(fill)
+    elif (fill > 150).all():
+        progress = 1.0
     return Reel(1.0,
                 None if fish is None else (fish[0] + fish[1]) / 2 / n,
                 None if bar is None else bar[0] / n,

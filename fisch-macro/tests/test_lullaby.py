@@ -150,10 +150,11 @@ class TestStalling(unittest.TestCase):
             self.assertAlmostEqual(st.progress, progress, delta=0.03)
 
     def test_reels_only_while_the_catch_bar_is_low(self):
-        steer = lullaby.Staller(0.25, 0.55)
+        steer = lullaby.Staller()
 
         def want(progress, bar=(0.0, 0.45), t=0.0):
-            steer._progress.clear()
+            steer._readings.clear()
+            steer._history.clear()
             steer._last = None
             return steer.update(lullaby.Reel(1.0, 0.5, *bar, progress), t)
 
@@ -161,7 +162,43 @@ class TestStalling(unittest.TestCase):
         self.assertTrue(want(0.2))                     # low: go and get it
         self.assertTrue(want(0.4))                     # ... and carry on
         self.assertFalse(want(0.4, (0.15, 0.6)))       # over the fish: no further
-        self.assertFalse(want(0.6))                    # back up: let it be
+        self.assertFalse(want(0.5))                    # back up: let it be
+
+    def test_stops_early_while_the_catch_bar_is_filling(self):
+        steer = lullaby.Staller()
+        for i in range(16):                            # 25% filling at 40% a second
+            steer.update(lullaby.Reel(1.0, 0.5, 0.0, 0.45, 0.25 + 0.4 * i / 60), i / 60)
+        self.assertTrue(steer.catching)
+        for i in range(16, 30):
+            steer.update(lullaby.Reel(1.0, 0.5, 0.0, 0.45, 0.25 + 0.4 * i / 60), i / 60)
+        self.assertFalse(steer.catching)               # before it reads 50%
+
+    def test_leaves_beats_out_when_nearly_caught(self):
+        steer = lullaby.Staller()
+        for progress, skip in ((0.6, False), (0.8, True), (0.66, True), (0.55, False)):
+            steer._readings.clear()
+            steer._history.clear()
+            steer.update(lullaby.Reel(1.0, 0.5, 0.0, 0.45, progress), 0.0)
+            self.assertIs(steer.skip, skip, progress)
+
+    def test_does_not_cross_the_fish_for_nothing(self):
+        steer = lullaby.Staller()
+
+        def look(fish, width, t):
+            return steer.update(lullaby.Reel(1.0, fish, 0.0, width, 0.4), t)
+
+        self.assertFalse(look(0.5, 0.3, 0.0))
+        self.assertFalse(look(0.4, 0.3, 0.1))          # still clear on the left
+        self.assertFalse(look(None, 0.3, 0.2))
+        wide = lullaby.Staller()
+        self.assertFalse(wide.update(lullaby.Reel(1.0, 0.45, 0.0, 0.6, 0.4), 0.0))
+        self.assertTrue(wide.stuck)
+
+    def test_light_further_along_is_not_catch_bar(self):
+        img = draw_reel(self.dial, progress=0.3)
+        y = self.dial.cy + int(self.dial.r * 0.39)
+        img[y - 4:y + 5, W // 2:W // 2 + 30] = (230, 235, 255)
+        self.assertAlmostEqual(read(img, self.dial).progress, 0.3, delta=0.03)
 
     def test_fish_on_the_left_is_stalled_from_the_right(self):
         steer = lullaby.Staller()
