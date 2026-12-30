@@ -28,7 +28,7 @@ Everything is found on screen automatically:
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
 - **Lullaby stalling:** for Lullaby with enchants that lower Control (such as Doomed or
   Fractured with Tryhard), tick **Lullaby stalling**. The macro hits the metronome, keeps the bar
-  off the fish so the reel goes on, and reels only while the catch bar is low. It can't stop a
+  off the fish so the reel goes on, and reels only from a catch bar of 25% up to 50%. It can't stop a
   catch that happens by itself. No need to tick **Lullaby rod** too.
 - **Lullaby rod:** tick **Lullaby rod: only hit the metronome**. The macro then clicks the
   metronome in time and leaves the bar and the fish alone. Untick it for every other rod.

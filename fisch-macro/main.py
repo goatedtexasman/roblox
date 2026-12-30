@@ -489,9 +489,11 @@ class Macro:
         cfg = self.cfg
         stall = cfg.lullaby_stall
         self.metronome.reset()
-        steer = lullaby.Staller(cfg.stall_low, cfg.stall_high)
+        steer = lullaby.Staller(cfg.stall_start, cfg.stall_stop)
         frame_s = 1.0 / max(cfg.reel_fps, 1)
-        start = seen = last_dbg = time.perf_counter()
+        start = seen = last_dbg = told = time.perf_counter()
+        peak = 0.0
+        warned = False
         limit = STALL_TIMEOUT_S if stall else cfg.reel_timeout_s
         clicks = 0
         log("reeling: hitting the metronome" + (", and stalling" if stall else ""))
@@ -514,13 +516,25 @@ class Macro:
                     if stall:
                         was = steer.catching
                         want = steer.update(reel, t)
+                        peak = max(peak, steer.progress or 0.0)
                         if steer.catching != was:
-                            log("  catch bar %s" % ("low: reeling the fish in" if steer.catching
-                                                    else "back up: off the fish"))
+                            log("  catch bar %s: %s" % (_pc(steer.progress), "reeling the fish in"
+                                                        if steer.catching else "off the fish"))
+                        if steer.stuck and not warned:
+                            warned = True
+                            log("  the bar (%s of the track) covers the fish even at the end: "
+                                "can't keep off it" % _pc(steer.width))
+                        if beat and steer.skip:
+                            beat = False              # leave it: a hit would fill the bar more
                         if beat:
                             self._beat(want)
                         elif not want:
                             self.hold(False)
+                        if t - told >= 2.0:           # for "Send log": what stalling sees
+                            told = t
+                            log("  stalling: catch bar %s, bar %s..%s, fish %s%s" % (
+                                _pc(steer.progress), _pc(reel.bar_left), _pc(reel.bar_right),
+                                _pc(reel.fish_x), ", leaving beats out" if steer.skip else ""))
                         if cfg.debug and t - last_dbg > 0.25:
                             last_dbg = t
                             log("  fish=%s bar=%s..%s progress=%s hold=%s" % (
@@ -541,6 +555,9 @@ class Macro:
                     time.sleep(spare)
         finally:
             self.release()
+        if stall:
+            log("  catch bar was at most %s before the end, last %s" % (_pc(peak),
+                                                                     _pc(steer.progress)))
         self.stats["reels"] += 1
         log("reel done in %.1fs (%d metronome clicks) | casts=%d reels=%d no-bite=%d"
             % (time.perf_counter() - start, clicks, self.stats["casts"], self.stats["reels"],
