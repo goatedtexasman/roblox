@@ -172,6 +172,31 @@ class TestInitialState(GuiTestBase):
         self.assertEqual(main.LOG_LISTENERS.count(self.app._on_log), 1)
 
 
+class TestTabs(GuiTestBase):
+    def state(self, tab):
+        items = self.app.canvas.find_withtag("tab:" + tab)
+        self.assertTrue(items)
+        return {self.app.canvas.itemcget(i, "state") for i in items}
+
+    def test_one_tab_shows_at_a_time(self):
+        self.assertEqual(self.app.tab, "log")
+        for open_tab, _label in gui.TABS:
+            self.app.show_tab(open_tab)
+            for tab, _label in gui.TABS:
+                self.assertEqual(self.state(tab), {"normal" if tab == open_tab else "hidden"})
+        self.assertEqual(self.saves, 0)
+
+    def test_latest_line_shows_off_the_log_tab(self):
+        main.log("hello " + "x" * 300)
+        self.app._refresh()
+        item = self.app._latest
+        self.assertEqual(self.app.canvas.itemcget(item, "state"), "hidden")
+        self.app.show_tab("options")
+        self.assertEqual(self.app.canvas.itemcget(item, "state"), "normal")
+        self.assertIn("hello", self.app.canvas.itemcget(item, "text"))
+        self.assertEqual(len(self.app.canvas.itemcget(item, "text")), 160)
+
+
 class TestLog(GuiTestBase):
     def test_lines_appear_after_poll(self):
         main.log("hello from the macro")
@@ -300,6 +325,14 @@ class TestSettings(GuiTestBase):
         widget_with_text(self.root, ttk.Radiobutton, "Click").invoke()
         self.assertEqual(self.cfg.shake_mode, "click")
         self.assertGreaterEqual(self.saves, 2)
+
+    def test_stall_checkbox(self):
+        box = widget_with_text(self.root, ttk.Checkbutton, "Lullaby stalling")
+        self.assertIs(self.cfg.lullaby_stall, False)
+        box.invoke()
+        self.assertIs(self.cfg.lullaby_stall, True)
+        box.invoke()
+        self.assertIs(self.cfg.lullaby_stall, False)
 
     def test_lullaby_checkbox(self):
         box = widget_with_text(self.root, ttk.Checkbutton, "Lullaby rod")

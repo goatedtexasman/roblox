@@ -36,6 +36,8 @@ RARE_BACKGROUND = BACKGROUND.with_name("background_rare.png")
 RARE_ODDS = 1000
 RARE_NAME = "GRAPE GOD"         # what the window is called while the rare picture shows
 INK, FAINT, BACK = "#ffffff", "#c3cbe0", "#10142a"    # text and fill that read on the picture
+# The tabs under Start / Stop and the stats: (key, label). The first one shows when the app opens.
+TABS = (("log", "Log"), ("fishing", "Fishing"), ("discord", "Discord"), ("options", "Options"))
 
 STATES = {
     # state: (label, dot colour)
@@ -101,14 +103,15 @@ class App:
             font = ("Segoe UI", size, "bold") if bold else ("Segoe UI", size)
             return c.create_text(x, y, text=value, font=font, fill=colour, anchor=anchor)
 
-        def row(y, cells):
-            """Put (x, widget or text) cells on one line; return where the next line starts."""
+        def row(tab, y, cells):
+            """Put (x, widget or text) cells on one line of a tab; return where the next starts."""
             made = []
             for x, cell in cells:
                 if isinstance(cell, str):
                     made.append((x, None, text(x, 0, cell, anchor="w")))
                 else:
                     made.append((x, cell, c.create_window(x, 0, window=cell, anchor="w")))
+                c.addtag_withtag("tab:" + tab, made[-1][2])
             root.update_idletasks()
             height = max(w.winfo_reqheight() if w else c.bbox(i)[3] - c.bbox(i)[1]
                          for _x, w, i in made)
@@ -156,68 +159,99 @@ class App:
             self.stat_vars[key] = var
         y = c.bbox(caption)[3] + px(12)
 
+        # The tab names, with a line under the one that is open.
+        x = edge
+        for key, label in TABS:
+            item = text(x, y, label, 11, True, colour=FAINT)
+            c.addtag_withtag("tabname:" + key, item)
+            c.tag_bind(item, "<Button-1>", lambda _e, k=key: self.show_tab(k))
+            c.tag_bind(item, "<Enter>", lambda _e: c.configure(cursor="hand2"))
+            c.tag_bind(item, "<Leave>", lambda _e: c.configure(cursor=""))
+            x = c.bbox(item)[2] + px(28)
+        line = c.bbox("tabname:" + TABS[0][0])[3] + px(3)
+        c.create_line(edge, line, width - edge, line, fill=FAINT)
+        self._underline = c.create_rectangle(0, line - px(1), 0, line + px(2), fill=INK,
+                                             outline="")
+        panel = line + px(12)          # every tab's contents start here
+
         second, third = edge + px(130), edge + px(330)
         self.shake_var = tk.StringVar(root, value=cfg.shake_mode)
-        y = row(y, [(edge, "Shake:"),
-                    (second, ttk.Radiobutton(c, text="Click the buttons", value="click",
-                                             variable=self.shake_var, command=self._save)),
-                    (third, ttk.Radiobutton(c, text="Keyboard (UI navigation)",
-                                            value="navigation", variable=self.shake_var,
-                                            command=self._save))])
+        y = row("fishing", panel, [
+            (edge, "Shake:"),
+            (second, ttk.Radiobutton(c, text="Click the buttons", value="click",
+                                     variable=self.shake_var, command=self._save)),
+            (third, ttk.Radiobutton(c, text="Keyboard (UI navigation)", value="navigation",
+                                    variable=self.shake_var, command=self._save))])
         self.skip_shake_var = tk.BooleanVar(root, value=cfg.skip_shake)
-        y = row(y, [(second, ttk.Checkbutton(c, text="Instant-catch rod: don't look for shake",
-                                             variable=self.skip_shake_var,
-                                             command=self._save))])
+        y = row("fishing", y, [
+            (second, ttk.Checkbutton(c, text="Instant-catch rod: don't look for shake",
+                                     variable=self.skip_shake_var, command=self._save))])
         self.lullaby_var = tk.BooleanVar(root, value=cfg.lullaby)
-        y = row(y, [(second, ttk.Checkbutton(c, text="Lullaby rod: only hit the metronome",
-                                             variable=self.lullaby_var, command=self._save))])
+        self.stall_var = tk.BooleanVar(root, value=cfg.lullaby_stall)
+        y = row("fishing", y, [
+            (second, ttk.Checkbutton(c, text="Lullaby rod: only hit the metronome",
+                                     variable=self.lullaby_var, command=self._save))])
+        y = row("fishing", y, [
+            (second, ttk.Checkbutton(c, text="Lullaby stalling (low-control enchants)",
+                                     variable=self.stall_var, command=self._save))])
         # Bar: "white" only counts the regular white bar (regular rods); "bright" counts a bar of
         # any colour (rods like Luminescent Oath that recolour it). "color" (set by calibrate.py)
         # shows neither option selected until one is picked.
         self.bar_var = tk.StringVar(root, value=cfg.bar_mode)
-        y = row(y, [(edge, "Reel bar:"),
-                    (second, ttk.Radiobutton(c, text="White only (regular rods)", value="white",
-                                             variable=self.bar_var, command=self._save)),
-                    (third, ttk.Radiobutton(c, text="Any colour (special rods)", value="bright",
-                                            variable=self.bar_var, command=self._save))])
+        y = row("fishing", y, [
+            (edge, "Reel bar:"),
+            (second, ttk.Radiobutton(c, text="White only (regular rods)", value="white",
+                                     variable=self.bar_var, command=self._save)),
+            (third, ttk.Radiobutton(c, text="Any colour (special rods)", value="bright",
+                                    variable=self.bar_var, command=self._save))])
         self.cast_var = tk.StringVar(root, value=str(cfg.cast_hold_s))
         self.pause_var = tk.StringVar(root, value=str(cfg.post_catch_delay_s))
-        y = row(y, [(edge, "Cast hold (s):"),
-                    (second, ttk.Spinbox(c, from_=0.1, to=3.0, increment=0.05, width=6,
-                                         textvariable=self.cast_var))])
-        y = row(y, [(edge, "Pause after catch (s):"),
-                    (second + px(20), ttk.Spinbox(c, from_=0.0, to=10.0, increment=0.1, width=6,
-                                                  textvariable=self.pause_var))])
-        self.debug_var = tk.BooleanVar(root, value=cfg.debug)
-        self.top_var = tk.BooleanVar(root, value=False)
-        y = row(y, [(edge, ttk.Checkbutton(c, text="Detailed log", variable=self.debug_var,
-                                           command=self._save)),
-                    (third, ttk.Checkbutton(
-                        c, text="Keep this window on top", variable=self.top_var,
-                        command=lambda: root.attributes("-topmost", self.top_var.get())))])
-        self.auto_update_var = tk.BooleanVar(root, value=cfg.auto_update)
-        self.update_btn = ttk.Button(c, text="Check for updates",
-                                     command=lambda: self.start_update(auto=False))
-        y = row(y, [(edge, ttk.Checkbutton(c, text="Update automatically when it opens",
-                                           variable=self.auto_update_var, command=self._save)),
-                    (third, self.update_btn)])
+        y = row("fishing", y, [
+            (edge, "Cast hold (s):"),
+            (second, ttk.Spinbox(c, from_=0.1, to=3.0, increment=0.05, width=6,
+                                 textvariable=self.cast_var))])
+        fishing_end = row("fishing", y, [
+            (edge, "Pause after catch (s):"),
+            (second + px(20), ttk.Spinbox(c, from_=0.0, to=10.0, increment=0.1, width=6,
+                                          textvariable=self.pause_var))])
+
         self.webhook_var = tk.StringVar(root, value=cfg.webhook_url)
         send = third + px(60)
         # Hidden like a password: whoever sees the address can post to the channel.
-        y = row(y, [(edge, "Discord webhook:"),
-                    (second, ttk.Entry(c, textvariable=self.webhook_var, show="•", width=24)),
-                    (send, ttk.Button(c, text="Send stats now", command=self.send_stats))])
+        y = row("discord", panel, [
+            (edge, "Discord webhook:"),
+            (second, ttk.Entry(c, textvariable=self.webhook_var, show="•", width=24)),
+            (send, ttk.Button(c, text="Send stats now", command=self.send_stats))])
+        discord_end = row("discord", y, [(edge, "Posts your stats to your own Discord channel.")])
+
+        self.debug_var = tk.BooleanVar(root, value=cfg.debug)
+        self.top_var = tk.BooleanVar(root, value=False)
+        y = row("options", panel, [
+            (edge, ttk.Checkbutton(c, text="Detailed log", variable=self.debug_var,
+                                   command=self._save))])
+        y = row("options", y, [
+            (edge, ttk.Checkbutton(
+                c, text="Keep this window on top", variable=self.top_var,
+                command=lambda: root.attributes("-topmost", self.top_var.get())))])
+        self.auto_update_var = tk.BooleanVar(root, value=cfg.auto_update)
+        self.update_btn = ttk.Button(c, text="Check for updates",
+                                     command=lambda: self.start_update(auto=False))
+        options_end = row("options", y, [
+            (edge, ttk.Checkbutton(c, text="Update automatically when it opens",
+                                   variable=self.auto_update_var, command=self._save)),
+            (third, self.update_btn)])
+
         self.log_webhook_var = tk.StringVar(root, value=cfg.log_webhook_url)
         self.built_in_log_webhook = logsend.built_in()
         send_log = ttk.Button(c, text="Send log", command=self.send_log)
         if self.built_in_log_webhook:            # nothing to fill in: just the button
-            y = row(y, [(edge, "Something wrong? Send the log to the developer:"),
-                        (send, send_log)])
+            y = row("log", panel, [(edge, "Something wrong? Send the log to the developer:"),
+                                   (send, send_log)])
         else:
-            y = row(y, [(edge, "Log webhook:"),
-                        (second, ttk.Entry(c, textvariable=self.log_webhook_var, show="•",
-                                           width=24)),
-                        (send, send_log)])
+            y = row("log", panel, [
+                (edge, "Log webhook:"),
+                (second, ttk.Entry(c, textvariable=self.log_webhook_var, show="•", width=24)),
+                (send, send_log)])
         # Traces go on last: _save() reads every variable, so one firing earlier (while the
         # widgets above are created) would hit a missing attribute.
         for var in (self.cast_var, self.pause_var, self.webhook_var, self.log_webhook_var):
@@ -231,28 +265,47 @@ class App:
         self.log.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         self.log.pack(fill="both", expand=True, padx=(6, 0), pady=6)
-        y += px(4)
-        log_item = c.create_window(edge, y, window=logf, anchor="nw", width=width - 2 * edge)
+        log_top = y
+        log_item = c.create_window(edge, log_top, window=logf, anchor="nw",
+                                   width=width - 2 * edge, tags="tab:log")
 
         foot = c.create_text(width // 2, 0, anchor="s", fill=FAINT, font=("Segoe UI", 8),
                              width=width - 2 * edge, justify="center",
                              text="%s start/pause · %s emergency stop · pauses itself when "
                                   "Roblox isn't the active window"
                                   % (cfg.toggle_key.upper(), cfg.quit_key.upper()))
+        # The newest log line, so a button's answer is seen on the tabs without the log.
+        self._latest = c.create_text(edge, 0, anchor="sw", fill=FAINT, font=("Segoe UI", 8),
+                                     width=width - 2 * edge)
         root.update_idletasks()
         below = c.bbox(foot)[3] - c.bbox(foot)[1] + px(14)
-        height = y + logf.winfo_reqheight() + below
+        settings_end = max(fishing_end, discord_end, options_end) + px(40)   # + the newest line
+        height = max(log_top + logf.winfo_reqheight(), settings_end) + below
         c.configure(height=height)
 
-        def fit(event):                          # a taller window gives the log more room
-            c.coords(foot, width // 2, event.height - px(6))
-            c.itemconfigure(log_item, height=max(px(60), event.height - y - below))
+        def place_bottom(h):                     # a taller window gives the log more room
+            c.coords(foot, width // 2, h - px(6))
+            c.coords(self._latest, edge, h - below)
+            c.itemconfigure(log_item, height=max(px(60), h - log_top - below))
 
-        c.bind("<Configure>", fit)
-        c.coords(foot, width // 2, height - px(6))
+        c.bind("<Configure>", lambda event: place_bottom(event.height))
+        place_bottom(height)
         self._match_colours()
+        self.show_tab(TABS[0][0])
         root.minsize(width, height)
         root.resizable(False, True)
+
+    def show_tab(self, key: str) -> None:
+        """Show one tab's contents and hide the others'."""
+        c = self.canvas
+        self.tab = key
+        for name, _label in TABS:
+            c.itemconfigure("tab:" + name, state="normal" if name == key else "hidden")
+            c.itemconfigure("tabname:" + name, fill=INK if name == key else FAINT)
+        c.itemconfigure(self._latest, state="hidden" if key == "log" else "normal")
+        left, _top, right, _bottom = c.bbox("tabname:" + key)
+        _x1, y1, _x2, y2 = c.coords(self._underline)
+        c.coords(self._underline, left, y1, right, y2)
 
     def _px(self, value: float) -> int:
         return int(round(value * self.scale))
@@ -309,6 +362,7 @@ class App:
         cfg.shake_mode = self.shake_var.get()
         cfg.skip_shake = bool(self.skip_shake_var.get())
         cfg.lullaby = bool(self.lullaby_var.get())
+        cfg.lullaby_stall = bool(self.stall_var.get())
         if self.bar_var.get() in ("white", "bright"):
             cfg.bar_mode = self.bar_var.get()
         cfg.debug = bool(self.debug_var.get())
@@ -450,6 +504,9 @@ class App:
                 self.log.delete("1.0", "%d.0" % (extra + 1))
             self.log.see("end")
             self.log.configure(state="disabled")
+            # Cut short so it stays a line or two.
+            latest = new[-1] if len(new[-1]) <= 160 else new[-1][:159] + "…"
+            self.canvas.itemconfigure(self._latest, text=latest)
 
         # status, button and stats
         running = self.macro.running.is_set()
