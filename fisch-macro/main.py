@@ -97,6 +97,14 @@ TURN_SETTLE_S = 0.12
 # the reel is over once it has been gone this long.
 DIAL_STILL_LOOKS = 3
 DIAL_GONE_S = 0.4
+# Lullaby stalling is meant to go on and on: give up on a reel only after this long.
+STALL_TIMEOUT_S = 3600.0
+# A beat while the mouse is already held: let go this long, so that pressing again counts.
+REPRESS_S = 0.02
+# Lullaby stalling is meant to go on and on: give up on a reel only after this long.
+STALL_TIMEOUT_S = 3600.0
+# A beat while the mouse is already held: let go this long, so that pressing again counts.
+REPRESS_S = 0.02
 
 
 class Macro:
@@ -369,7 +377,7 @@ class Macro:
 
     def reel_visible(self, frame=None) -> bool:
         """frame: an optional capture of the whole client area, reused to save a grab."""
-        if self.cfg.lullaby:
+        if self.cfg.lullaby or self.cfg.lullaby_stall:
             return self.find_dial(frame)
         if self.cfg.auto_detect:
             return self.auto_find_reel(frame)
@@ -449,34 +457,85 @@ class Macro:
     def _read_dial(self):
         return lullaby.sample(self.grabber.grab(self.abs_rect(lullaby.rect(self.dial))), self.dial)
 
+    def _read_dial_and_reel(self):
+        """Stalling: the dial's colours and the reel under it, from one grab."""
+        a, b = lullaby.rect(self.dial), lullaby.reel_rect(self.dial)
+        x, y = min(a[0], b[0]), min(a[1], b[1])
+        w = max(a[0] + a[2], b[0] + b[2]) - x
+        h = max(a[1] + a[3], b[1] + b[3]) - y
+        img = self.grabber.grab(self.abs_rect((x, y, w, h)))
+
+        def part(r):
+            return img[r[1] - y:r[1] - y + r[3], r[0] - x:r[0] - x + r[2]]
+        return lullaby.sample(part(a), self.dial), lullaby.read_reel(part(b), self.dial)
+
+    def _beat(self, want: bool) -> None:
+        """A press on the beat. It hits the metronome; the mouse then stays down if want."""
+        if self.holding:
+            self.hold(False)
+            time.sleep(REPRESS_S)
+        self.hold(True)
+        if not want:
+            time.sleep(0.03)
+            self.hold(False)
+
     def reel_lullaby(self) -> None:
-        """A reel with the Lullaby rod: click when the needle reaches a coloured part, and leave
-        the bar and the fish alone."""
+        """A reel with the Lullaby rod: click when the needle reaches a coloured part.
+
+        Without stalling the bar and the fish are left alone. With it, the bar stays off the fish
+        so the reel goes on and on, and covers it only while the catch bar is low. Every press of
+        the mouse counts for the metronome, so it is only ever pressed on a beat; letting go is
+        free."""
         cfg = self.cfg
+        stall = cfg.lullaby_stall
         self.metronome.reset()
+        steer = lullaby.Staller(cfg.stall_low, cfg.stall_high)
         frame_s = 1.0 / max(cfg.reel_fps, 1)
-        start = seen = time.perf_counter()
+        start = seen = last_dbg = time.perf_counter()
+        limit = STALL_TIMEOUT_S if stall else cfg.reel_timeout_s
         clicks = 0
-        log("reeling: hitting the metronome")
+        log("reeling: hitting the metronome" + (", and stalling" if stall else ""))
         cl, ct, cw, ch = self.client
         winput.move_to(cl + cw // 2, ct + ch // 2)
         try:
             while True:
                 self.check()
                 t = time.perf_counter()
-                if t - start > cfg.reel_timeout_s:
+                if t - start > limit:
                     log("reel timeout")
                     break
-                colours = self._read_dial()
+                if stall:
+                    colours, reel = self._read_dial_and_reel()
+                else:
+                    colours = self._read_dial()
                 if lullaby.showing(colours):
                     seen = t
-                    if self.metronome.update(colours, t):
+                    beat = self.metronome.update(colours, t)
+                    if stall:
+                        was = steer.catching
+                        want = steer.update(reel, t)
+                        if steer.catching != was:
+                            log("  catch bar %s" % ("low: reeling the fish in" if steer.catching
+                                                    else "back up: off the fish"))
+                        if beat:
+                            self._beat(want)
+                        elif not want:
+                            self.hold(False)
+                        if cfg.debug and t - last_dbg > 0.25:
+                            last_dbg = t
+                            log("  fish=%s bar=%s..%s progress=%s hold=%s" % (
+                                _pc(reel.fish_x), _pc(reel.bar_left), _pc(reel.bar_right),
+                                _pc(reel.progress), self.holding))
+                    elif beat:
                         winput.click()
+                    if beat:
                         clicks += 1
                         if cfg.debug:
                             log("  metronome click (%d parts lit)" % self.metronome.lit)
-                elif t - seen > DIAL_GONE_S:
-                    break
+                else:
+                    self.hold(False)
+                    if t - seen > DIAL_GONE_S:
+                        break
                 spare = frame_s - (time.perf_counter() - t)
                 if spare > 0:
                     time.sleep(spare)
@@ -670,7 +729,7 @@ class Macro:
         """Is a reel plainly on screen where the last one was, even with its bar dimmed (which
         auto-detect does not see)? Needs the end markers, a bar and a full-height fish line."""
         cfg = self.cfg
-        if cfg.lullaby:
+        if cfg.lullaby or cfg.lullaby_stall:
             return self.dial is not None and lullaby.showing(self._read_dial())
         if not (cfg.auto_detect and cfg.reel_region):
             return False
@@ -742,7 +801,7 @@ class Macro:
                     return True
                 if nav:
                     winput.press_key("enter")
-                elif not cfg.skip_shake and not (cfg.lullaby and self._dial_count):
+                elif not cfg.skip_shake and not ((cfg.lullaby or cfg.lullaby_stall) and self._dial_count):
                     # (Lullaby's moon, sliding in, must not be clicked as a button.)
                     self.click_shake(frame, clicked)
                 self.sleep(cfg.shake_interval_s)
@@ -793,7 +852,7 @@ class Macro:
 
     def reel(self) -> None:
         cfg = self.cfg
-        if cfg.lullaby:
+        if cfg.lullaby or cfg.lullaby_stall:
             self.reel_lullaby()
             return
         self.ctrl.reset()
@@ -958,6 +1017,10 @@ class Macro:
 
 def _f(v) -> str:
     return "-" if v is None else "%.0f" % v
+
+
+def _pc(v) -> str:
+    return "-" if v is None else "%.0f%%" % (100 * v)
 
 
 def _beep(freq: int) -> None:

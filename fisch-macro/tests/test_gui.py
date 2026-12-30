@@ -326,6 +326,14 @@ class TestSettings(GuiTestBase):
         self.assertEqual(self.cfg.shake_mode, "click")
         self.assertGreaterEqual(self.saves, 2)
 
+    def test_stall_checkbox(self):
+        box = widget_with_text(self.root, ttk.Checkbutton, "Lullaby stalling")
+        self.assertIs(self.cfg.lullaby_stall, False)
+        box.invoke()
+        self.assertIs(self.cfg.lullaby_stall, True)
+        box.invoke()
+        self.assertIs(self.cfg.lullaby_stall, False)
+
     def test_lullaby_checkbox(self):
         box = widget_with_text(self.root, ttk.Checkbutton, "Lullaby rod")
         self.assertIs(self.cfg.lullaby, False)

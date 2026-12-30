@@ -53,6 +53,12 @@ class Config:
     # --- reeling ---
     # The Lullaby rod: only click its metronome (lullaby.py); the bar and fish are left alone.
     lullaby: bool = False
+    # Lullaby "stalling", for enchants that lower Control: hit the metronome and keep the fish on
+    # the line without catching it. The bar stays off the fish until the catch bar falls below
+    # stall_low, then covers it until the catch bar is back over stall_high (both 0..1).
+    lullaby_stall: bool = False
+    stall_low: float = 0.25
+    stall_high: float = 0.55
     # auto_detect finds the reel bar and its colours on screen at the start of every reel
     # (autodetect.py), so no calibration is needed. Set False to use the values below as
     # saved by calibrate.py instead.

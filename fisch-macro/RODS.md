@@ -127,6 +127,10 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
   casts and shakes as usual, then clicks each time the needle reaches a coloured part of the dial
   above the reel (the game brightens it then). It never holds the mouse for the bar, so the rod's
   enchants and setup have to land the fish from the metronome alone.
+  - **Lullaby stalling** (low-Control enchants): hits the metronome, keeps the bar off the fish,
+    and reels only while the catch bar is under a quarter, up to a bit over half. It only presses
+    the mouse on a beat, since every press counts for the metronome. Reading checked on one
+    recording (Doomed + Tryhard); not yet run live.
   - Checked frame by frame on one recording (six reels, five modes, 2560x1440 screen, 2026-12-29).
     Not yet run live.
 
