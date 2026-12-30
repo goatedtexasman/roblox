@@ -28,6 +28,10 @@ Everything is found on screen automatically:
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
 - **Lullaby rod:** tick **Lullaby rod: only hit the metronome**. The macro then clicks the
   metronome in time and leaves the bar and the fish alone. Untick it for every other rod.
+- **Nukes:** when the "Balance The Nuke!" gauge comes up, the macro holds Q or E to keep the
+  needle upright. Afterwards, if the view has turned, it drags the camera with the right button
+  until it looks as it did before, then casts again. Not yet tried on a real nuke. Set
+  `"nuke_minigame": false` in `config.json` to leave nukes alone.
 - **Instant-catch rods:** if your rod starts reeling straight after the cast, tick
   **Instant-catch rod: don't look for shake**. The macro then clicks no shake buttons and
   watches for the reel as soon as it has cast. If none shows within 8 seconds, it casts again.
@@ -204,7 +208,7 @@ offline.
 ## Files
 `Fisch Macro.pyw` opens the app · `gui.py` the window · `make_shortcut.ps1` Desktop shortcut ·
 `main.py` loop and hotkeys · `shake.py` finds shake buttons · `autodetect.py` finds the reel bar ·
-`vision.py` tracks fish and bar · `reelshots.py` pictures of reels that went wrong · `rod.py` checks the hotbar · `webhook.py` stats to Discord · `logsend.py` the Send log button · `reel.py` hold/release controller · `winput.py` Win32
+`vision.py` tracks fish and bar · `reelshots.py` pictures of reels that went wrong · `rod.py` checks the hotbar · `nuke.py` plays the nuke minigame · `camera.py` turns the view back · `webhook.py` stats to Discord · `logsend.py` the Send log button · `reel.py` hold/release controller · `winput.py` Win32
 input/window · `calibrate.py` manual setup (fallback) · `config.py` settings · `fisch_update.py` auto update ·
 `paths.py` where settings and log go · `version.py` version number · `build_exe.ps1` builds
 `FischMacro.exe` · `assets/fisch.ico` its icon (`assets/make_icon.py` draws it).
