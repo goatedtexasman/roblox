@@ -23,6 +23,7 @@ __all__ = [
     "is_foreground",
     "focus",
     "move_to",
+    "move_by",
     "mouse_down",
     "mouse_up",
     "click",
@@ -303,6 +304,11 @@ def move_to(x: int, y: int) -> None:
 
 def _move_rel(dx: int, dy: int) -> None:
     _send(_mouse_input(MOUSEEVENTF_MOVE, dx, dy))
+
+
+def move_by(dx: int, dy: int) -> None:
+    """Move the mouse by this much (this is what turns the camera with the right button held)."""
+    _move_rel(int(dx), int(dy))
 
 
 def mouse_down() -> None:
