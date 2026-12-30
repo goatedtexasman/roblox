@@ -18,6 +18,8 @@ import winsound
 import numpy as np
 
 import autodetect
+import camera
+import nuke
 import paths
 import reelshots
 import rod
@@ -82,6 +84,14 @@ SAME_REEL_S = 0.7
 REEL_BACK_LOOKS = 3
 # Wait after pressing the rod's key for the rod and its outline in the hotbar to appear.
 EQUIP_WAIT_S = 0.8
+# The nuke minigame: how often the gauge is read, how long it may be out of sight before it counts
+# as over, the longest it can take, and how long its ending (and the explosion) is left to play.
+NUKE_LOOK_S = 0.03
+NUKE_GONE_S = 0.4
+NUKE_TIMEOUT_S = 45.0
+NUKE_SETTLE_S = 2.5
+# Mouse travel is sent in pieces while turning the camera, then the view is given time to follow.
+TURN_SETTLE_S = 0.12
 
 
 class Macro:
@@ -102,11 +112,13 @@ class Macro:
         self.last_capture = None                     # what read_reel grabbed last
         self.recorder = reelshots.ReelRecorder()     # pictures of a reel that goes wrong
         self.stats = {"casts": 0, "reels": 0, "no_bite": 0, "shakes": 0, "bad_reels": 0,
-                      "souls": 0}
+                      "souls": 0, "nukes": 0}
         self.state = "stopped"     # stopped / waiting / casting / shaking / biting / reeling / cooldown
         self.focus_on_start = False
         self.empty_casts = 0         # casts in a row that no reel came from
         self._check_rod = True       # look at the hotbar before the next cast
+        self._view = None            # the camera's view just before the last cast
+        self._home = None            # ... before the last cast that a reel came from
         # Pinion's Aria's falling notes; looked for only while reeling.
         self.notes = aria.NoteTracker() if aria else None
         self._notes_on = False
@@ -138,6 +150,7 @@ class Macro:
                 winput.focus(hwnd)
         self.empty_casts = 0
         self._check_rod = True
+        self._view = self._home = None    # the player may have moved the camera
         self.running.set()
         log("RUNNING (press %s to pause, %s to stop)"
             % (self.cfg.toggle_key.upper(), self.cfg.quit_key.upper()))
@@ -443,9 +456,92 @@ class Macro:
             log("  saved a screenshot: stalls/%s" % saved.name)
         self.stop()
 
+    # ----- the nuke -----------------------------------------------------------------
+    def handle_nuke(self, frame=None) -> bool:
+        """If the "Balance The Nuke!" gauge is up, balance it with Q and E, then turn the camera
+        back to where it was. True if there was one. frame: a capture of the client area."""
+        if not (self.cfg.nuke_minigame and self.client[2] and self.client[3]):
+            return False
+        if frame is None:
+            frame = self.grabber.grab(self.client)
+        gauge = nuke.find(frame)
+        if gauge is None:
+            return False
+        self.release()
+        before, self.state = self.state, "balancing the nuke"
+        log("nuke! balancing it with Q and E")
+        self.balance_nuke(gauge)
+        self.stats["nukes"] += 1
+        self.sleep(NUKE_SETTLE_S)
+        self.turn_camera_back()
+        self._check_rod = True       # the rod may have been put away for the nuke
+        self.state = before
+        return True
+
+    def balance_nuke(self, gauge) -> None:
+        balancer = nuke.Balancer()
+        held = None
+        start = seen = time.perf_counter()
+        try:
+            while (t := time.perf_counter()) - start < NUKE_TIMEOUT_S:
+                self.check()
+                frame = self.grabber.grab(self.client)
+                if nuke.showing(frame, gauge):
+                    seen = t
+                elif t - seen > NUKE_GONE_S:
+                    break
+                angle = nuke.needle(frame, gauge) if seen == t else None
+                key = None if angle is None else balancer.update(angle, t)
+                if key != held:
+                    if held:
+                        winput.key_up(held)
+                    held = key
+                    if key:
+                        winput.key_down(key)
+                if self.cfg.debug:
+                    log("  nuke needle=%s key=%s" % (_f(angle), key or "-"))
+                time.sleep(NUKE_LOOK_S)
+        finally:
+            if held:
+                winput.key_up(held)
+        log("  the nuke minigame is over (%.1fs)" % (time.perf_counter() - start))
+
+    def turn_camera_back(self) -> None:
+        """Drag with the right button until the view is the one the last good cast was made from."""
+        if self._home is None:
+            return
+        cl, ct, cw, ch = self.client
+
+        def look():
+            self.check()
+            return camera.signature(self.grabber.grab(self.client))
+
+        def turn(steps: int) -> None:
+            winput.right_down()
+            try:
+                for _ in range(abs(steps)):
+                    self.check()
+                    winput.move_by(camera.STEP_PX if steps > 0 else -camera.STEP_PX, 0)
+                    time.sleep(0.01)
+            finally:
+                winput.right_up()
+            self.sleep(TURN_SETTLE_S)
+
+        winput.move_to(cl + cw // 2, ct + ch // 2)
+        matched, score = camera.turn_back(self._home, look, turn)
+        if matched:
+            log("  camera is facing the water again (%.2f)" % score)
+        else:
+            log("  couldn't find the old camera view (best %.2f): check which way it faces" % score)
+
     # ----- one fishing cycle --------------------------------------------------------
     def cycle(self) -> None:
         self.state = "casting"
+        if self.cfg.nuke_minigame and self.client[2] and self.client[3]:
+            frame = self.grabber.grab(self.client)
+            if self.handle_nuke(frame):
+                return
+            self._view = camera.signature(frame)
         if self._check_rod:
             self._check_rod = False
             self.equip_rod()
@@ -456,7 +552,11 @@ class Macro:
             log("instant-catch rod: not looking for shake, waiting for the reel")
         else:
             self.state = "shaking"
-        if self.shake():
+        bit = self.shake()
+        if bit is None:              # a nuke came up instead: cast afresh
+            return
+        if bit:
+            self._home = self._view
             self.empty_casts = 0
             self.state = "reeling"
             self.reel()
@@ -488,6 +588,8 @@ class Macro:
         start = time.perf_counter()
         seen = 0
         while (waited := time.perf_counter() - start) < self.cfg.post_catch_delay_s:
+            if self.handle_nuke():
+                return None
             seen = seen + 1 if self.reel_at_known_place() else 0
             if seen >= REEL_BACK_LOOKS:
                 return waited
@@ -540,8 +642,9 @@ class Macro:
         """How long after a cast to wait for the reel before casting again."""
         return self.cfg.instant_timeout_s if self.cfg.skip_shake else self.cfg.shake_timeout_s
 
-    def shake(self) -> bool:
-        """Clear shake prompts until the reel minigame appears. True if it did.
+    def shake(self) -> bool | None:
+        """Clear shake prompts until the reel minigame appears. True if it did, None if the nuke
+        minigame came up (and was played).
         With cfg.skip_shake, only wait for the reel: nothing is clicked or pressed."""
         cfg = self.cfg
         nav = cfg.shake_mode == "navigation" and not cfg.skip_shake
@@ -557,6 +660,8 @@ class Macro:
             while time.perf_counter() < deadline:
                 self.check()
                 frame = self.grabber.grab(self.client) if not nav else None
+                if self.handle_nuke(frame):
+                    return None
                 if self.reel_visible(frame):
                     return True
                 known = known + 1 if self.reel_at_known_place() else 0
