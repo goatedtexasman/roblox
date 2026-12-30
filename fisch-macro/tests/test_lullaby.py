@@ -109,6 +109,90 @@ class TestLullaby(unittest.TestCase):
         down.assert_not_called()
         self.assertEqual(macro.stats["reels"], 1)
 
+def draw_reel(dial, bar=(0.0, 0.45), fish=0.5, progress=0.4, needle_lit=None):
+    """draw() with the reel under the dial, placed as in the game."""
+    img = draw(((80, 100),), needle_lit)
+    half = dial.r * lullaby.TRACK_HALF
+
+    def box(y0, y1, x0, x1, colour):
+        img[dial.cy + int(dial.r * y0):dial.cy + int(dial.r * y1), int(x0):int(x1)] = colour
+
+    def at(share):
+        return dial.cx - half + share * 2 * half
+
+    box(-0.06, 0.17, at(0), at(1), (62, 58, 73))              # the empty track
+    inside = bar[0] <= fish <= bar[1]
+    box(-0.08, 0.19, at(bar[0]), at(bar[1]), (235, 235, 220) if inside else (85, 70, 56))
+    box(0.19, 0.27, at(0), at(1), (200, 200, 205))            # glow under it
+    w = max(2, int(dial.r * 0.03))
+    box(-0.15, 0.25, at(fish) - w, at(fish) + w, (40, 30, 55))
+    ph = dial.r * lullaby.PROGRESS_HALF
+    box(0.36, 0.43, dial.cx - ph, dial.cx + ph, (57, 47, 73))
+    box(0.36, 0.43, dial.cx - ph, dial.cx - ph + progress * 2 * ph, (235, 225, 200))
+    return img
+
+
+def read(img, dial):
+    x, y, w, h = lullaby.reel_rect(dial)
+    return lullaby.read_reel(img[y:y + h, x:x + w], dial)
+
+
+class TestStalling(unittest.TestCase):
+    def setUp(self):
+        self.dial = lullaby.find(draw())
+
+    def test_reads_bar_fish_and_progress(self):
+        for bar, progress in (((0.0, 0.45), 0.2), ((0.3, 0.75), 0.6), ((0.55, 1.0), 0.95)):
+            st = read(draw_reel(self.dial, bar, 0.5, progress), self.dial)
+            self.assertAlmostEqual(st.fish_x, 0.5, delta=0.02)
+            self.assertAlmostEqual(st.bar_left, bar[0], delta=0.03)
+            self.assertAlmostEqual(st.bar_right, bar[1], delta=0.03)
+            self.assertAlmostEqual(st.progress, progress, delta=0.03)
+
+    def test_reels_only_while_the_catch_bar_is_low(self):
+        steer = lullaby.Staller(0.25, 0.55)
+
+        def want(progress, bar=(0.0, 0.45), t=0.0):
+            steer._progress.clear()
+            steer._last = None
+            return steer.update(lullaby.Reel(1.0, 0.5, *bar, progress), t)
+
+        self.assertFalse(want(0.4))                    # off the fish
+        self.assertTrue(want(0.2))                     # low: go and get it
+        self.assertTrue(want(0.4))                     # ... and carry on
+        self.assertFalse(want(0.4, (0.15, 0.6)))       # over the fish: no further
+        self.assertFalse(want(0.6))                    # back up: let it be
+
+    def test_fish_on_the_left_is_stalled_from_the_right(self):
+        steer = lullaby.Staller()
+        self.assertTrue(steer.update(lullaby.Reel(1.0, 0.2, 0.0, 0.45, 0.6), 0.0))
+
+    def test_macro_presses_only_on_the_beat(self):
+        macro = main.Macro(Config(lullaby_stall=True, require_focus=False))
+        macro.client = (0, 0, W, H)
+        macro.running.set()
+        macro.dial = self.dial
+        n, lit, presses = [0], [False], []
+
+        def grab(rect):
+            x, y, w, h = rect
+            n[0] += 1
+            if n[0] > 150:
+                img = np.full((H, W, 3), 60, np.uint8)
+            else:
+                lit[0] = n[0] % 40 >= 30                # the part lights now and then
+                img = draw_reel(self.dial, progress=0.15, needle_lit=(80, 100) if lit[0] else None)
+            return img[y:y + h, x:x + w]
+
+        macro.grabber = mock.Mock(grab=grab)
+        with mock.patch.object(winput, "move_to"), \
+                mock.patch.object(winput, "mouse_up"), \
+                mock.patch.object(winput, "mouse_down", lambda: presses.append(lit[0])):
+            macro.reel()
+        self.assertGreaterEqual(len(presses), 3)
+        self.assertTrue(all(presses), presses)
+        self.assertFalse(macro.holding)
+
 
 if __name__ == "__main__":
     unittest.main()

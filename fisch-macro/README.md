@@ -26,6 +26,10 @@ Everything is found on screen automatically:
 - **Shake buttons:** the macro looks for the round "SHAKE" button (dark circle, thin white ring,
   white text) anywhere in the window and clicks it, then the next one, and so on. Faded rings
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
+- **Lullaby stalling:** for Lullaby with enchants that lower Control (such as Doomed or
+  Fractured with Tryhard), tick **Lullaby stalling**. The macro hits the metronome, keeps the bar
+  off the fish so the reel goes on, and reels only while the catch bar is low. It can't stop a
+  catch that happens by itself. No need to tick **Lullaby rod** too.
 - **Lullaby rod:** tick **Lullaby rod: only hit the metronome**. The macro then clicks the
   metronome in time and leaves the bar and the fish alone. Untick it for every other rod.
 - **Nukes:** when the "Balance The Nuke!" gauge comes up, the macro holds Q or E to keep the
@@ -60,6 +64,11 @@ a "T.W.E.R.K.A" shortcut to your Desktop.
 
 The window has a picture background. Each second it is open there is a 1 in 1,000 chance of a rare
 second picture and the name GRAPE GOD, which stay until you close the app.
+
+Status, Start / Stop and the stats stay at the top. Under them are four tabs: **Log** (the log
+and **Send log**), **Fishing** (shake, rod and timing settings), **Discord** (your webhook) and
+**Options** (detailed log, keep on top, updates). Outside the Log tab, the newest log line shows
+at the bottom.
 
 The window shows:
 - **Status**: stopped, waiting for Roblox, casting, shaking, reeling.
