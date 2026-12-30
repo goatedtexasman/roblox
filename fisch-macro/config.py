@@ -30,6 +30,9 @@ class Config:
     rod_key: str = "1"              # the rod's hotbar key, pressed if it isn't held ("" = never)
     max_empty_casts: int = 10       # pause after this many casts in a row with no reel (0 = never)
 
+    # --- the nuke ---
+    nuke_minigame: bool = True      # balance a caught nuke with Q and E, then turn the camera back
+
     # --- shaking ---
     # "click": find the SHAKE buttons on screen (shake.py) and click them (default).
     # "navigation": toggle Roblox UI navigation with nav_key and press Enter repeatedly.
@@ -48,6 +51,8 @@ class Config:
     shake_min_pixels: int = 40
 
     # --- reeling ---
+    # The Lullaby rod: only click its metronome (lullaby.py); the bar and fish are left alone.
+    lullaby: bool = False
     # auto_detect finds the reel bar and its colours on screen at the start of every reel
     # (autodetect.py), so no calibration is needed. Set False to use the values below as
     # saved by calibrate.py instead.
