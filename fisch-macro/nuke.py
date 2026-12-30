@@ -22,6 +22,8 @@ SEARCH_X = (0.2, 0.8)        # the gauge sits in the lower middle of the window
 SEARCH_Y = 0.55
 SCAN_H = 540                 # pictures are searched at this window height
 
+RED_SATS = (140, 190, 215, 235)    # how strong a red counts, tried in turn
+TINTS = (0.2, 0.35, 0.5, 0.65)     # red washes tried on a reddened screen
 DEAD_DEG = 6.0               # a needle this close to upright is left alone
 LEAD_S = 0.25                # act on where the needle will be this far ahead
 
@@ -34,11 +36,11 @@ class Gauge:
     r: float
 
 
-def _hsv(rgb):
+def _hsv(rgb, red_sat: int = 140):
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
     vivid = (s > 140) & (v > 60)
-    return (vivid & ((h <= 8) | (h >= 172)),       # red
+    return (vivid & (s > red_sat) & ((h <= 8) | (h >= 172)),       # red
             vivid & (h >= 16) & (h <= 32),         # yellow
             vivid & (h >= 42) & (h <= 80))         # green
 
@@ -51,9 +53,27 @@ def find(img: np.ndarray) -> Gauge | None:
     x0, x1, y0 = int(full_w * SEARCH_X[0]), int(full_w * SEARCH_X[1]), int(full_h * SEARCH_Y)
     scale = min(1.0, SCAN_H / full_h)
     small = cv2.resize(img[y0:, x0:x1], None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    red, yellow, green = _hsv(small)
+    # Scenery as red as the gauge's ends (wood, or the screen reddening as the nuke tips) runs
+    # into them, so look again keeping only ever stronger reds.
+    mean = small.reshape(-1, 3).mean(axis=0)
+    reddened = mean[0] > 1.25 * max(mean[1], 1.0)
+    for tint in (0.0,) + (TINTS if reddened else ()):
+        clear = small if not tint else _untint(small, tint)
+        for red_sat in RED_SATS:
+            gauge = _find_in(*_hsv(clear, red_sat), full_h * scale)
+            if gauge is not None:
+                return Gauge(x0 + gauge.x / scale, y0 + gauge.y / scale, gauge.r / scale)
+    return None
+
+
+def _untint(rgb, tint: float):
+    """The picture with this much of a red wash taken off it."""
+    wash = np.array([200.0, 0.0, 0.0]) * tint
+    return np.clip((rgb - wash) / (1.0 - tint), 0, 255).astype(np.uint8)
+
+
+def _find_in(red, yellow, green, h: float) -> Gauge | None:
     n, _, stats, centres = cv2.connectedComponentsWithStats(red.astype(np.uint8), 8)
-    h = full_h * scale
     blobs = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > (0.02 * h) ** 2]
     for a in blobs:
         for b in blobs:
@@ -71,7 +91,7 @@ def find(img: np.ndarray) -> Gauge | None:
             if (_ring_share(green, gauge, -20, 20) > 0.6
                     and _ring_share(yellow, gauge, -52, -40) > 0.5
                     and _ring_share(yellow, gauge, 40, 52) > 0.5):
-                return Gauge(x0 + px / scale, y0 + py / scale, r / scale)
+                return gauge
     return None
 
 
@@ -96,8 +116,10 @@ def _crop(img, gauge: Gauge):
 def showing(img: np.ndarray, gauge: Gauge) -> bool:
     """Is the gauge found earlier still there? Holds up under the red tint of a bad balance."""
     crop, g = _crop(img, gauge)
-    red, yellow, green = _hsv(crop)
-    colour = red | yellow | green
+    # Any vivid colour from red to green: a red wash turns the yellow orange and the green olive.
+    hsv = cv2.cvtColor(crop, cv2.COLOR_RGB2HSV)
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    colour = (s > 140) & (v > 60) & ((h <= 80) | (h >= 172))
     return (_ring_share(colour, g, -80, -65) > 0.6 and _ring_share(colour, g, 65, 80) > 0.6
             and _ring_share(colour, g, -20, 20) > 0.5)
 
@@ -105,7 +127,7 @@ def showing(img: np.ndarray, gauge: Gauge) -> bool:
 def needle(img: np.ndarray, gauge: Gauge) -> float | None:
     """The needle's angle in degrees from upright (negative is left), or None if not seen."""
     crop, g = _crop(img, gauge)
-    ys, xs = np.nonzero((crop.min(axis=2) > 105) & (crop.max(axis=2) > 200))
+    ys, xs = np.nonzero((crop.min(axis=2) > 80) & (crop.max(axis=2) > 200))
     dx, dy = xs - g.x, g.y - ys
     dist = np.hypot(dx, dy)
     on_ring = (dist > 0.56 * g.r) & (dist < 0.95 * g.r) & (dy > 0)
