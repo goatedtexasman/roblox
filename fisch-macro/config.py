@@ -48,6 +48,8 @@ class Config:
     shake_min_pixels: int = 40
 
     # --- reeling ---
+    # The Lullaby rod: only click its metronome (lullaby.py); the bar and fish are left alone.
+    lullaby: bool = False
     # auto_detect finds the reel bar and its colours on screen at the start of every reel
     # (autodetect.py), so no calibration is needed. Set False to use the values below as
     # saved by calibrate.py instead.

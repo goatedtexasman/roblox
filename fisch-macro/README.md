@@ -26,6 +26,8 @@ Everything is found on screen automatically:
 - **Shake buttons:** the macro looks for the round "SHAKE" button (dark circle, thin white ring,
   white text) anywhere in the window and clicks it, then the next one, and so on. Faded rings
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
+- **Lullaby rod:** tick **Lullaby rod: only hit the metronome**. The macro then clicks the
+  metronome in time and leaves the bar and the fish alone. Untick it for every other rod.
 - **Instant-catch rods:** if your rod starts reeling straight after the cast, tick
   **Instant-catch rod: don't look for shake**. The macro then clicks no shake buttons and
   watches for the reel as soon as it has cast. If none shows within 8 seconds, it casts again.

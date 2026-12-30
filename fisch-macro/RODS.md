@@ -123,6 +123,13 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
   - Checked frame by frame on two recordings (1712x1408 window, 2026-12-24 and 2026-12-26: all
     notes seen, landing times right to ~0.05 s) and in a simulation. Not yet run live.
 
+- **Lullaby** (`lullaby.py`). Only with **Lullaby rod: only hit the metronome** ticked. The macro
+  casts and shakes as usual, then clicks each time the needle reaches a coloured part of the dial
+  above the reel (the game brightens it then). It never holds the mouse for the bar, so the rod's
+  enchants and setup have to land the fish from the metronome alone.
+  - Checked frame by frame on one recording (six reels, five modes, 2560x1440 screen, 2026-12-29).
+    Not yet run live.
+
 - **Halibut Harpoon** (since 1.0.13). A purple track in a gold frame, a lighter purple bar, a black
   dagger for the fish and a blue "!" bubble where the next harpoons will land. Found by itself,
   whatever the "Reel bar" setting.
@@ -313,7 +320,7 @@ Bold rows need attention. Counts: 291 rods; **yes** 177 (1 of them tested), **li
 | Long Rod | Stats only. | Either | yes |
 | Lucid Rod | Abilities are stat, mutation or extra-fish effects only. | Either | yes |
 | Lucky Rod | Stats only. | Either | yes |
-| **Lullaby** | Moonlight rays fling the fish to the centre. Custom UI. | Any colour | untested |
+| **Lullaby** | Metronome: click while the needle is on a coloured part; the parts depend on the mode. Moonlight rays fling the fish to the centre. Custom UI. Tick **Lullaby rod** (above). | Not used | likely (checked on a recording) |
 | Luminescent Oath | During a perfect catch the bar shrinks to ~15% and turns white -> lavender -> blue -> deep blue. Navy slashes. Custom UI. | Any colour | yes (tested) |
 | Luminous Rod | Abilities are stat, mutation or extra-fish effects only. | Either | yes |
 | **Maelstrom** | Charge meter above the bar; release above 80% for a bonus. Custom UI. | Any colour | untested |
