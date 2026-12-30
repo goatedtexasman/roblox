@@ -158,6 +158,11 @@ committed.
 3. On GitHub: **Releases** → **Draft a new release** → tag `fisch-macro-v<version>` (for example
    `fisch-macro-v1.0.1`) → attach `dist\FischMacro.exe` → **Publish release**.
 
+**Without your PC:** `.github/workflows/fisch-macro-build.yml` tests and builds the .exe on
+GitHub when `fisch-macro/` is pushed to a `claude/` branch, taking the log webhook from the latest
+release. Put the notes in `release_notes.md` and `[release-draft]` in the commit message to get a
+draft release with the .exe attached, then publish it.
+
 ## Updates
 When the app opens it checks GitHub (the `fisch-macro` folder of the `goatedtexasman/roblox`
 repository, branch `feature/fisch-macro`) for a newer version, downloads it and offers to
