@@ -61,6 +61,11 @@ a "T.W.E.R.K.A" shortcut to your Desktop.
 The window has a picture background. Each second it is open there is a 1 in 1,000 chance of a rare
 second picture and the name GRAPE GOD, which stay until you close the app.
 
+Status, Start / Stop and the stats stay at the top. Under them are four tabs: **Log** (the log
+and **Send log**), **Fishing** (shake, rod and timing settings), **Discord** (your webhook) and
+**Options** (detailed log, keep on top, updates). Outside the Log tab, the newest log line shows
+at the bottom.
+
 The window shows:
 - **Status**: stopped, waiting for Roblox, casting, shaking, reeling.
 - **Start / Stop** buttons. Start switches to Roblox for you.
