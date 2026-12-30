@@ -19,6 +19,7 @@ import numpy as np
 
 import autodetect
 import camera
+import lullaby
 import nuke
 import paths
 import reelshots
@@ -92,6 +93,10 @@ NUKE_TIMEOUT_S = 45.0
 NUKE_SETTLE_S = 2.5
 # Mouse travel is sent in pieces while turning the camera, then the view is given time to follow.
 TURN_SETTLE_S = 0.12
+# Lullaby: its dial slides up into place, so it must be seen still this many looks in a row; and
+# the reel is over once it has been gone this long.
+DIAL_STILL_LOOKS = 3
+DIAL_GONE_S = 0.4
 
 
 class Macro:
@@ -133,6 +138,11 @@ class Macro:
         self._soul_cancel = False
         self._soul_last = 0.0                        # time of the last call of soul_judgement
         self._shake_seen: list[tuple[int, int, int]] = []   # buttons found in the last look
+        # The Lullaby rod: its metronome's place, and the looks in a row it has been still.
+        self.dial: lullaby.Dial | None = None
+        self.metronome = lullaby.Metronome()
+        self._dial_last: lullaby.Dial | None = None
+        self._dial_count = 0
 
     # ----- hotkeys -----------------------------------------------------------------
     def toggle(self) -> None:
@@ -359,6 +369,8 @@ class Macro:
 
     def reel_visible(self, frame=None) -> bool:
         """frame: an optional capture of the whole client area, reused to save a grab."""
+        if self.cfg.lullaby:
+            return self.find_dial(frame)
         if self.cfg.auto_detect:
             return self.auto_find_reel(frame)
         st = self.read_reel()
@@ -416,6 +428,64 @@ class Macro:
             except OSError:
                 pass
         return True
+
+    # ----- the Lullaby rod -----------------------------------------------------------
+    def find_dial(self, frame=None) -> bool:
+        """Look for the metronome; True once it has settled in one place."""
+        if frame is None:
+            frame = self.grabber.grab(self.client)
+        found, last = lullaby.find(frame), self._dial_last
+        self._dial_last = found
+        if found is None:
+            self._dial_count = 0
+            return False
+        still = last is not None and abs(found.cy - last.cy) <= 4 and abs(found.r - last.r) <= 5
+        self._dial_count = self._dial_count + 1 if still else 1
+        if self._dial_count < DIAL_STILL_LOOKS:
+            return False
+        self.dial = found
+        return True
+
+    def _read_dial(self):
+        return lullaby.sample(self.grabber.grab(self.abs_rect(lullaby.rect(self.dial))), self.dial)
+
+    def reel_lullaby(self) -> None:
+        """A reel with the Lullaby rod: click when the needle reaches a coloured part, and leave
+        the bar and the fish alone."""
+        cfg = self.cfg
+        self.metronome.reset()
+        frame_s = 1.0 / max(cfg.reel_fps, 1)
+        start = seen = time.perf_counter()
+        clicks = 0
+        log("reeling: hitting the metronome")
+        cl, ct, cw, ch = self.client
+        winput.move_to(cl + cw // 2, ct + ch // 2)
+        try:
+            while True:
+                self.check()
+                t = time.perf_counter()
+                if t - start > cfg.reel_timeout_s:
+                    log("reel timeout")
+                    break
+                colours = self._read_dial()
+                if lullaby.showing(colours):
+                    seen = t
+                    if self.metronome.update(colours, t):
+                        winput.click()
+                        clicks += 1
+                        if cfg.debug:
+                            log("  metronome click (%d parts lit)" % self.metronome.lit)
+                elif t - seen > DIAL_GONE_S:
+                    break
+                spare = frame_s - (time.perf_counter() - t)
+                if spare > 0:
+                    time.sleep(spare)
+        finally:
+            self.release()
+        self.stats["reels"] += 1
+        log("reel done in %.1fs (%d metronome clicks) | casts=%d reels=%d no-bite=%d"
+            % (time.perf_counter() - start, clicks, self.stats["casts"], self.stats["reels"],
+               self.stats["no_bite"]))
 
     # ----- the rod and casts that catch nothing -------------------------------------
     def equip_rod(self) -> None:
@@ -600,6 +670,8 @@ class Macro:
         """Is a reel plainly on screen where the last one was, even with its bar dimmed (which
         auto-detect does not see)? Needs the end markers, a bar and a full-height fish line."""
         cfg = self.cfg
+        if cfg.lullaby:
+            return self.dial is not None and lullaby.showing(self._read_dial())
         if not (cfg.auto_detect and cfg.reel_region):
             return False
         if cfg.reel_style in STYLE_READERS:
@@ -649,6 +721,7 @@ class Macro:
         cfg = self.cfg
         nav = cfg.shake_mode == "navigation" and not cfg.skip_shake
         self.finder.reset()
+        self._dial_last, self._dial_count = None, 0
         clicked: list[tuple[int, int, int, float]] = []   # recent clicks: x, y, r, time
         self._shake_seen = []
         known = 0                    # looks in a row with a reel at the last one's place
@@ -669,7 +742,8 @@ class Macro:
                     return True
                 if nav:
                     winput.press_key("enter")
-                elif not cfg.skip_shake:
+                elif not cfg.skip_shake and not (cfg.lullaby and self._dial_count):
+                    # (Lullaby's moon, sliding in, must not be clicked as a button.)
                     self.click_shake(frame, clicked)
                 self.sleep(cfg.shake_interval_s)
             return False
@@ -719,6 +793,9 @@ class Macro:
 
     def reel(self) -> None:
         cfg = self.cfg
+        if cfg.lullaby:
+            self.reel_lullaby()
+            return
         self.ctrl.reset()
         frame_s = 1.0 / max(cfg.reel_fps, 1)
         start = last_dbg = time.perf_counter()

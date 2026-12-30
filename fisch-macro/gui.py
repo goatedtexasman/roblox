@@ -168,6 +168,9 @@ class App:
         y = row(y, [(second, ttk.Checkbutton(c, text="Instant-catch rod: don't look for shake",
                                              variable=self.skip_shake_var,
                                              command=self._save))])
+        self.lullaby_var = tk.BooleanVar(root, value=cfg.lullaby)
+        y = row(y, [(second, ttk.Checkbutton(c, text="Lullaby rod: only hit the metronome",
+                                             variable=self.lullaby_var, command=self._save))])
         # Bar: "white" only counts the regular white bar (regular rods); "bright" counts a bar of
         # any colour (rods like Luminescent Oath that recolour it). "color" (set by calibrate.py)
         # shows neither option selected until one is picked.
@@ -305,6 +308,7 @@ class App:
         cfg = self.cfg
         cfg.shake_mode = self.shake_var.get()
         cfg.skip_shake = bool(self.skip_shake_var.get())
+        cfg.lullaby = bool(self.lullaby_var.get())
         if self.bar_var.get() in ("white", "bright"):
             cfg.bar_mode = self.bar_var.get()
         cfg.debug = bool(self.debug_var.get())

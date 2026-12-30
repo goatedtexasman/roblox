@@ -26,6 +26,8 @@ Everything is found on screen automatically:
 - **Shake buttons:** the macro looks for the round "SHAKE" button (dark circle, thin white ring,
   white text) anywhere in the window and clicks it, then the next one, and so on. Faded rings
   left behind after a click are ignored, and the same spot isn't clicked twice in a row.
+- **Lullaby rod:** tick **Lullaby rod: only hit the metronome**. The macro then clicks the
+  metronome in time and leaves the bar and the fish alone. Untick it for every other rod.
 - **Nukes:** when the "Balance The Nuke!" gauge comes up, the macro holds Q or E to keep the
   needle upright. Afterwards, if the view has turned, it drags the camera with the right button
   until it looks as it did before, then casts again. Not yet tried on a real nuke. Set
