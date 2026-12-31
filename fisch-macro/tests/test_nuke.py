@@ -30,6 +30,17 @@ def screen(angle=0.0, w=1920, h=1080, tint=0.0):
     return img
 
 
+def see_through(angle, alpha, behind, w=2560, h=1440):
+    """The gauge as the game draws it: letting what is behind it through, the needle solid."""
+    drawn = screen(angle, w, h).astype(float)
+    gauge, white = (drawn != 120).any(axis=2), drawn.min(axis=2) > 200
+    out = np.empty_like(drawn)
+    out[:] = behind
+    out[gauge] = alpha * drawn[gauge] + (1 - alpha) * np.array(behind, float)
+    out[white] = drawn[white]
+    return out.astype(np.uint8)
+
+
 @unittest.skipIf(nuke.cv2 is None, "needs OpenCV")
 class TestGauge(unittest.TestCase):
     def test_found_and_read(self):
@@ -60,6 +71,20 @@ class TestGauge(unittest.TestCase):
         grey = (img == 120).all(axis=2)
         img[grey] = (140, 60, 45)                          # wood behind the gauge
         self.assertIsNotNone(nuke.find(img))
+
+    def test_found_see_through_over_snow(self):
+        for behind in ((215, 228, 248), (245, 248, 255), (170, 200, 240), (232, 232, 232)):
+            for alpha in (0.8, 0.65, 0.55, 0.45):
+                if behind == (170, 200, 240) and alpha < 0.5:
+                    continue        # yellow that faint over blue is no longer yellow
+                for angle in (-45, 0, 30):
+                    img = see_through(angle, alpha, behind)
+                    gauge = nuke.find(img)
+                    self.assertIsNotNone(gauge, (behind, alpha, angle))
+                    self.assertTrue(nuke.showing(img, gauge))
+                    self.assertAlmostEqual(nuke.needle(img, gauge), angle, delta=4)
+                    gone = np.full_like(img, behind)
+                    self.assertFalse(nuke.showing(gone, gauge))
 
     def test_nothing_else_is_a_gauge(self):
         gauge = nuke.find(screen())

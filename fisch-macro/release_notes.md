@@ -1,4 +1,4 @@
-- **Lullaby stalling** now only reels when the catch bar is at 25% or lower and stops by 50%, so it catches less by itself.
-- The nuke gauge is now found on a reddened screen and against red scenery, and "Send log" shows what the balancing did.
+- The macro now keeps steering for a moment when rod effects (like lots of slashes) hide the catch bar, instead of letting go.
+- The nuke gauge is now found over snow and other bright ground.
 
 Neither change has been tried in the game yet.
