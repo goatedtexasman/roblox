@@ -31,6 +31,70 @@ class Dial(NamedTuple):
     cx: int             # centre of the ring
     cy: int
     r: float            # radius of the ring's middle line
+    skin: bool = False  # the pink star skin, see below
+
+
+# The pink star skin: the ring is see-through (so it is not black), a star covers the needle and
+# there is no moon. It is found by its fixed artwork instead, the five petals over the ring and
+# the star inside it. Each entry is a place, in radii from the dial's centre, and the colour there.
+ART = np.array([
+    (0.0, -1.597, 255, 255, 255), (0.0, -1.52, 255, 255, 255), (0.0, -1.43, 254, 254, 255),
+    (-0.339, -1.244, 255, 254, 255), (-0.294, -1.19, 255, 254, 253), (0.339, -1.244, 255, 254, 255),
+    (0.294, -1.19, 255, 254, 255), (-0.837, -1.032, 255, 254, 255), (-0.769, -1.005, 255, 255, 255),
+    (-0.701, -0.986, 255, 254, 255), (0.842, -1.032, 255, 254, 255), (0.769, -1.009, 255, 254, 255),
+    (0.697, -0.986, 255, 254, 253), (0.005, -1.267, 250, 127, 80), (0.0, -1.213, 255, 105, 82),
+    (-0.217, -1.145, 248, 119, 125), (-0.167, -0.285, 247, 82, 91), (0.167, -0.281, 222, 88, 94),
+    (0.24, -0.371, 255, 97, 75), (-0.24, -0.357, 251, 81, 69), (0.344, -0.579, 252, 120, 120),
+    (-0.348, -0.579, 250, 120, 120), (0.0, -0.697, 255, 253, 252), (0.005, -0.665, 254, 254, 255),
+    (-0.09, -0.452, 247, 238, 242), (0.09, -0.452, 249, 238, 240), (-0.032, -0.507, 255, 254, 254),
+    (0.041, -0.584, 254, 254, 253),
+])
+ART_AT, ART_RGB = ART[:, :2], ART[:, 2:]
+ART_TOLERANCE = 60      # a place matches when no channel is further off than this
+ART_MISS = 100
+ART_FOUND, ART_STILL_THERE = 0.8, 0.6     # shares of the places that match
+STAR_R_SHARE = (0.11, 0.19)
+STAR_CY_SHARE = (0.65, 0.95)
+
+
+def _art_places(cx: int, cys: np.ndarray, r: float, h: int, w: int):
+    """Row and column of every place in ART for each centre height in cys."""
+    xs = np.clip(np.rint(cx + ART_AT[:, 0] * r).astype(int), 0, w - 1)
+    ys = np.clip(np.rint(cys[:, None] + ART_AT[:, 1] * r).astype(int), 0, h - 1)
+    return ys, xs
+
+
+def _art_match(colours: np.ndarray) -> np.ndarray:
+    """The share of ART's places whose colour matches, along the last two axes (places, rgb)."""
+    return (np.abs(colours - ART_RGB).max(axis=-1) <= ART_TOLERANCE).mean(axis=-1)
+
+
+def _find_star(img: np.ndarray) -> Dial | None:
+    """The star skin's metronome in a picture of the whole window, or None."""
+    h, w = img.shape[:2]
+    cx = w // 2
+
+    def search(cys, radii):
+        """The height and radius whose colours are closest: (share matched, cy, r)."""
+        best, least = (0.0, 0.0, 0.0), float("inf")
+        for r in radii:
+            ys, xs = _art_places(cx, cys, r, h, w)
+            off = np.abs(img[ys, xs].astype(float) - ART_RGB).max(axis=-1)
+            # A place far off counts no more than ART_MISS: something may be in front of it.
+            error = np.minimum(off, ART_MISS).mean(axis=1)
+            i = int(np.argmin(error))
+            if error[i] < least:
+                least = error[i]
+                best = float((off[i] <= ART_TOLERANCE).mean()), float(cys[i]), float(r)
+        return best
+
+    lo, hi = STAR_R_SHARE
+    score, cy, r = search(np.arange(int(h * STAR_CY_SHARE[0]), int(h * STAR_CY_SHARE[1]), 3),
+                          np.geomspace(h * lo, h * hi, 45))
+    if score < ART_FOUND - 0.2:
+        return None
+    score, cy, r = search(np.arange(int(cy) - 5, int(cy) + 6), r * np.linspace(0.96, 1.04, 17))
+    return Dial(cx, int(round(cy)), r, True) if score >= ART_FOUND else None
 
 
 def _ring(dial_r: float, scale: float) -> tuple[np.ndarray, np.ndarray]:
@@ -74,14 +138,15 @@ def find(img: np.ndarray) -> Dial | None:
             i = int(np.argmax(np.where(ok, score, -1)))
             if score[i] > best_score:
                 best_score, best = score[i], (int(cys[i]) * k + top, float(r) * k)
-    return None if best is None else _fit(img, Dial(w // 2, *best))
+    dial = None if best is None else _fit(img, Dial(w // 2, *best))
+    return dial or _find_star(img)
 
 
 def _fit(img: np.ndarray, dial: Dial) -> Dial | None:
     """Put the circle exactly on the middle of the black ring near the rough dial."""
     h, w = img.shape[:2]
     a = np.radians(ANGLES)[:, None]
-    cx, cy, r = dial
+    cx, cy, r = dial[:3]
     for _ in range(3):
         radii = np.arange(int(r * 0.75), int(r * 1.25) + 1)
         xs = np.clip(np.rint(cx + radii * np.cos(a)).astype(int), 0, w - 1)
@@ -114,22 +179,32 @@ def _fit(img: np.ndarray, dial: Dial) -> Dial | None:
 def rect(dial: Dial) -> tuple[int, int, int, int]:
     """The part of the window that sample() needs: (x, y, w, h)."""
     reach = int(dial.r * 1.08) + 1
-    return dial.cx - reach, dial.cy - reach, 2 * reach, reach
+    top = int(dial.r * 1.66) + 1 if dial.skin else reach      # the petals are higher up
+    return dial.cx - reach, dial.cy - top, 2 * reach, top
 
 
 def sample(img: np.ndarray, dial: Dial) -> np.ndarray:
-    """The ring's colour at each of ANGLES, from a capture of rect(dial): (len(ANGLES), 3)."""
+    """The ring's colour at each of ANGLES, from a capture of rect(dial): (len(ANGLES), 3).
+
+    For the star skin the colours at ART's places follow, to tell whether it is still there."""
     ox, oy = rect(dial)[:2]
     rows = []
     for scale in (0.97, 1.0, 1.03):
         dx, dy = _ring(dial.r, scale)
         rows.append(img[np.clip(dial.cy + dy - oy, 0, img.shape[0] - 1),
                         np.clip(dial.cx + dx - ox, 0, img.shape[1] - 1)])
-    return np.median(np.stack(rows), axis=0)
+    ring = np.median(np.stack(rows), axis=0)
+    if not dial.skin:
+        return ring
+    xs = np.clip(np.rint(dial.cx + ART_AT[:, 0] * dial.r).astype(int) - ox, 0, img.shape[1] - 1)
+    ys = np.clip(np.rint(dial.cy + ART_AT[:, 1] * dial.r).astype(int) - oy, 0, img.shape[0] - 1)
+    return np.concatenate([ring, img[ys, xs]])
 
 
 def showing(colours: np.ndarray) -> bool:
     """Is the ring still there?"""
+    if len(colours) > len(ANGLES):            # the star skin
+        return bool(_art_match(colours[len(ANGLES):]) >= ART_STILL_THERE)
     black = colours.max(axis=1) < BLACK_MAX
     return bool((black | (colours.min(axis=1) > COLOUR_MIN)).mean() >= 0.75
                 and black.mean() >= 0.25)
@@ -143,6 +218,13 @@ HISTORY = 90            # looks kept to know a part's usual colour
 USUAL_PCT = 25          # a part is lit at most half the time
 MIN_HISTORY = 6
 MIN_GAP_S = 0.12        # the needle never reaches the next part sooner than this
+# The star skin. A part is pale at rest, and lighting adds about the same to red, green and blue,
+# which the star passing over it does not.
+STAR_PART_MIN = 110
+STAR_RISE = (25, 85)    # the least and the most that lighting adds to a channel
+STAR_EVEN = 30          # ... and the channels rise within this of each other
+STAR_ON_COUNT = 3       # this many angles of one part brightened: the needle has reached it
+STAR_AT_REST = 15       # it is over when most of the part is back within this of its rest colour
 
 
 class Metronome:
@@ -155,10 +237,13 @@ class Metronome:
         self._seen: deque = deque(maxlen=HISTORY)
         self.lit = 0                 # angles lit at the last look
         self._on = False
+        self._reached = np.zeros(len(ANGLES), bool)     # star skin: angles of parts lit now
         self._last = float("-inf")
 
     def update(self, colours: np.ndarray, t: float) -> bool:
         """True if a lit part has just been reached: click now."""
+        if len(colours) > len(ANGLES):
+            return self._update_star(colours[:len(ANGLES)], t)
         low, high = colours.min(axis=1), colours.max(axis=1)
         self._seen.append(np.stack([low, high]))
         if len(self._seen) < MIN_HISTORY:
@@ -172,10 +257,37 @@ class Metronome:
         if self.lit < ON_COUNT:
             return False
         self._on = True
+        return self._click(t)
+
+    def _click(self, t: float) -> bool:
         if t - self._last < MIN_GAP_S:
             return False
         self._last = t
         return True
+
+    def _update_star(self, ring: np.ndarray, t: float) -> bool:
+        """Like update(), part by part: the star covers much of the part it is on, so a part
+        stays reached until it is seen at rest again, however it flickers meanwhile."""
+        self._seen.append(ring)
+        if len(self._seen) < MIN_HISTORY:
+            return False
+        rest = np.percentile(np.stack(self._seen), USUAL_PCT, axis=0)
+        rise = ring - rest
+        parts = rest.min(axis=1) > STAR_PART_MIN
+        lit = (parts & (rise.min(axis=1) > STAR_RISE[0]) & (rise.max(axis=1) < STAR_RISE[1])
+               & (np.ptp(rise, axis=1) < STAR_EVEN))
+        still = np.abs(rise).max(axis=1) < STAR_AT_REST
+        self.lit = int(lit.sum())
+        click = False
+        for start, end in _runs(parts, 2):
+            part = slice(start, end)
+            if self._reached[part].any():
+                if still[part].mean() >= 0.8:
+                    self._reached[part] = False
+            elif lit[part].sum() >= STAR_ON_COUNT:
+                self._reached[part] = True
+                click = True
+        return click and self._click(t)
 
 
 # The reel under the dial, placed by the dial's radius (measured on a recording).

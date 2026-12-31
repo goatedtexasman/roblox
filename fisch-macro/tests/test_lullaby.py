@@ -109,6 +109,62 @@ class TestLullaby(unittest.TestCase):
         down.assert_not_called()
         self.assertEqual(macro.stats["reels"], 1)
 
+def draw_star(parts=((82, 98),), lit=None, needle=None) -> np.ndarray:
+    """A window with the star skin: the fixed artwork round a see-through ring with parts."""
+    w, h = 1280, 720
+    cx, cy, r = w // 2, int(h * 0.817), h * 0.153
+    img = np.full((h, w, 3), (90, 80, 190), np.uint8)
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist, angle = np.hypot(xx - cx, cy - yy), np.degrees(np.arctan2(cy - yy, xx - cx))
+    ring = (angle >= 0) & (dist > r * 0.89) & (dist <= r * 1.12)
+    img[ring] = (80, 60, 70)
+    for lo, hi in parts:
+        img[ring & (angle >= lo) & (angle <= hi)] = (236, 240, 196) if lit == (lo, hi) else (
+            184, 187, 153)
+    for x, y, *rgb in lullaby.ART:
+        img[np.hypot(xx - cx - x * r, yy - cy - y * r) <= 3] = rgb
+    if needle is not None:        # the star: cream with a dark red edge, much wider than a needle
+        img[ring & (abs(angle - needle) < 9)] = (140, 30, 40)
+        img[ring & (abs(angle - needle) < 6)] = (237, 217, 165)
+    return img
+
+
+class TestStarSkin(unittest.TestCase):
+    PARTS = ((8, 16), (82, 98), (164, 172))
+
+    def setUp(self):
+        self.dial = lullaby.find(draw_star(self.PARTS))
+
+    def test_finds_the_skin(self):
+        self.assertTrue(self.dial.skin)
+        self.assertLess(abs(self.dial.cy - int(720 * 0.817)), 5)
+        self.assertLess(abs(self.dial.r - 720 * 0.153), 4)
+        self.assertFalse(lullaby.find(draw()).skin)      # the plain dial is still the plain one
+
+    def test_there_and_gone(self):
+        self.assertTrue(lullaby.showing(look(draw_star(needle=90), self.dial)))
+        gone = np.full((720, 1280, 3), (90, 80, 190), np.uint8)
+        self.assertFalse(lullaby.showing(look(gone, self.dial)))
+
+    def test_one_click_each_time_the_star_reaches_a_part(self):
+        metronome = lullaby.Metronome()
+        clicks, t = [], 0.0
+        for swing in range(4):
+            angles = range(30, 161, 3) if swing % 2 == 0 else range(160, 29, -3)
+            for a in angles:
+                lit = next((p for p in self.PARTS if p[0] - 4 <= a <= p[1] + 4), None)
+                if metronome.update(look(draw_star(self.PARTS, lit, a), self.dial), t):
+                    clicks.append((lit, a))
+                t += 1 / 60
+        self.assertEqual([lit for lit, _ in clicks], [(82, 98)] * 4, clicks)
+
+    def test_the_star_alone_is_not_a_click(self):
+        metronome = lullaby.Metronome()
+        for i, a in enumerate(range(20, 160, 3)):
+            self.assertFalse(metronome.update(look(draw_star(self.PARTS, needle=a), self.dial),
+                                              i / 60), a)
+
+
 def draw_reel(dial, bar=(0.0, 0.45), fish=0.5, progress=0.4, needle_lit=None):
     """draw() with the reel under the dial, placed as in the game."""
     img = draw(((80, 100),), needle_lit)

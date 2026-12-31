@@ -134,6 +134,10 @@ bars down to about 1% (see "Bar width"), so bar size is no longer a reason to av
     recording (Doomed + Tryhard); not yet run live.
   - Checked frame by frame on one recording (six reels, five modes, 2560x1440 screen, 2026-12-29).
     Not yet run live.
+  - **The pink star skin** has a see-through ring and a star over the needle. It is found by its
+    fixed artwork, and a part counts as reached when it brightens evenly. No stalling yet (its reel
+    isn't read). Checked on one recording (six reels, 2560x1440 and scaled down, 2026-12-31); not
+    yet run live.
 
 - **Halibut Harpoon** (since 1.0.13). A purple track in a gold frame, a lighter purple bar, a black
   dagger for the fish and a blue "!" bubble where the next harpoons will land. Found by itself,
