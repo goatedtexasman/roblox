@@ -22,7 +22,10 @@ SEARCH_X = (0.2, 0.8)        # the gauge sits in the lower middle of the window
 SEARCH_Y = 0.55
 SCAN_H = 540                 # pictures are searched at this window height
 
-RED_SATS = (140, 190, 215, 235)    # how strong a red counts, tried in turn
+# The gauge is see-through, so over snow or sky its colours turn pale. How strong a colour has to
+# be, tried in turn as (red, yellow and green): strong reds shut out wood and a reddened screen,
+# pale everything finds the gauge against something bright.
+SATS = ((140, 140), (190, 140), (215, 140), (235, 140), (70, 70), (45, 45))
 TINTS = (0.2, 0.35, 0.5, 0.65)     # red washes tried on a reddened screen
 DEAD_DEG = 6.0               # a needle this close to upright is left alone
 LEAD_S = 0.25                # act on where the needle will be this far ahead
@@ -34,12 +37,13 @@ class Gauge:
     x: float
     y: float
     r: float
+    sat: int = 140       # the colour strength it was found with
 
 
-def _hsv(rgb, red_sat: int = 140):
+def _hsv(rgb, red_sat: int = 140, sat: int = 140):
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    vivid = (s > 140) & (v > 60)
+    vivid = (s > sat) & (v > 60)
     return (vivid & (s > red_sat) & ((h <= 8) | (h >= 172)),       # red
             vivid & (h >= 16) & (h <= 32),         # yellow
             vivid & (h >= 42) & (h <= 80))         # green
@@ -59,10 +63,11 @@ def find(img: np.ndarray) -> Gauge | None:
     reddened = mean[0] > 1.25 * max(mean[1], 1.0)
     for tint in (0.0,) + (TINTS if reddened else ()):
         clear = small if not tint else _untint(small, tint)
-        for red_sat in RED_SATS:
-            gauge = _find_in(*_hsv(clear, red_sat), full_h * scale)
+        for red_sat, sat in SATS:
+            gauge = _find_in(*_hsv(clear, red_sat, sat), full_h * scale)
             if gauge is not None:
-                return Gauge(x0 + gauge.x / scale, y0 + gauge.y / scale, gauge.r / scale)
+                return Gauge(x0 + gauge.x / scale, y0 + gauge.y / scale, gauge.r / scale,
+                             min(red_sat, sat))
     return None
 
 
@@ -116,6 +121,12 @@ def _crop(img, gauge: Gauge):
 def showing(img: np.ndarray, gauge: Gauge) -> bool:
     """Is the gauge found earlier still there? Holds up under the red tint of a bad balance."""
     crop, g = _crop(img, gauge)
+    if gauge.sat < 140:
+        # Found pale: any scenery could pass for "some colour", so ask for each one in its place.
+        red, yellow, green = _hsv(crop, gauge.sat, gauge.sat)
+        return (_ring_share(red, g, -80, -65) > 0.6 and _ring_share(red, g, 65, 80) > 0.6
+                and _ring_share(yellow, g, -52, -40) > 0.5
+                and _ring_share(yellow, g, 40, 52) > 0.5 and _ring_share(green, g, -20, 20) > 0.5)
     # Any vivid colour from red to green: a red wash turns the yellow orange and the green olive.
     hsv = cv2.cvtColor(crop, cv2.COLOR_RGB2HSV)
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
@@ -127,11 +138,18 @@ def showing(img: np.ndarray, gauge: Gauge) -> bool:
 def needle(img: np.ndarray, gauge: Gauge) -> float | None:
     """The needle's angle in degrees from upright (negative is left), or None if not seen."""
     crop, g = _crop(img, gauge)
-    ys, xs = np.nonzero((crop.min(axis=2) > 80) & (crop.max(axis=2) > 200))
-    dx, dy = xs - g.x, g.y - ys
-    dist = np.hypot(dx, dy)
-    on_ring = (dist > 0.56 * g.r) & (dist < 0.95 * g.r) & (dy > 0)
-    if on_ring.sum() < max(4, (0.02 * g.r) ** 2):
+    low, high = crop.min(axis=2), crop.max(axis=2)
+    enough = max(4, (0.02 * g.r) ** 2)
+    # White first: the pale gauge over snow is bright too. A red wash leaves no white, so then
+    # settle for what is left of it.
+    for bright in (low > 185, (low > 80) & (high > 200)):
+        ys, xs = np.nonzero(bright)
+        dx, dy = xs - g.x, g.y - ys
+        dist = np.hypot(dx, dy)
+        on_ring = (dist > 0.56 * g.r) & (dist < 0.95 * g.r) & (dy > 0)
+        if on_ring.sum() >= enough:
+            break
+    else:
         return None
     angles = np.degrees(np.arctan2(dx[on_ring], dy[on_ring]))
     counts, edges = np.histogram(angles, bins=45, range=(-90, 90))
