@@ -1042,6 +1042,15 @@ class TestReelLostWithMarkers(ControlBase):
         # all 30 scripted frames were read before the (None, False) tail ended it
         self.assertGreaterEqual(len(holds), 30)
 
+    def test_bar_hidden_by_effects_keeps_steering(self):
+        import vision
+        # fish far right, so the controller holds; then slashes hide the bar for a few frames
+        good = vision.ReelState(width=600, fish_x=590.0, bar_left=100.0, bar_right=300.0)
+        _, holds = self.run_reel([(good, True)] * 5 + [(None, True)] * 10)
+        self.assertTrue(all(holds[5:15]))
+        _, holds = self.run_reel([(good, True)] * 5 + [(None, False)] * 10)
+        self.assertFalse(any(holds[5:]))          # no markers: the reel is gone, let go
+
     def test_markers_gone_ends_quickly(self):
         dur, holds = self.run_reel([(None, False)] * 50)
         self.assertLess(len(holds), 5)
