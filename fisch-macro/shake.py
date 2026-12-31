@@ -31,6 +31,10 @@ TOPHAT_MIN = 35       # how much brighter than its surroundings a line must be
 WHITE_MIN = 60        # and its darkest channel at least this (whitish, not coloured)
 TEXT_MIN = 0.10       # share of the middle band covered by "SHAKE" strokes (live: 0.15-0.27,
                       # fading ring over busy background: <= 0.07)
+# The top-left corner holds Roblox's own buttons; its logo (a dark circle with a white square) looks
+# like a shake button, and clicking it opens the Roblox menu. Sizes as fractions of the height.
+TOPBAR_H = 0.07
+TOPBAR_W = 0.12
 STRAIGHT_MIN = 0.05   # straight lines at least this long (fraction of the height) are UI, not ring
 
 
@@ -133,6 +137,8 @@ def find_shake_buttons(img: np.ndarray) -> list[tuple[int, int, int]]:
     cands = _ring_candidates(joined, labels, stats, H)
     lum = _max_channel(img) if cands else None
     for cx, cy, r, i in cands:
+        if cy < TOPBAR_H * H and cx < TOPBAR_W * H:
+            continue
         # "SHAKE" text: strokes across the middle that are not part of the ring.
         x0, x1 = max(0, int(cx - 0.6 * r)), int(cx + 0.6 * r)
         y0, y1 = max(0, int(cy - 0.25 * r)), int(cy + 0.25 * r)

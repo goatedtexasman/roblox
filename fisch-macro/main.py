@@ -84,6 +84,15 @@ def log(msg: str) -> None:
 
 # A reel seen again within this long of "reel done" is the same one; a new one takes ~1 s to come.
 SAME_REEL_S = 0.7
+# Click mode: the pause between looks for shake buttons. A button that has just shown up is looked
+# at again after QUICK_LOOK_S, up to QUICK_LOOKS times, so it is clicked as soon as it stops.
+CLICK_LOOK_S = 0.02
+QUICK_LOOK_S = 0.02
+QUICK_LOOKS = 4
+# Navigation mode: Enter is pressed only while a shake button is up, or it lands on whatever else
+# is selected (it opened the emote wheel). If no button has ever been seen, the finder may not work
+# on this screen, so Enter is pressed anyway after this long.
+NAV_BLIND_S = 3.0
 # Looks in a row that must show a reel at the last one's place.
 REEL_BACK_LOOKS = 3
 # Wait after pressing the rod's key for the rod and its outline in the hotbar to appear.
@@ -149,6 +158,7 @@ class Macro:
         self._soul_cancel = False
         self._soul_last = 0.0                        # time of the last call of soul_judgement
         self._shake_seen: list[tuple[int, int, int]] = []   # buttons found in the last look
+        self._shake_found = False    # navigation mode: has a button ever been seen?
         # The Lullaby rod: its metronome's place, and the looks in a row it has been still.
         self.dial: lullaby.Dial | None = None
         self.metronome = lullaby.Metronome()
@@ -171,6 +181,7 @@ class Macro:
                 winput.focus(hwnd)
         self.empty_casts = 0
         self._check_rod = True
+        self._shake_found = False
         self._view = self._home = None    # the player may have moved the camera
         self.running.set()
         log("RUNNING (press %s to pause, %s to stop)"
@@ -813,10 +824,11 @@ class Macro:
             winput.press_key(cfg.nav_key)
             self.sleep(0.05)
         try:
-            deadline = time.perf_counter() + self.reel_wait_s()
+            began = time.perf_counter()
+            deadline = began + self.reel_wait_s()
             while time.perf_counter() < deadline:
                 self.check()
-                frame = self.grabber.grab(self.client) if not nav else None
+                frame = self.grabber.grab(self.client)
                 if self.handle_nuke(frame):
                     return None
                 if self.reel_visible(frame):
@@ -825,21 +837,42 @@ class Macro:
                 if known >= REEL_BACK_LOOKS:
                     return True
                 if nav:
-                    winput.press_key("enter")
+                    if self.nav_should_press(frame, time.perf_counter() - began):
+                        winput.press_key("enter")
                 elif not cfg.skip_shake and not ((cfg.lullaby or cfg.lullaby_stall) and self._dial_count):
                     # (Lullaby's moon, sliding in, must not be clicked as a button.)
-                    self.click_shake(frame, clicked)
-                self.sleep(cfg.shake_interval_s)
+                    pending = self.click_shake(frame, clicked)
+                    for _ in range(QUICK_LOOKS):
+                        if not pending:
+                            break
+                        self.sleep(QUICK_LOOK_S)
+                        pending = self.click_shake(self.grabber.grab(self.client), clicked)
+                clicking = not (nav or cfg.skip_shake)
+                self.sleep(min(cfg.shake_interval_s, CLICK_LOOK_S) if clicking
+                           else cfg.shake_interval_s)
             return False
         finally:
             if nav:
                 winput.press_key(cfg.nav_key)   # turn UI navigation back off
 
-    def click_shake(self, frame, clicked: list) -> None:
+    def nav_should_press(self, frame, waited: float) -> bool:
+        """Navigation mode: press Enter now? waited: seconds since shaking began."""
+        if shake.cv2 is None:
+            return True
+        if self.cfg.shake_region:
+            x, y, w, h = self.cfg.shake_region
+            frame = frame[y:y + h, x:x + w]
+        if shake.find_shake_buttons(frame):
+            self._shake_found = True
+            return True
+        return not self._shake_found and waited >= NAV_BLIND_S
+
+    def click_shake(self, frame, clicked: list) -> bool:
         """Click the best SHAKE button in frame (a capture of the client area), if any.
 
         A click anywhere but a live button cancels the cast, so a spot that was just clicked is
-        left alone for shake_click_cooldown_s (the game may not have moved the button yet)."""
+        left alone for shake_click_cooldown_s (the game may not have moved the button yet).
+        True if there is a button that was not clicked because it may still be moving."""
         cfg = self.cfg
         ox, oy = 0, 0
         if cfg.shake_region:
@@ -849,23 +882,28 @@ class Macro:
         clicked[:] = [c for c in clicked if now - c[3] < cfg.shake_click_cooldown_s]
         found = shake.find_shake_buttons(frame)
         seen, self._shake_seen = self._shake_seen, found
+        pending = False
         for bx, by, r in found:
+            new = not any((bx + ox - cx) ** 2 + (by + oy - cy) ** 2 < max(r, cr) ** 2
+                          for cx, cy, cr, _ in clicked)
             # A new button flies in from the last one, growing as it comes; a click on it then
             # lands where it was a moment ago. Click only a button that has stopped: same place
             # and size as in the previous look.
             if not any(abs(bx - sx) <= 0.15 * r and abs(by - sy) <= 0.15 * r
                        and abs(r - sr) <= 0.1 * r for sx, sy, sr in seen):
+                pending = pending or new
+                continue
+            if not new:
                 continue
             bx, by = bx + ox, by + oy
-            if any((bx - cx) ** 2 + (by - cy) ** 2 < max(r, cr) ** 2 for cx, cy, cr, _ in clicked):
-                continue
             cl, ct = self.client[:2]
             winput.click(cl + bx, ct + by)
             clicked.append((bx, by, r, now))
             self.stats["shakes"] += 1
             if cfg.debug:
                 log("  shake at %d,%d" % (bx, by))
-            return
+            return False
+        return pending
 
     def _read_shaken(self):
         """Black Fairy: the bar while a Soul Judgement hit shakes the reel, or None."""
