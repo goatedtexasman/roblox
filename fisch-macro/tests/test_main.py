@@ -1074,6 +1074,13 @@ class TestReelLostWithMarkers(ControlBase):
         _, holds = self.run_reel([(good, True)] * 5 + [(None, False)] * 10)
         self.assertFalse(any(holds[5:]))          # no markers: the reel is gone, let go
 
+    def test_black_fairy_hidden_without_a_soul_judgement_keeps_steering(self):
+        import vision
+        good = vision.ReelState(width=600, fish_x=590.0, bar_left=100.0, bar_right=300.0)
+        _, holds = self.run_reel([(good, None)] * 5 + [(None, None)] * 10,
+                                 reel_style="blackfairy")
+        self.assertTrue(all(holds[5:7]))          # 3 lost frames end this test's reel
+
     def test_markers_gone_ends_quickly(self):
         dur, holds = self.run_reel([(None, False)] * 50)
         self.assertLess(len(holds), 5)

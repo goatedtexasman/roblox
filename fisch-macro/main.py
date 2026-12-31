@@ -47,10 +47,10 @@ RIGHT_HOLD_S = 0.04
 STUN_S = 4.0
 # The hit's effects can also hide the whole reel for a moment: not the end of it before this long.
 SOUL_HIDE_S = 1.0
-# ... and for this long after losing sight of it the bar is kept in place blindly.
-SOUL_COAST_S = 0.45
-# The same when rod effects (slashes) hide the bar while the track's end markers are still on screen.
-# Letting go instead slides the bar to the left wall and it loses the fish.
+# When effects hide the bar (slashes, a Soul Judgement hit) while the reel is still there, the bar is
+# kept by the fish blindly for this long: letting go slides it to the left wall and loses the fish.
+# The reel is known to be there by its end markers, or on Black Fairy's UI, which has none, by the
+# loop not having given up yet.
 EFFECT_COAST_S = 0.6
 # While reeling, a frame with a bar but no fish line keeps the last hold/release decision. After
 # this long without the fish, release instead: what is being read is probably not the reel any
@@ -906,7 +906,7 @@ class Macro:
         return pending
 
     def _read_shaken(self):
-        """Black Fairy: the bar while a Soul Judgement hit shakes the reel, or None."""
+        """Black Fairy: the bar while a hit or an effect hides the rest of the reel, or None."""
         c = self.ctrl
         if self.cfg.reel_style != "blackfairy" or self.last_capture is None or c.bar_w is None:
             return None
@@ -941,8 +941,8 @@ class Macro:
                     log("reel timeout")
                     break
                 st = self.read_reel()
-                if st is None and t < stunned_until:
-                    st = self._read_shaken()
+                if st is None:
+                    st = self._read_shaken()         # Black Fairy only
                 self.recorder.add(t, self.last_capture)
                 if frames and self.recorder.wants_screen(frames, in_bar):
                     self._grab_screen()
@@ -968,9 +968,8 @@ class Macro:
                 self.ctrl.doubt = t < stunned_until
                 if st is None:
                     blind = t - lost_since
-                    covered = self.ui_present and blind < EFFECT_COAST_S
-                    stunned = t < stunned_until and blind < SOUL_COAST_S
-                    self.hold((covered or stunned) and self.ctrl.coast(t))
+                    there = self.ui_present or cfg.reel_style == "blackfairy"
+                    self.hold(there and blind < EFFECT_COAST_S and self.ctrl.coast(t))
                 else:
                     if not ui_gone:      # a marker hidden for a moment (glow) is not the end
                         lost = 0
