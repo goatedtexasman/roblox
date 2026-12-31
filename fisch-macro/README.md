@@ -52,7 +52,8 @@ To check reel detection yourself, get into a reel and run `python autodetect.py`
 
 **Fallbacks** in `config.json`:
 - `"shake_mode": "navigation"` presses the UI-navigation key (`nav_key`, default `\`) and Enter
-  instead of clicking. UI Navigation must be on in Roblox settings.
+  instead of clicking. UI Navigation must be on in Roblox settings. Enter is only pressed while a
+  shake button is on screen (if the macro has never seen one, it presses anyway after 3 seconds).
 - `"auto_detect": false` uses a manually calibrated region instead (`python calibrate.py`).
 
 ## Run
