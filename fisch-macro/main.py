@@ -490,7 +490,10 @@ class Macro:
         the mouse counts for the metronome, so it is only ever pressed on a beat; letting go is
         free."""
         cfg = self.cfg
-        stall = cfg.lullaby_stall
+        # The star skin's reel is drawn differently and isn't read yet: only its beat is hit.
+        stall = cfg.lullaby_stall and not self.dial.skin
+        if cfg.lullaby_stall and not stall:
+            log("can't stall with this Lullaby skin yet: only hitting the metronome")
         self.metronome.reset()
         steer = lullaby.Staller(cfg.stall_start, cfg.stall_stop)
         frame_s = 1.0 / max(cfg.reel_fps, 1)

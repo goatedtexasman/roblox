@@ -32,6 +32,8 @@ Everything is found on screen automatically:
   catch that happens by itself. No need to tick **Lullaby rod** too.
 - **Lullaby rod:** tick **Lullaby rod: only hit the metronome**. The macro then clicks the
   metronome in time and leaves the bar and the fish alone. Untick it for every other rod.
+  The pink star skin works too, but **Lullaby stalling** doesn't with it yet (it only hits the
+  metronome).
 - **Nukes:** when the "Balance The Nuke!" gauge comes up, the macro holds Q or E to keep the
   needle upright. Afterwards, if the view has turned, it drags the camera with the right button
   until it looks as it did before, then casts again. Not yet tried on a real nuke. Set
