@@ -98,6 +98,8 @@ class TestMacroCycle(unittest.TestCase):
 
     def test_full_cycle_catches_fish(self):
         m, game = self.make(shake_mode="navigation")
+        self.addCleanup(setattr, main, "NAV_BLIND_S", main.NAV_BLIND_S)
+        main.NAV_BLIND_S = 0.0                    # this fake game draws no shake buttons
         start = time.perf_counter()
         m.cycle()
         self.assertTrue(game.done, "fake fish was not caught")
@@ -171,6 +173,27 @@ class TestMacroCycle(unittest.TestCase):
         self.assertTrue(game.done, "fake fish was not caught with auto-detect")
         self.assertIsNotNone(m.cfg.reel_region)
         self.assertFalse(game.mouse)
+
+    def test_navigation_presses_enter_only_while_a_button_is_up(self):
+        from test_shake import background, draw_button
+        m, game = self.make(shake_mode="navigation")
+        empty = background(W=1000, H=760)
+        button = draw_button(background(W=1000, H=760), 500, 380, 40)
+        self.assertFalse(m.nav_should_press(empty, 0.0))
+        self.assertTrue(m.nav_should_press(empty, main.NAV_BLIND_S))   # never seen one: blind
+        self.assertTrue(m.nav_should_press(button, 0.0))
+        self.assertFalse(m.nav_should_press(empty, main.NAV_BLIND_S))  # seen one: never blind
+
+    def test_new_button_is_pending_until_clicked(self):
+        from test_shake import background, draw_button
+        m, game = self.make(shake_mode="click")
+        m.client = (0, 0, 1000, 760)
+        winput.click = lambda x=None, y=None, hold_s=0.03: None
+        frame = draw_button(background(W=1000, H=760), 450, 320, 40)
+        clicked: list = []
+        self.assertTrue(m.click_shake(frame, clicked))      # just seen: look again soon
+        self.assertFalse(m.click_shake(frame, clicked))     # clicked
+        self.assertFalse(m.click_shake(frame, clicked))     # on cooldown: nothing to wait for
 
     def test_click_shakes_then_reel(self):
         """Click mode: buttons jump after each click; the bite comes after 3 good clicks."""
@@ -1050,6 +1073,13 @@ class TestReelLostWithMarkers(ControlBase):
         self.assertTrue(all(holds[5:15]))
         _, holds = self.run_reel([(good, True)] * 5 + [(None, False)] * 10)
         self.assertFalse(any(holds[5:]))          # no markers: the reel is gone, let go
+
+    def test_black_fairy_hidden_without_a_soul_judgement_keeps_steering(self):
+        import vision
+        good = vision.ReelState(width=600, fish_x=590.0, bar_left=100.0, bar_right=300.0)
+        _, holds = self.run_reel([(good, None)] * 5 + [(None, None)] * 10,
+                                 reel_style="blackfairy")
+        self.assertTrue(all(holds[5:7]))          # 3 lost frames end this test's reel
 
     def test_markers_gone_ends_quickly(self):
         dur, holds = self.run_reel([(None, False)] * 50)

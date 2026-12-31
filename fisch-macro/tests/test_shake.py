@@ -35,6 +35,10 @@ def draw_button(img, cx, cy, r, text=True, ring=230, body_alpha=0.75):
 
 
 class TestShake(unittest.TestCase):
+    def test_roblox_logo_corner_ignored(self):
+        img = draw_button(background(W=1000, H=900), 40, 45, 25)
+        self.assertEqual(shake.find_shake_buttons(img), [])
+
     def assertFound(self, found, cx, cy, r):
         self.assertTrue(found, "no button found")
         x, y, rr = found[0]
